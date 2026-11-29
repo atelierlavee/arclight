@@ -86,13 +86,17 @@ export function TagEditor({
     },
   });
 
-  const dirty = JSON.stringify([...pending].sort()) !== JSON.stringify(tags.map((t) => t.name).sort());
+  // Every add and remove saves straight away. There used to be a separate
+  // Save button, and leaving edit mode with "Done" quietly dropped whatever
+  // hadn't been saved with it.
+  function commit(next: string[]) {
+    setPending(next);
+    mutation.mutate(next);
+  }
 
   function addTag() {
     const name = input.trim();
-    if (name && !pending.includes(name)) {
-      setPending([...pending, name]);
-    }
+    if (name && !pending.includes(name)) commit([...pending, name]);
     setInput("");
   }
 
@@ -115,7 +119,7 @@ export function TagEditor({
           {!readOnly && (
             <button
               type="button"
-              onClick={() => setPending(pending.filter((n) => n !== name))}
+              onClick={() => commit(pending.filter((n) => n !== name))}
               aria-label={`Remove tag ${name}`}
             >
               <X className="size-3" />
@@ -148,16 +152,6 @@ export function TagEditor({
         placeholder="Add tag…"
         className="w-24 border-b border-border bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
       />
-      )}
-      {!readOnly && dirty && (
-        <button
-          type="button"
-          onClick={() => mutation.mutate(pending)}
-          disabled={mutation.isPending}
-          className="rounded bg-secondary px-2 py-0.5 text-xs hover:bg-accent disabled:opacity-50"
-        >
-          Save
-        </button>
       )}
     </div>
   );

@@ -11,6 +11,7 @@ import { PerformerAvatar } from "./PerformerAvatar";
 import type { PerformerSummary } from "./PerformerCard";
 import { qk } from "@/lib/queryKeys";
 import { invalidateItem } from "@/lib/invalidate";
+import { useToast } from "@/lib/toast";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -34,6 +35,7 @@ export function PerformerEditor({
   const [input, setInput] = useState("");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   useEffect(() => {
     setPending(performers.map((p) => p.name));
@@ -64,19 +66,31 @@ export function PerformerEditor({
       queryClient.invalidateQueries({ queryKey: qk.performerVideos.all });
       queryClient.invalidateQueries({ queryKey: qk.inbox.all });
     },
+    // Edited optimistically, so a failed save would otherwise leave the list
+    // showing a state the server never accepted.
+    onError: (error) => {
+      setPending(performers.map((p) => p.name));
+      toast({
+        title: "Could not save performers",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "error",
+      });
+    },
   });
 
-  // Guards more than a redundant request: any successful save hands this item
-  // over to you permanently, so the folder layout stops updating it. Opening
-  // the editor and idly clicking Save must not silently do that.
-  const dirty =
-    JSON.stringify([...pending].sort()) !==
-    JSON.stringify(performers.map((p) => p.name).sort());
+  // Every add and remove saves straight away. There used to be a separate
+  // Save button, and leaving edit mode with "Done" quietly dropped whatever
+  // hadn't been saved with it. Only a real change saves: any save hands the
+  // item over to you, so the folder layout stops updating it.
+  function commit(next: string[]) {
+    setPending(next);
+    mutation.mutate(next);
+  }
 
   function addPerformer() {
     const name = input.trim();
     if (name && !pending.some((n) => n.toLowerCase() === name.toLowerCase())) {
-      setPending([...pending, name]);
+      commit([...pending, name]);
     }
     setInput("");
   }
@@ -121,7 +135,7 @@ export function PerformerEditor({
               {!readOnly && (
                 <button
                   type="button"
-                  onClick={() => setPending(pending.filter((n) => n !== name))}
+                  onClick={() => commit(pending.filter((n) => n !== name))}
                   aria-label={`Remove performer ${name}`}
                   className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-black/80 text-white opacity-0 ring-1 ring-white/30 transition-opacity hover:bg-black focus-visible:opacity-100 group-hover:opacity-100"
                 >
@@ -154,23 +168,13 @@ export function PerformerEditor({
           placeholder="Add performer…"
           className="w-28 border-b border-border bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
-        {dirty && (
-          <button
-            type="button"
-            onClick={() => mutation.mutate(pending)}
-            disabled={mutation.isPending}
-            className="rounded bg-secondary px-2 py-0.5 text-xs hover:bg-accent disabled:opacity-50"
-          >
-            Save
-          </button>
-        )}
       </div>
       )}
 
       {!readOnly && (
         <p className="text-[11px] text-muted-foreground/70">
           {source === "scanner"
-            ? "From the folder name — saving takes over."
+            ? "From the folder name — changing it takes over."
             : "Set by you; the folder no longer updates this."}
         </p>
       )}

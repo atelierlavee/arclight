@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
+import { StudiosScene } from "@/components/home/LibraryScenes";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { PageScope } from "@/lib/appearance";
@@ -41,10 +42,10 @@ export function HomePage() {
     queryFn: () =>
       fetchJson<{ items: MediaCardItem[] }>("/api/media-items?following=true&watched=false"),
   });
-  const { data: recentlyWatched } = useQuery({
-    queryKey: qk.mediaItems.recentlyWatched,
+  const { data: recentlyPlayed } = useQuery({
+    queryKey: qk.mediaItems.recentlyPlayed,
     queryFn: () =>
-      fetchJson<{ items: MediaCardItem[] }>("/api/media-items?sort=watched&watched=true"),
+      fetchJson<{ items: MediaCardItem[] }>("/api/media-items?sort=watched&progress=played"),
   });
   const { data: continueWatching, isLoading: continueLoading } = useQuery({
     queryKey: qk.continueWatching,
@@ -86,12 +87,13 @@ export function HomePage() {
             continueWatching={continueWatching?.items ?? []}
             newForYou={withoutFolders(followingNew?.items ?? [])}
             justAdded={recentItems}
-            recentlyWatched={withoutFolders(recentlyWatched?.items ?? [])}
+            recentlyPlayed={withoutFolders(recentlyPlayed?.items ?? [])}
             dailyPick={dailyPick?.item ?? null}
             tags={tagsData?.tags ?? []}
             loading={recentLoading || continueLoading || followingLoading}
             onOpen={openItem}
           />
+          <StudiosScene />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">
             <EndCard

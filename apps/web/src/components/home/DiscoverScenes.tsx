@@ -12,10 +12,9 @@ import { cn, formatDuration } from "@/lib/utils";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
-function Kicker({ n, label }: { n: string; label: string }) {
+function Kicker({ label }: { label: string }) {
   return (
     <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-primary">
-      <span className="font-mono tabular-nums text-muted-foreground">{n}</span>
       <span className="h-px w-8 bg-primary/60" />
       {label}
     </p>
@@ -126,12 +125,10 @@ function PosterWords({
  */
 export function MoodPicker({
   tags,
-  chapter,
   onOpen,
   preview,
 }: {
   tags: { id: number; name: string; itemCount?: number }[];
-  chapter: string;
   onOpen: Open;
   preview: boolean;
 }) {
@@ -143,9 +140,12 @@ export function MoodPicker({
   const [seed, setSeed] = useState(newSeed);
   const [shown, setShown] = useState(0);
   const [hovering, setHovering] = useState(false);
+  // The video on screen when the mood last changed, kept out of the new
+  // mood's picks so picking a mood always changes the scene.
+  const [leaving, setLeaving] = useState<number | null>(null);
   const mood = moods.find((tag) => tag.id === pickedId) ?? moods[0];
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isPlaceholderData } = useQuery({
     queryKey: qk.mediaItems.mood(mood?.name ?? "", seed),
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -158,14 +158,20 @@ export function MoodPicker({
       if (!res.ok) throw new Error(`Request failed: ${res.status}`);
       return ((await res.json()) as { items: MediaCardItem[] }).items
         .filter((item) => item.itemType === "video")
-        .slice(0, MOOD_PICKS);
+        .slice(0, MOOD_PICKS + 1);
     },
     enabled: mood !== undefined,
     placeholderData: (previous) => previous,
   });
 
-  const picks = data ?? [];
-  const feature = picks[shown % Math.max(picks.length, 1)];
+  // The video that was showing is left out of the new picks, unless it is
+  // the only one there is. Until they arrive it stays on screen, rather than
+  // another video from the mood being left.
+  const fetched = data ?? [];
+  const fresh = fetched.filter((item) => item.id !== leaving);
+  const picks = (fresh.length > 0 ? fresh : fetched).slice(0, MOOD_PICKS);
+  const held = isPlaceholderData ? fetched.find((item) => item.id === leaving) : undefined;
+  const feature = held ?? picks[shown % Math.max(picks.length, 1)];
   const scenes = useLastTwo(feature);
   const words = useLastTwo(mood);
 
@@ -175,6 +181,7 @@ export function MoodPicker({
     // Through this mood's four, then a fresh four.
     if (shown + 1 < picks.length) setShown(shown + 1);
     else {
+      setLeaving(feature?.id ?? null);
       setShown(0);
       setSeed(newSeed());
     }
@@ -257,7 +264,7 @@ export function MoodPicker({
       </button>
 
       <div className="pointer-events-none relative px-6 pt-16 md:px-14 md:pt-20">
-        <Kicker n={chapter} label="Pick a mood" />
+        <Kicker label="Pick a mood" />
         <p className="mt-2 text-lg font-semibold text-white/70">What’s the mood tonight?</p>
       </div>
 
@@ -294,8 +301,11 @@ export function MoodPicker({
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
+                  // A fresh shuffle every time, even for the mood already on.
+                  setLeaving(feature?.id ?? null);
                   setPickedId(tag.id);
                   setShown(0);
+                  setSeed(newSeed());
                 }}
                 className={cn(
                   "sensitive relative shrink-0 pb-1 text-xs font-semibold uppercase tracking-[0.25em] transition-colors",
@@ -355,12 +365,10 @@ type Branch = { d: string };
  */
 export function BecauseYouWatched({
   item,
-  chapter,
   onOpen,
   preview,
 }: {
   item: MediaCardItem;
-  chapter: string;
   onOpen: Open;
   preview: boolean;
 }) {
@@ -415,7 +423,7 @@ export function BecauseYouWatched({
   return (
     <section className="relative px-6 py-14 md:px-14 md:py-16">
       <div className="mb-8 space-y-2">
-        <Kicker n={chapter} label="More like this" />
+        <Kicker label="More like this" />
         <h2 className="text-3xl font-black tracking-tight md:text-4xl">
           Because you watched <span className="sensitive text-primary">{item.title}</span>
         </h2>

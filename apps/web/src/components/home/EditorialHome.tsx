@@ -39,7 +39,7 @@ export function EditorialHome({
   continueWatching,
   newForYou,
   justAdded,
-  recentlyWatched,
+  recentlyPlayed,
   dailyPick,
   tags,
   loading,
@@ -50,8 +50,8 @@ export function EditorialHome({
   continueWatching: MediaCardItem[];
   newForYou: MediaCardItem[];
   justAdded: MediaCardItem[];
-  /** Finished videos, newest first: the first seeds "Because you watched". */
-  recentlyWatched: MediaCardItem[];
+  /** Played videos, finished or not, most recent first: the first seeds "Because you watched". */
+  recentlyPlayed: MediaCardItem[];
   dailyPick: MediaCardItem | null;
   tags: { id: number; name: string; itemCount?: number }[];
   loading: boolean;
@@ -79,16 +79,13 @@ export function EditorialHome({
   const resume = take(continueWatching, 6);
   const fresh = take(newForYou, 5);
   const credits = take(justAdded, 7);
-  // What "Because you watched" builds on: the last video finished, or failing
-  // that the one you're in the middle of.
-  const lastWatched =
-    recentlyWatched.find((item) => item.itemType === "video") ??
-    continueWatching.find((item) => item.itemType === "video") ??
-    null;
-
-  // Chapter numbers count only the scenes that are actually shown.
-  let chapterCount = 0;
-  const chapters = { next: () => String(++chapterCount).padStart(2, "0") };
+  // What "Because you watched" builds on: a video you have played, finished or not.
+  // Any of them, picked at random once per visit: always the newest made the
+  // row the same every time. The seed is fixed for the visit, so the pick
+  // holds still while the list refetches in the background.
+  const [playedSeed] = useState(() => Math.random());
+  const playedVideos = recentlyPlayed.filter((item) => item.itemType === "video");
+  const lastWatched = playedVideos[Math.floor(playedSeed * playedVideos.length)] ?? null;
 
   if (loading && !lead) return <div className="skeleton -mx-4 -mt-[72px] h-[78vh] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]" />;
 
@@ -119,7 +116,6 @@ export function EditorialHome({
             items={resume}
             onOpen={onOpen}
             action={resumeAction}
-            chapter={chapters.next()}
             preview={previews}
           />
         </Reveal>
@@ -128,7 +124,6 @@ export function EditorialHome({
         <Reveal>
           <BecauseYouWatched
             item={lastWatched}
-            chapter={chapters.next()}
             onOpen={onOpen}
             preview={previews}
           />
@@ -136,11 +131,11 @@ export function EditorialHome({
       )}
       {fresh.length > 0 && (
         <Reveal>
-          <NewArrivals items={fresh} preview={previews} onOpen={onOpen} chapter={chapters.next()} />
+          <NewArrivals items={fresh} preview={previews} onOpen={onOpen} />
         </Reveal>
       )}
       <Reveal>
-        <MoodPicker tags={tags} chapter={chapters.next()} onOpen={onOpen} preview={previews} />
+        <MoodPicker tags={tags} onOpen={onOpen} preview={previews} />
       </Reveal>
       {credits.length > 0 && (
         <Reveal>
@@ -152,10 +147,9 @@ export function EditorialHome({
 }
 
 /**
- * A chapter marker: the scene's number in small figures, a hairline, then
- * its name — the way a film's reels or a book's parts are marked.
+ * A chapter marker: a hairline, then the scene's name.
  */
-function Chapter({ n, label, center = false }: { n: string; label: string; center?: boolean }) {
+function Chapter({ label, center = false }: { label: string; center?: boolean }) {
   return (
     <p
       className={cn(
@@ -163,7 +157,6 @@ function Chapter({ n, label, center = false }: { n: string; label: string; cente
         center && "justify-center",
       )}
     >
-      <span className="font-mono tabular-nums text-muted-foreground">{n}</span>
       <span className="h-px w-8 bg-primary/60" />
       {label}
     </p>
@@ -528,13 +521,11 @@ function KeepWatching({
   items,
   onOpen,
   action,
-  chapter,
   preview,
 }: {
   items: MediaCardItem[];
   onOpen: Open;
   action?: React.ReactNode;
-  chapter: string;
   preview: boolean;
 }) {
   const [index, setIndex] = useState(0);
@@ -602,7 +593,7 @@ function KeepWatching({
     <section className="relative overflow-hidden px-6 py-14 md:px-14 md:py-20">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <Chapter n={chapter} label="Keep watching" />
+          <Chapter label="Keep watching" />
           <h2 className="text-3xl font-black tracking-tight md:text-4xl">
             Your unfinished <span className="text-primary">fantasies</span> await.
           </h2>
@@ -769,12 +760,10 @@ function NewArrivals({
   items,
   preview,
   onOpen,
-  chapter,
 }: {
   items: MediaCardItem[];
   preview: boolean;
   onOpen: Open;
-  chapter: string;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
   return (
@@ -790,7 +779,7 @@ function NewArrivals({
 
       <div className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-12 px-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:px-14">
         <div className="space-y-4">
-          <Chapter n={chapter} label="Just in" />
+          <Chapter label="Just in" />
           <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
             New from <span className="text-primary">who you follow</span>
           </h2>

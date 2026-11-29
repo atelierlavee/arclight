@@ -888,3 +888,12 @@ video.custom-seek::-webkit-media-controls-timeline {
     transition: none;
   }
 }
+
+/* The stats story's headline word, in the brand gradient. */
+.brand-word {
+  background-image: linear-gradient(to right, #ff2d95, #b026ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+

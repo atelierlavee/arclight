@@ -264,6 +264,16 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
         )`
       );
     }
+    // Played at all, finished or not: anything with playback for this
+    // profile. What "Because you watched" on Home builds on.
+    if (progress === "played") {
+      conditions.push(
+        sql`exists (
+          select 1 from ${playbackStates} ps
+          where ps.media_item_id = ${mediaItems.id} and ps.profile_id = ${profile}
+        )`
+      );
+    }
     // "At least this many stars". Unrated items fail the comparison (NULL >=
     // n is not true), which is the point: asking for 4+ is asking for things
     // you rated, not things you haven't got round to.

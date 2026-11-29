@@ -261,11 +261,16 @@ export async function saveTags(id: number, tagNames: string[]): Promise<{ tags: 
 
 // Fire-and-forget by design at call sites — losing an occasional progress
 // tick isn't worth surfacing an error for, unlike the edit actions above.
-export async function savePlaybackPosition(id: number, positionSeconds: number): Promise<void> {
+// `started` marks the first report of a play, which the activity log records.
+export async function savePlaybackPosition(
+  id: number,
+  positionSeconds: number,
+  started = false,
+): Promise<void> {
   await fetch(`/api/media-items/${id}/playback`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ positionSeconds }),
+    body: JSON.stringify(started ? { positionSeconds, started: true } : { positionSeconds }),
     // Lets the request finish when the page is closing, which is exactly when
     // the last few seconds of progress would otherwise be lost.
     keepalive: true,

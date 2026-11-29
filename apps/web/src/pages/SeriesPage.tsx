@@ -8,7 +8,7 @@ import { ArrowLeft, Check, Film, ImagePlus, Play } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PerformerAvatar } from "@/components/PerformerAvatar";
 import type { PerformerSummary } from "@/components/PerformerCard";
-import { SilkWaves } from "@/components/home/LibraryScenes";
+import { PageRibbon } from "@/components/PageRibbon";
 import {
   fetchRelatedSeries,
   fetchSeriesDetail,
@@ -393,10 +393,7 @@ export function SeriesPage() {
   return (
     <AppShell>
       <div className="relative isolate">
-        {/* The home page's silk, faint, drifting behind the header. */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-24 -z-10 h-[420px] overflow-hidden">
-          <SilkWaves className="absolute right-0 top-1/2 h-[70%] w-[45%] -translate-y-1/2 opacity-30" />
-        </div>
+        <PageRibbon />
 
         {/* The header. */}
         <section className="mx-auto w-full max-w-[1276px] space-y-8 px-4 pb-8 pt-[84px] md:px-12">

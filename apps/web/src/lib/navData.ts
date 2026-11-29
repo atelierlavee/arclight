@@ -23,7 +23,7 @@ export function isLibrarySubpage(pathname: string): boolean {
   return ["/albums", "/album/", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Stats, Activity and Tier list are one place with three tabs. */
+/** Stats, Sin Journal and Tier list are one place with three tabs. */
 export function isYouPage(pathname: string): boolean {
   return ["/stats", "/diary", "/tiers"].includes(pathname);
 }

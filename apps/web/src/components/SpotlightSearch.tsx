@@ -25,12 +25,9 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Portal } from "./Portal";
-import { useAppearance } from "@/lib/appearance";
-import { requestDiscreetOff } from "@/lib/appEvents";
-import { followScan, startScan } from "@/lib/scanApi";
 import { useToast } from "@/lib/toast";
-import { useQueryClient } from "@tanstack/react-query";
 import { SurpriseMe } from "./SurpriseMe";
+import { useAppActions } from "./appActions";
 import { readRecentSearches, recordRecentSearch } from "@/lib/recentSearches";
 import {
   GROUP_LABEL,
@@ -41,7 +38,6 @@ import {
   type Row,
 } from "./searchRows";
 import { useFocusTrap } from "@/lib/useFocusTrap";
-import { qk } from "@/lib/queryKeys";
 import { useIsOwner } from "@/lib/profile";
 
 /**
@@ -85,8 +81,7 @@ export function SpotlightSearch() {
   const listRef = useRef<HTMLUListElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
-  const appearance = useAppearance();
-  const queryClient = useQueryClient();
+  const actions = useAppActions();
   const { toast } = useToast();
 
   // Scanning is library management: the owner profile's.
@@ -161,44 +156,14 @@ export function SpotlightSearch() {
         shortcut: "⇧S",
         icon: RefreshCw,
         group: "Actions",
-        // Reported either way: the palette closes as soon as this runs, so a
-        // scan that failed to start would otherwise just never happen.
-        run: () => {
-          void startScan()
-            .then(({ id }) => {
-              toast({ title: "Scan started", variant: "info" });
-              void queryClient.invalidateQueries({ queryKey: qk.scanLatest });
-              return followScan(queryClient, id);
-            })
-            .then((job) => {
-              if (job?.status === "failed") {
-                toast({
-                  title: "Scan failed",
-                  description: job.error ?? undefined,
-                  variant: "error",
-                });
-              }
-            })
-            .catch((error: unknown) =>
-              toast({
-                title: "Couldn’t start a scan",
-                description: error instanceof Error ? error.message : undefined,
-                variant: "error",
-              }),
-            );
-        },
+        run: actions.scan,
       },
       {
         id: "discreet",
         label: "Toggle discreet mode",
         icon: Shield,
         group: "Actions",
-        // On is instant; off goes through the same password or passkey
-        // check as the shortcut, rather than being a way around it.
-        run: () => {
-          if (appearance.discreet) requestDiscreetOff();
-          else appearance.set({ discreet: true });
-        },
+        run: actions.toggleDiscreet,
       },
       {
         id: "focus",
@@ -206,22 +171,14 @@ export function SpotlightSearch() {
         shortcut: "⌘F",
         icon: Focus,
         group: "Actions",
-        run: () => window.dispatchEvent(new Event("media-server:toggle-focus")),
+        run: actions.toggleFocus,
       },
       {
         id: "appearance",
         label: "Appearance",
         icon: Palette,
         group: "Actions",
-        run: () =>
-          window.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key: ",",
-              code: "Comma",
-              ctrlKey: true,
-              shiftKey: true,
-            }),
-          ),
+        run: actions.openAppearance,
       },
       {
         id: "home",
@@ -266,7 +223,7 @@ export function SpotlightSearch() {
         run: () => void navigate({ to: "/settings" }),
       },
     ] satisfies CommandItem[]).filter((command) => isOwner || command.id !== "scan"),
-    [appearance, navigate, queryClient, toast, isOwner],
+    [actions, navigate, toast, isOwner],
   );
 
   const { rows, ready } = useSuggestionRows(value);

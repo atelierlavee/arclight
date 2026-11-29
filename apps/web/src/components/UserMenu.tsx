@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Lock, LogOut, Settings } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Flame, Lock, LogOut, Settings, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -12,6 +12,12 @@ import { qk } from "@/lib/queryKeys";
 import { useProfile } from "@/lib/profile";
 import { displayName as personName } from "@/lib/profilesApi";
 import { ProfileAvatar } from "./ProfilePicker";
+
+const YOU_LINKS = [
+  { to: "/stats", label: "Your stats", icon: BarChart3 },
+  { to: "/diary", label: "Sin Journal", icon: Flame },
+  { to: "/tiers", label: "Tier list", icon: Trophy },
+] as const;
 
 /**
  * Account avatar in the header, with a sign-out menu.
@@ -124,6 +130,24 @@ export function UserMenu() {
                 {profile ? `Profile on ${auth.user.username}` : "Signed in"}
               </p>
             </div>
+          </div>
+
+          {/* Your own corner — stats, Sin Journal and tier list — lives here
+              rather than in the top bar. */}
+          <div className="border-b border-border py-1">
+            {YOU_LINKS.map(({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                activeProps={{ className: "text-foreground" }}
+              >
+                <Icon className="size-4" />
+                {label}
+              </Link>
+            ))}
           </div>
 
           {/* Out of the sidebar: places you go now and then, not every visit. */}

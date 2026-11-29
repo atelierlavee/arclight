@@ -8,7 +8,6 @@ import { useIsOwner } from "@/lib/profile";
 import { BrandLogo, BrandMark } from "./BrandLogo";
 import {
   isLibrarySubpage,
-  isYouPage,
   useInboxCount,
   useLibraryHealth,
 } from "@/lib/navData";
@@ -80,10 +79,6 @@ export function TopNav() {
             )}
           </Link>
         )}
-        {/* Stats, Activity and Tier list: one place with three tabs. */}
-        <Link to="/stats" className={cn(linkClass, isYouPage(pathname) && lit)}>
-          You
-        </Link>
       </nav>
     </div>
   );

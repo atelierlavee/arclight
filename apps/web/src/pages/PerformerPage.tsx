@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -61,6 +61,7 @@ import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { invalidatePerformer } from "@/lib/invalidate";
 import { useIsOwner } from "@/lib/profile";
 import { useAppearance, BANNER_VH } from "@/lib/appearance";
+import { PageRibbon } from "@/components/PageRibbon";
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { cn, formatDuration } from "@/lib/utils";
 import type { MediaCardItem } from "@/components/MediaCard";
@@ -254,7 +255,7 @@ function CinemaRow({
   onSelect: (id: number, autoPlay: boolean) => void;
 }) {
   return (
-    <li className="border-b border-white/5">
+    <li>
       <button
         type="button"
         onClick={() => onSelect(item.id, false)}
@@ -580,6 +581,7 @@ function VideoTimeline({
   );
 }
 
+
 /**
  * Their videos, in either of two layouts you can switch between: grouped by
  * studio (each with its name down the side, newest first), or one timeline.
@@ -705,14 +707,17 @@ function FeaturedWall({
           ) : view === "timeline" ? (
             <VideoTimeline performer={performer} onSelect={onSelect} />
           ) : (
-            studios.map((studio) => (
-              <StudioGroup
-                key={studio.name}
-                performer={performer}
-                studio={studio.name}
-                sort={sort}
-                onSelect={onSelect}
-              />
+            studios.map((studio, index) => (
+              <Fragment key={studio.name}>
+                {/* Between studios: a hairline in the accent, fading out at both ends. */}
+                {index > 0 && (
+                  <div
+                    aria-hidden
+                    className="mx-auto h-px max-w-5xl bg-gradient-to-r from-transparent via-primary/60 to-transparent"
+                  />
+                )}
+                <StudioGroup performer={performer} studio={studio.name} sort={sort} onSelect={onSelect} />
+              </Fragment>
             ))
           )}
         </WallContext.Provider>
@@ -1264,7 +1269,8 @@ export function PerformerPage() {
           </header>
 
           {/* The wall: every video. Then, quietly, the rest. */}
-          <div className="space-y-20 px-6 md:px-14">
+          <div className="relative isolate space-y-20 px-6 md:px-14">
+            <PageRibbon />
             <div className="mx-auto max-w-5xl">
               <PerformerCareer performerId={performer.id} onSelect={openItem} />
             </div>

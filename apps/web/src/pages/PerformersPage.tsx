@@ -330,11 +330,10 @@ function PerformerList({
   );
 }
 
-/** A numbered heading, as on the home page: "01 —— FOLLOWING". */
-function Kicker({ n, label }: { n: string; label: string }) {
+/** A section heading, as on the home page: "—— FOLLOWING". */
+function Kicker({ label }: { label: string }) {
   return (
     <h2 className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-primary">
-      <span className="font-mono tabular-nums text-muted-foreground">{n}</span>
       <span className="h-px w-8 bg-primary/60" />
       {label}
     </h2>
@@ -456,9 +455,6 @@ export function PerformersPage() {
     (p) => !p.isFavorite && p.videoCount === 0,
   );
 
-  let sectionCount = 0;
-  const sectionNumber = () => String(++sectionCount).padStart(2, "0");
-
   return (
     <PageScope name="performers">
       <AppShell
@@ -504,7 +500,7 @@ export function PerformersPage() {
           {view === "list" ? (
             visiblePerformers.length > 0 && (
               <section className="space-y-5">
-                <Kicker n={sectionNumber()} label={filtering ? "Matches" : "Everyone"} />
+                <Kicker label={filtering ? "Matches" : "Everyone"} />
                 <NameList performers={visiblePerformers} onOpen={openPerformer} />
               </section>
             )
@@ -513,21 +509,21 @@ export function PerformersPage() {
           {/* The stage: who you follow, in a row of their own. */}
           {visibleFollowed.length > 0 && (
             <section className="space-y-5">
-              <Kicker n={sectionNumber()} label="Following" />
+              <Kicker label="Following" />
               <CardRow performers={visibleFollowed} onOpen={openPerformer} />
             </section>
           )}
 
           {newFaces.length > 0 && (
             <section className="space-y-5">
-              <Kicker n={sectionNumber()} label="New faces" />
+              <Kicker label="New faces" />
               <CardRow performers={newFaces} onOpen={openPerformer} isNew={() => true} />
             </section>
           )}
 
           {visibleFavorites.length > 0 && (
             <section className="space-y-5">
-              <Kicker n={sectionNumber()} label="Favourites" />
+              <Kicker label="Favourites" />
               <PerformerList
                 performers={visibleFavorites}
                 onOpen={openPerformer}
@@ -538,7 +534,7 @@ export function PerformersPage() {
 
           {visibleWithVideos.length > 0 && (
             <section className="space-y-5">
-              <Kicker n={sectionNumber()} label={filtering ? "Matches" : "Everyone"} />
+              <Kicker label={filtering ? "Matches" : "Everyone"} />
               <PerformerList
                 performers={visibleWithVideos}
                 onOpen={openPerformer}
@@ -549,7 +545,7 @@ export function PerformersPage() {
 
           {visibleEmpty.length > 0 && (
             <section className="space-y-5">
-              <Kicker n={sectionNumber()} label="No videos right now" />
+              <Kicker label="No videos right now" />
               <p className="max-w-prose text-xs text-muted-foreground/70">
                 Either added by hand, or their folder isn't currently being
                 scanned. Their details are kept either way.

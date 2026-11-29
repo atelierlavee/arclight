@@ -1,10 +1,12 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Check,
   CircleCheck,
   Clock,
+  Copy,
   Droplets,
   Eye,
   EyeOff,
@@ -18,8 +20,10 @@ import {
 } from "lucide-react";
 import { ContextMenu, type ContextMenuState } from "../ContextMenu";
 import { EditableTitle } from "../EditableTitle";
+import { FilenameDetailsDialog } from "../FilenameDetailsDialog";
 import { formatTimestamp } from "@/lib/bookmarkApi";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
+import { suggestedFilename } from "@/lib/suggestedFilename";
 import { cn, formatDuration } from "@/lib/utils";
 
 /** One button inside the grouped action pill. */
@@ -98,6 +102,37 @@ export function WatchMasthead({
   const isVideo = item.itemType === "video";
   const pinned = hallOfFamePin === item.id;
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  // A tick for a moment after the filename is copied.
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  // The name the Inbox suggests, by the naming convention the scanner reads:
+  // "[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title", without the
+  // extension.
+  const suggestion = suggestedFilename({
+    studio: item.studio,
+    performers: item.performers.map((p) => p.name),
+    date: item.releaseDate,
+    title: item.title,
+    currentName: null,
+  });
+  // Not enough to name it yet (no studio, or no title): as in the Inbox, the
+  // button asks for what's missing instead of doing nothing.
+  const [filling, setFilling] = useState(false);
+  function copyFileName() {
+    if (!suggestion) {
+      // Filling it in edits the video, which is the owner's to do.
+      if (isOwner) setFilling(true);
+      return;
+    }
+    navigator.clipboard?.writeText(suggestion).then(
+      () => setCopied(true),
+      () => {},
+    );
+  }
 
   const facts = [
     seriesName ?? item.studio,
@@ -215,6 +250,20 @@ export function WatchMasthead({
             <PillAction label="Add to queue" onClick={() => onQueue(false)}>
               <ListEnd className="size-[19px]" />
             </PillAction>
+            <PillAction
+              label={
+                copied
+                  ? "Filename copied"
+                  : suggestion
+                    ? `Copy filename: ${suggestion}`
+                    : isOwner
+                      ? "Copy filename (missing a studio or title — click to fill in)"
+                      : "Copy filename (missing a studio or title)"
+              }
+              onClick={copyFileName}
+            >
+              {copied ? <Check className="size-[19px] text-emerald-400" /> : <Copy className="size-[18px]" />}
+            </PillAction>
             <PillAction label="Contact sheet (g)" onClick={onOpenContactSheet}>
               <LayoutGrid className="size-[19px]" />
             </PillAction>
@@ -226,6 +275,17 @@ export function WatchMasthead({
       )}
 
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
+      {filling && (
+        <FilenameDetailsDialog
+          itemId={item.id}
+          studio={item.studio}
+          title={item.title}
+          releaseDate={item.releaseDate}
+          performers={item.performers.map((p) => p.name)}
+          fileName={null}
+          onClose={() => setFilling(false)}
+        />
+      )}
     </section>
   );
 }

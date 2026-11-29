@@ -71,6 +71,8 @@ type MediaPlayerProps = {
   onClose: () => void;
   mini?: boolean;
   onExpand?: () => void;
+  /** Told which item is on screen, which changes as the queue advances. */
+  onViewingChange?: (id: number) => void;
 };
 
 export function MediaPlayer({
@@ -80,10 +82,14 @@ export function MediaPlayer({
   onClose,
   mini = false,
   onExpand,
+  onViewingChange,
 }: MediaPlayerProps) {
   const isWatchPage = !mini;
   // Clicking a "More Like This" card swaps the player's content in place.
   const [viewingId, setViewingId] = useState(itemId);
+  useEffect(() => {
+    onViewingChange?.(viewingId);
+  }, [onViewingChange, viewingId]);
   const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 

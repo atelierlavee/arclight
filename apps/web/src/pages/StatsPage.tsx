@@ -10,7 +10,6 @@ import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { fetchAuthStatus } from "@/lib/authApi";
 import {
   achievements,
-  formatWatchTime,
   funFacts,
   hallOfFame,
   localDay,
@@ -20,12 +19,19 @@ import {
 } from "@/lib/insights";
 import { fetchInsights } from "@/lib/insightsApi";
 import { fetchAchievements } from "@/lib/achievementsApi";
-import { Chapter } from "./stats/Chapter";
-import { Habits } from "./stats/Habits";
 import { MilestonesTimeline } from "./stats/MilestonesTimeline";
-import { Opening } from "./stats/Opening";
-import { Podium } from "./stats/Podium";
 import { Records } from "./stats/Records";
+import {
+  ClockScene,
+  GRADIENT,
+  HoursScene,
+  PerformerScene,
+  RepeatScene,
+  Scene,
+  SceneTitle,
+  StreakScene,
+  VideoScene,
+} from "./stats/Scenes";
 import { Tally } from "./stats/Tally";
 import { libraryReach, totalSeconds } from "./stats/statsData";
 import { Trophies } from "./stats/Trophies";
@@ -34,12 +40,14 @@ import { YourYear } from "./stats/YourYear";
 import { Following } from "./stats/Following";
 import { fetchFollowingStats } from "@/lib/followingApi";
 import { qk } from "@/lib/queryKeys";
+import { useProfile } from "@/lib/profile";
+import { displayName } from "@/lib/profilesApi";
 
 /**
- * Your viewing as an editorial "year in review" rather than a dashboard:
- * a cinematic opening built from your #1 video, then four numbered
- * chapters — the podium, your year, your habits, your trophies — set in
- * big type with hairline rules instead of boxes.
+ * Your viewing as a story told a screen at a time: the hours, your #1
+ * performer and video full-bleed, what you play on repeat, when you watch,
+ * your streak — then the year, records, journey, tally, following and
+ * trophies, in the same big type.
  *
  * Everything here reads; nothing on this page writes. The watch log only
  * began when the page was added, so chapters appear as there is something
@@ -56,16 +64,33 @@ export function StatsPage() {
 
 /** Your viewing, looked back on. */
 function StatsView() {
-  const { data, isLoading } = useQuery({ queryKey: qk.insights, queryFn: fetchInsights });
-  const { data: auth } = useQuery({ queryKey: qk.authStatus, queryFn: fetchAuthStatus });
+  const { data, isLoading } = useQuery({
+    queryKey: qk.insights,
+    queryFn: fetchInsights,
+  });
+  const { data: auth } = useQuery({
+    queryKey: qk.authStatus,
+    queryFn: fetchAuthStatus,
+  });
+  const { profile } = useProfile();
+  // Your full name in the greeting; the username when you haven't given one.
+  const name = profile ? displayName(profile) : (auth?.user?.username ?? null);
   const openItem = (id: number) => openDetails(id);
-  const playItem = (id: number, resume = false) => openWatchPage(id, { resume });
+  const playItem = (id: number, resume = false) =>
+    openWatchPage(id, { resume });
 
   return (
     <>
-      {isLoading && <p className="px-6 py-8 text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && (
+        <p className="px-6 py-8 text-sm text-muted-foreground">Loading…</p>
+      )}
       {data && (
-        <StatsStory data={data} name={auth?.user?.username ?? null} onOpenItem={openItem} onPlayItem={playItem} />
+        <StatsStory
+          data={data}
+          name={name}
+          onOpenItem={openItem}
+          onPlayItem={playItem}
+        />
       )}
     </>
   );
@@ -92,94 +117,127 @@ function StatsStory({
   const hasHistory = total >= 60;
   const hasTally = (data.oLog?.length ?? 0) > 0;
   // Shared with the app-wide unlock watcher, which keeps it current.
-  const { data: record } = useQuery({ queryKey: qk.achievements, queryFn: fetchAchievements, staleTime: Infinity });
-  const { data: followingStats } = useQuery({ queryKey: qk.following.stats, queryFn: fetchFollowingStats });
+  const { data: record } = useQuery({
+    queryKey: qk.achievements,
+    queryFn: fetchAchievements,
+    staleTime: Infinity,
+  });
+  const { data: followingStats } = useQuery({
+    queryKey: qk.following.stats,
+    queryFn: fetchFollowingStats,
+  });
   // Only for someone who follows anyone and has watched something: otherwise
   // every figure in it would be a dash.
   const hasFollowing =
     !!followingStats &&
-    followingStats.following.performers + followingStats.following.studios > 0 &&
+    followingStats.following.performers + followingStats.following.studios >
+      0 &&
     followingStats.share.total > 0;
-  const followingNumber = (hasHistory ? 6 : 3) + (hasTally ? 1 : 0);
 
   // An unlock toast's "View" lands here with #trophies; the chapter only
   // exists once the data has, so the browser's own jump would miss it.
   const hash = useRouterState({ select: (state) => state.location.hash });
   useEffect(() => {
-    if (hash === "trophies") document.getElementById("trophies")?.scrollIntoView({ behavior: "smooth" });
+    if (hash === "trophies")
+      document
+        .getElementById("trophies")
+        ?.scrollIntoView({ behavior: "smooth" });
   }, [hash]);
 
   const { performerCount, studioCount, activeDays } = libraryReach(data, days);
 
   return (
-    <div className="pb-16">
-      <Opening
-        name={name}
-        backdrop={headline?.item ?? null}
-        total={total}
-        videos={facts.videosWatched}
-        performers={performerCount}
-        studios={studioCount}
-        figures={[
-          { label: "Current streak", value: `${streak.current} ${streak.current === 1 ? "day" : "days"}` },
-          { label: "Longest streak", value: `${streak.longest} ${streak.longest === 1 ? "day" : "days"}` },
-          { label: "Active days", value: String(activeDays) },
-          { label: "Average day", value: formatWatchTime(facts.averageDaySeconds) },
-        ]}
-        hasHistory={hasHistory}
-      />
-
-      <div className="mx-auto max-w-[1320px] px-4 md:px-8">
-        <Chapter number="01" title="The podium" kicker="Hall of fame">
-          <Podium data={data} hall={hall} headline={headline} onOpenItem={onOpenItem} onPlayItem={onPlayItem} />
-        </Chapter>
+    <>
+      <div className="pb-16">
+        <HoursScene
+          name={name}
+          total={total}
+          videos={facts.videosWatched}
+          performers={performerCount}
+          studios={studioCount}
+          hasHistory={hasHistory}
+        />
+        <PerformerScene data={data} hall={hall} />
+        <VideoScene
+          data={data}
+          headline={headline}
+          onOpenItem={onOpenItem}
+          onPlayItem={onPlayItem}
+        />
+        <RepeatScene hall={hall} onOpenItem={onOpenItem} />
+        {hasHistory && (
+          <ClockScene data={data} lateShare={facts.lateNightShare} />
+        )}
+        {hasHistory && (
+          <StreakScene
+            current={streak.current}
+            longest={streak.longest}
+            activeDays={activeDays}
+            averageDay={facts.averageDaySeconds}
+          />
+        )}
 
         {/* Always shown — an empty calendar is a goal to fill, not a gap. */}
-        <Chapter number="02" title="Your year" kicker="Month by month">
-          <YourYear data={data} days={days} today={today} onOpenItem={onOpenItem} />
-        </Chapter>
+        <Scene full={false}>
+          <SceneTitle kicker="Month by month">
+            Your <span className={GRADIENT}>year.</span>
+          </SceneTitle>
+          <YourYear
+            data={data}
+            days={days}
+            today={today}
+            onOpenItem={onOpenItem}
+          />
+        </Scene>
 
         {hasHistory && (
-          <Chapter number="03" title="Your habits" kicker="When you watch">
-            <Habits data={data} lateShare={facts.lateNightShare} />
-          </Chapter>
-        )}
-
-        {hasHistory && (
-          <Chapter number="04" title="Personal records" kicker="All-time bests">
+          <Scene full={false}>
+            <SceneTitle kicker="All-time bests">
+              Personal <span className={GRADIENT}>records.</span>
+            </SceneTitle>
             <Records data={data} onOpenItem={onOpenItem} />
-          </Chapter>
+          </Scene>
         )}
 
         {hasHistory && (
-          <Chapter number="05" title="Your journey" kicker="Library milestones">
+          <Scene full={false}>
+            <SceneTitle kicker="Library milestones">
+              Your <span className={GRADIENT}>journey.</span>
+            </SceneTitle>
             <MilestonesTimeline data={data} />
-          </Chapter>
+          </Scene>
         )}
 
         {/* Only once the counter has been used: an empty tally is not a goal
-            the way an empty calendar is. */}
+          the way an empty calendar is. */}
         {hasTally && (
-          <Chapter number={hasHistory ? "06" : "03"} title="The count" kicker="Your tally">
+          <Scene full={false}>
+            <SceneTitle kicker="Your tally">
+              The <span className={GRADIENT}>count.</span>
+            </SceneTitle>
             <Tally data={data} onOpenItem={onOpenItem} />
-          </Chapter>
+          </Scene>
         )}
 
         {hasFollowing && (
-          <Chapter number={String(followingNumber).padStart(2, "0")} title="Following" kicker="Who you keep up with">
+          <Scene full={false}>
+            <SceneTitle kicker="Who you keep up with">
+              <span className={GRADIENT}>Following.</span>
+            </SceneTitle>
             <Following stats={followingStats} />
-          </Chapter>
+          </Scene>
         )}
 
-        <Chapter
-          id="trophies"
-          number={String(followingNumber + (hasFollowing ? 1 : 0)).padStart(2, "0")}
-          title="Trophies"
-          kicker="Achievements"
-        >
-          <Trophies list={achievements(data, today)} unlocked={record?.unlocked ?? {}} />
-        </Chapter>
+        <Scene id="trophies" full={false}>
+          <SceneTitle kicker="Achievements">
+            Your <span className={GRADIENT}>trophies.</span>
+          </SceneTitle>
+          <Trophies
+            list={achievements(data, today)}
+            unlocked={record?.unlocked ?? {}}
+          />
+        </Scene>
       </div>
-    </div>
+    </>
   );
 }

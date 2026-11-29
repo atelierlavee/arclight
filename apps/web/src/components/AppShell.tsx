@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { MediaPlayer } from "./MediaPlayer";
 import { ShellContext, type PageHeader } from "./shellContext";
 import { NotificationCenter } from "./NotificationCenter";
+import { AppDrawer } from "./AppDrawer";
 import { CardShortcutProvider } from "@/lib/cardShortcuts";
 import type { PlayItemDetail } from "@/lib/appEvents";
 import { useAchievementWatcher } from "@/lib/useAchievementWatcher";
@@ -144,7 +145,13 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const [playRequest, setPlayRequest] = useState(0);
   const [miniPlayer, setMiniPlayer] = useState(false);
   const [resumePlayer, setResumePlayer] = useState(false);
+  // What the mini player has on screen: it starts as playingId but moves on
+  // with the queue. The footer names it.
+  const [viewingId, setViewingId] = useState<number | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  // The app drawer: every page and action, full screen. Not the phone menu
+  // above, which is `drawerRequested`.
+  const [appDrawerOpen, setAppDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
   // Keying the main region on the path re-runs its entry animation on every
   // navigation, so pages fade in rather than snapping into place.
@@ -160,6 +167,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   if (seenPathname !== pathname) {
     setSeenPathname(pathname);
     setDrawerRequested(false);
+    setAppDrawerOpen(false);
     if (!miniPlayer) {
       setPlayingId(null);
       setResumePlayer(false);
@@ -203,6 +211,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       // it so a second Play or Resume request is honoured.
       if (playingIdRef.current === id) setPlayRequest((n) => n + 1);
       setPlayingId(id);
+      setViewingId(id);
       setMiniPlayer(true);
       setResumePlayer(typeof detail !== "number" && detail.resume === true);
     }
@@ -220,6 +229,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
         return;
+      if (event.code === "KeyJ") {
+        event.preventDefault();
+        setAppDrawerOpen((open) => !open);
+        return;
+      }
       if (event.code !== "KeyF") return;
       event.preventDefault();
       setFocusMode((active) => !active);
@@ -234,6 +248,21 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       window.removeEventListener("media-server:toggle-focus", onToggle);
     };
   }, [focusMode]);
+
+  // The mini player's video, full size on its watch page — from the player's
+  // own expand button or the footer's "Now playing".
+  const nowPlayingId = playingId !== null && miniPlayer ? (viewingId ?? playingId) : null;
+  function expandPlayer() {
+    if (nowPlayingId === null) return;
+    setMiniPlayer(false);
+    setPlayingId(null);
+    setResumePlayer(false);
+    void navigate({
+      to: "/watch/$itemId",
+      params: { itemId: String(nowPlayingId) },
+      search: { autoplay: true, resume: true },
+    });
+  }
 
   return (
     <ShellContext.Provider value={store}>
@@ -406,8 +435,15 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <CardShortcutProvider>{children}</CardShortcutProvider>
           </main>
 
-          <div className="cinema-hide focus-hide">
-            <AppFooter />
+          {/* Pinned to the bottom of the screen rather than waiting at the end
+              of the page; content scrolls underneath it. */}
+          <div className="cinema-hide focus-hide sticky bottom-0 z-20 mt-auto">
+            <AppFooter
+              nowPlayingId={nowPlayingId}
+              onOpenNowPlaying={expandPlayer}
+              onOpenLauncher={() => setAppDrawerOpen(true)}
+              launcherOpen={appDrawerOpen}
+            />
           </div>
         </div>
 
@@ -418,18 +454,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             autoPlay={miniPlayer}
             resume={resumePlayer}
             mini={miniPlayer}
-            onExpand={() => {
-              const id = playingId;
-              if (id === null) return;
-              setMiniPlayer(false);
-              setPlayingId(null);
-              setResumePlayer(false);
-              void navigate({
-                to: "/watch/$itemId",
-                params: { itemId: String(id) },
-                search: { autoplay: true, resume: true },
-              });
-            }}
+            onExpand={expandPlayer}
+            onViewingChange={setViewingId}
             onClose={() => {
               setPlayingId(null);
               setMiniPlayer(false);
@@ -438,6 +464,12 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           />
         )}
 
+        <AppDrawer
+          open={appDrawerOpen}
+          onClose={() => setAppDrawerOpen(false)}
+          nowPlayingId={nowPlayingId}
+          onOpenNowPlaying={expandPlayer}
+        />
         <Screensaver />
         <DiscreetUnlockDialog />
         <PrivacyUnlockPrompt />

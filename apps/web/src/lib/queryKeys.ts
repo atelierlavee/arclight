@@ -64,7 +64,7 @@ export const qk = {
     // Under media-items so that watching, favouriting or (un)following —
     // all of which invalidate media-items — refresh it too.
     followingFeed: (filter: unknown) => ["media-items", "following-feed", filter] as const,
-    recentlyWatched: ["media-items", "recently-watched"] as const,
+    recentlyPlayed: ["media-items", "recently-played"] as const,
     mostPlayed: ["media-items", "most-played"] as const,
     unwatched: ["media-items", "unwatched"] as const,
     heroPicker: ["media-items", "hero-picker"] as const,

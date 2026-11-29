@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Film, Loader2, Play, Plus, Search, Sparkles, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { SilkWaves } from "@/components/home/LibraryScenes";
+import { PageRibbon } from "@/components/PageRibbon";
 import { CreateSeriesDialog } from "@/components/series/CreateSeriesDialog";
 import {
   finished,
@@ -233,10 +233,7 @@ export function SeriesPageIndex() {
   return (
     <AppShell>
       <div className="relative isolate">
-        {/* The home page's silk, faint, behind the title. */}
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-10 -z-10 h-[360px] overflow-hidden">
-          <SilkWaves className="absolute right-0 top-1/2 h-[70%] w-[45%] -translate-y-1/2 opacity-30" />
-        </div>
+        <PageRibbon />
 
         <div className="mx-auto w-full max-w-[1276px] space-y-14 px-4 pb-20 pt-[84px] md:px-12">
           <header className="flex flex-wrap items-end justify-between gap-6">

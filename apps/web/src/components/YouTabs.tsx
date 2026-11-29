@@ -5,12 +5,12 @@ import { Link } from "@tanstack/react-router";
 
 const TABS = [
   { to: "/stats", label: "Stats" },
-  { to: "/diary", label: "Activity" },
+  { to: "/diary", label: "Sin Journal" },
   { to: "/tiers", label: "Tier list" },
 ] as const;
 
 /**
- * Your stats, activity and tier list as one place with three tabs, rather than
+ * Your stats, Sin Journal and tier list as one place with three tabs, rather than
  * three separate sidebar links. Sits in the page header so it is in the same
  * spot on all three pages, including Stats, whose opening fills the top.
  */

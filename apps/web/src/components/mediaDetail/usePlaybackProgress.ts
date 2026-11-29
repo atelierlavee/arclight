@@ -23,6 +23,14 @@ export function usePlaybackProgress({
   // cleanup runs, so its currentTime can no longer be read there.
   const pending = useRef<{ id: number; seconds: number } | null>(null);
   const itemId = item?.id;
+  // Whether this play has been announced yet. The first frame of real
+  // playback reports at once, marked as a start, so the activity log gets a
+  // "Played" for every play; opening another item or leaving the player
+  // makes the next one a new play.
+  const announced = useRef(false);
+  useEffect(() => {
+    announced.current = false;
+  }, [itemId, mode]);
 
   // Progress is otherwise saved only every few seconds and on pause. Closing
   // the player or the tab mid-play fires neither, so up to a throttle
@@ -50,7 +58,12 @@ export function usePlaybackProgress({
     setCurrentTime(video.currentTime);
 
     const now = Date.now();
-    if (now - lastSavedAt.current > SAVE_INTERVAL_MS) {
+    if (!announced.current) {
+      announced.current = true;
+      lastSavedAt.current = now;
+      pending.current = null;
+      void savePlaybackPosition(item.id, Math.floor(video.currentTime), true);
+    } else if (now - lastSavedAt.current > SAVE_INTERVAL_MS) {
       lastSavedAt.current = now;
       pending.current = null;
       void savePlaybackPosition(item.id, Math.floor(video.currentTime));

@@ -14,6 +14,22 @@ import { PG_INT_MAX, parseId } from "./mediaItemQueries.js";
 const HEATMAP_BUCKETS = 50;
 
 /**
+ * How far through a video counts as having watched it. Only the player's
+ * "ended" event used to mark one finished, and that needs the very last
+ * frame: closing during the credits or skipping the final seconds left a
+ * video you'd seen unwatched for good.
+ */
+const FINISHED_FRACTION = 0.9;
+
+/** 754 → "12:34", 3754 → "1:02:34". */
+function clock(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/**
  * How much of a progress report counts as watching.
  *
  * The player reports its position every few seconds. The distance moved
@@ -45,8 +61,9 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
         reply.code(404);
         return { error: "Not found" };
       }
-      const rawPosition = (request.body as { positionSeconds?: unknown } | undefined)
-        ?.positionSeconds;
+      const body = request.body as { positionSeconds?: unknown; started?: unknown } | undefined;
+      const rawPosition = body?.positionSeconds;
+      const started = body?.started === true;
 
       if (
         typeof rawPosition !== "number" ||
@@ -66,7 +83,7 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
       // too while the vault is locked. The duration is wanted for the
       // heatmap anyway.
       const [item] = await db
-        .select({ durationSeconds: mediaItems.durationSeconds })
+        .select({ durationSeconds: mediaItems.durationSeconds, title: mediaItems.title })
         .from(mediaItems)
         .where(and(eq(mediaItems.id, mediaItemId), hiddenGate(request)));
       if (!item) {
@@ -85,6 +102,7 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
           .select({
             positionSeconds: playbackStates.positionSeconds,
             updatedAt: playbackStates.updatedAt,
+            completedAt: playbackStates.completedAt,
           })
           .from(playbackStates)
           .where(and(eq(playbackStates.mediaItemId, mediaItemId), eq(playbackStates.profileId, profile)));
@@ -100,6 +118,52 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
             target: [playbackStates.profileId, playbackStates.mediaItemId],
             set: { positionSeconds, updatedAt: now },
           });
+
+        // Crossing the finish line marks it watched, once: a completed row
+        // stays completed while you rewatch it, the same as the explicit
+        // endpoint. The position is kept, so the heartbeats still running
+        // keep counting watch time.
+        const finishing =
+          !previous?.completedAt &&
+          !!item.durationSeconds &&
+          positionSeconds >= item.durationSeconds * FINISHED_FRACTION;
+        if (finishing) {
+          const [row] = await db
+            .update(playbackStates)
+            .set({ completedAt: now, playCount: sql`${playbackStates.playCount} + 1` })
+            .where(and(eq(playbackStates.mediaItemId, mediaItemId), eq(playbackStates.profileId, profile)))
+            .returning({ playCount: playbackStates.playCount });
+          await db
+            .update(profileItemState)
+            .set({ watchLaterAt: null })
+            .where(
+              and(
+                eq(profileItemState.profileId, profile),
+                eq(profileItemState.mediaItemId, mediaItemId),
+                isNotNull(profileItemState.watchLaterAt),
+              ),
+            );
+          if (request.profile?.isOwner) await logActivity(
+            "watch",
+            `Watched "${item.title}"`,
+            { playCount: row?.playCount ?? 1 },
+            mediaItemId,
+          );
+        }
+
+        // The player marks the first report of each play, and the log gets
+        // one "Played" for it, not one per heartbeat. "Watched" comes once,
+        // above, when it crosses the finish line.
+        if (started && request.profile?.isOwner) {
+          await logActivity(
+            "watch",
+            positionSeconds >= 5
+              ? `Played "${item.title}": from ${clock(positionSeconds)}`
+              : `Played "${item.title}"`,
+            { positionSeconds },
+            mediaItemId,
+          );
+        }
 
         const watched = secondsWatched(previous, positionSeconds, now);
         if (watched > 0) {
@@ -252,6 +316,14 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
         return { ok: true, watched: false };
       }
 
+      // Already finished — say by playback crossing the finish line before
+      // the video's end fired this — means nothing new to log.
+      const [before] = await db
+        .select({ completedAt: playbackStates.completedAt })
+        .from(playbackStates)
+        .where(and(eq(playbackStates.mediaItemId, mediaItemId), eq(playbackStates.profileId, profile)));
+      const alreadyWatched = !!before?.completedAt;
+
       const now = new Date();
       // Position resets to 0 so reopening starts from the top rather than
       // offering to resume from the final seconds.
@@ -287,7 +359,7 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
 
       // The owner's viewing only: the log is library-wide and read by the
       // owner, and another profile's history is its own.
-      if (request.profile?.isOwner) await logActivity(
+      if (request.profile?.isOwner && !alreadyWatched) await logActivity(
         "watch",
         `Watched "${item.title}"`,
         { playCount: row?.playCount ?? 1 },
