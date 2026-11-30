@@ -12,12 +12,18 @@ import {
   updateItem,
   type MediaItemDetail,
 } from "@/lib/mediaItemApi";
-import { searchStashDbScenes, type StashDbName, type StashDbScene } from "@/lib/stashdbApi";
+import {
+  searchStashDbScenes,
+  setCoverFromStashDb,
+  type StashDbName,
+  type StashDbScene,
+} from "@/lib/stashdbApi";
 import { invalidateItemEverywhere } from "@/lib/invalidate";
 import { qk } from "@/lib/queryKeys";
 
 /**
- * Look a video up on StashDB by title and copy chosen details onto it.
+ * Look a video up on StashDB by title and copy chosen details onto it,
+ * including its cover as the video's thumbnail.
  *
  * Two steps, like the performer lookup: pick the match, then tick what to
  * copy. Gaps are ticked by default and anything already filled in is left
@@ -86,8 +92,10 @@ export function StashDbSceneDialog({
                   <button
                     type="button"
                     onClick={() => setMatch(candidate)}
-                    className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-left transition-colors hover:bg-accent"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-border px-2 py-2 text-left transition-colors hover:bg-accent"
                   >
+                    <Cover url={candidate.image} className="w-20 shrink-0" />
+                    <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       {candidate.title ?? "Untitled"}
                     </span>
@@ -99,6 +107,7 @@ export function StashDbSceneDialog({
                       ]
                         .filter(Boolean)
                         .join(" · ") || "No details"}
+                    </span>
                     </span>
                   </button>
                   <a
@@ -147,12 +156,16 @@ function ApplyStep({
   const showDate = !!matchDate && matchDate !== (item.releaseDate ?? "").slice(0, 10);
   const showStudio =
     !!match.studio && match.studio.name.toLowerCase() !== (item.studio ?? "").toLowerCase();
+  const showCover = !!match.image;
 
-  // Keys: "title", "details", "studio", "p:<name>", "t:<name>".
+  // Keys: "title", "details", "studio", "cover", "p:<name>", "t:<name>".
   // Ticked by default: gaps, and names the library already has. A different
   // title or details is a decision; a name that would be created is another.
+  // The cover counts as a gap while the video still has its generated
+  // thumbnail; one you chose yourself is only replaced if you tick it.
   const [ticked, setTicked] = useState(() => {
     const start = new Set<string>();
+    if (showCover && !item.thumbnailFile) start.add("cover");
     if (showDetails && !item.description) start.add("details");
     if (showDate && !item.releaseDate) start.add("date");
     if (showStudio && !item.studio && match.studio?.inLibrary) start.add("studio");
@@ -167,6 +180,7 @@ function ApplyStep({
     ...(showDetails ? ["details"] : []),
     ...(showDate ? ["date"] : []),
     ...(showStudio ? ["studio"] : []),
+    ...(showCover ? ["cover"] : []),
     ...newPerformers.map((p) => `p:${p.name}`),
     ...newTags.map((t) => `t:${t.name}`),
   ];
@@ -200,6 +214,7 @@ function ApplyStep({
       if (tags.length > 0) {
         await saveTags(item.id, [...item.tags.map((t) => t.name), ...tags.map((t) => t.name)]);
       }
+      if (ticked.has("cover")) await setCoverFromStashDb(item.id, match.id);
     },
     onSuccess: () => {
       invalidateItemEverywhere(queryClient, item.id);
@@ -212,7 +227,8 @@ function ApplyStep({
     },
   });
 
-  const nothing = !showTitle && !showDetails && !showDate && !showStudio && !newPerformers.length && !newTags.length;
+  const nothing =
+    !showTitle && !showDetails && !showDate && !showStudio && !showCover && !newPerformers.length && !newTags.length;
 
   function row(key: string, label: string, body: React.ReactNode) {
     return (
@@ -322,6 +338,12 @@ function ApplyStep({
               </>,
             )}
           {showStudio && match.studio && named("studio", "Studio", match.studio)}
+          {showCover &&
+            row(
+              "cover",
+              item.thumbnailFile ? "Cover · replaces your thumbnail" : "Cover",
+              <Cover url={match.image} className="mt-1 w-full max-w-72" />,
+            )}
           {match.performers.map((p) =>
             has(item.performers.map((x) => x.name), p.name)
               ? onVideo(`pa:${p.name}`, p.name)
@@ -335,5 +357,26 @@ function ApplyStep({
 
       <SaveButton onClick={() => apply.mutate()} disabled={apply.isPending || ticked.size === 0} />
     </div>
+  );
+}
+
+/**
+ * A scene's cover straight from StashDB, landscape like the video tiles. The
+ * page already talks to StashDB for the lookup, so showing its images here
+ * tells it nothing new.
+ */
+function Cover({ url, className }: { url: string | null; className?: string }) {
+  return (
+    <span className={`block aspect-video overflow-hidden rounded bg-secondary ${className ?? ""}`}>
+      {url && (
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+        />
+      )}
+    </span>
   );
 }

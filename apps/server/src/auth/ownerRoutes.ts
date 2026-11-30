@@ -70,6 +70,7 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/studios",
   "PATCH /api/studios/:id",
   "POST /api/media-items/:id/thumbnail",
+  "POST /api/media-items/:id/thumbnail/stashdb",
   "DELETE /api/media-items/:id/thumbnail",
   "POST /api/folders",
   "PATCH /api/albums/:id",

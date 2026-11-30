@@ -38,6 +38,8 @@ export type StashDbScene = {
   details: string | null;
   date: string | null;
   url: string;
+  /** The scene's cover on StashDB (largest landscape image), or null when it has none. */
+  image: string | null;
   studio: StashDbName | null;
   performers: StashDbName[];
   tags: StashDbName[];
@@ -47,4 +49,17 @@ export async function searchStashDbScenes(title: string): Promise<StashDbScene[]
   const res = await fetch(`/api/stashdb/scenes?q=${encodeURIComponent(title)}`);
   if (!res.ok) throw await failure(res, "StashDB lookup failed");
   return ((await res.json()) as { scenes: StashDbScene[] }).scenes;
+}
+
+/**
+ * Makes a StashDB scene's cover this video's thumbnail. Only the scene id is
+ * sent: the server asks StashDB for the image and downloads it itself.
+ */
+export async function setCoverFromStashDb(itemId: number, sceneId: string): Promise<void> {
+  const res = await fetch(`/api/media-items/${itemId}/thumbnail/stashdb`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sceneId }),
+  });
+  if (!res.ok) throw await failure(res, "Could not set the cover");
 }

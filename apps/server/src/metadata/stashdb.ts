@@ -15,7 +15,7 @@ const TIMEOUT_MS = 15_000;
 export class StashDbError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 502,
+    readonly status: 400 | 404 | 502,
   ) {
     super(message);
   }
@@ -193,7 +193,24 @@ type RawScene = {
   studio: { name: string } | null;
   performers: { performer: { name: string; disambiguation: string | null; gender: string | null } }[];
   tags: { name: string }[];
+  images?: RawImage[];
 };
+
+type RawImage = { url: string; width: number | null; height: number | null };
+
+/**
+ * The scene's cover: the largest landscape image, since video tiles are
+ * landscape. A scene with only portrait images gets its largest one, which
+ * the thumbnail framing can still pan across. Only https URLs: the server
+ * downloads it, and nothing else is a picture StashDB is serving.
+ */
+export function pickCover(images: RawImage[] | undefined): string | null {
+  const usable = (images ?? []).filter((image) => image.url.startsWith("https://"));
+  const area = (image: RawImage) => (image.width ?? 0) * (image.height ?? 0);
+  const landscape = usable.filter((image) => (image.width ?? 0) >= (image.height ?? 0));
+  const pool = landscape.length > 0 ? landscape : usable;
+  return pool.reduce<RawImage | null>((best, image) => (best && area(best) >= area(image) ? best : image), null)?.url ?? null;
+}
 
 /** A scene match. Names only: what exists in the library is decided by the route. */
 export type StashDbScene = {
@@ -202,6 +219,8 @@ export type StashDbScene = {
   details: string | null;
   date: string | null;
   url: string;
+  /** The cover to offer (see pickCover), or null when StashDB has none. */
+  image: string | null;
   studio: string | null;
   performers: string[];
   tags: string[];
@@ -223,6 +242,7 @@ export function mapScene(raw: RawScene): StashDbScene {
     details: raw.details,
     date: raw.date,
     url: `https://stashdb.org/scenes/${raw.id}`,
+    image: pickCover(raw.images),
     studio: raw.studio?.name ?? null,
     performers: raw.performers
       .filter((entry) => isListedPerformer(entry.performer.gender))
@@ -237,6 +257,7 @@ const SEARCH_SCENE = `query ($term: String!, $limit: Int) {
     studio { name }
     performers { performer { name disambiguation gender } }
     tags { name }
+    images { url width height }
   }
 }`;
 
@@ -253,4 +274,40 @@ export async function searchStashDbScenes(
     throw new StashDbError("StashDB sent an answer this app could not read.", 502);
   }
   return data.searchScene.map(mapScene);
+}
+
+const FIND_SCENE_IMAGES = `query ($id: ID!) {
+  findScene(id: $id) { images { url width height } }
+}`;
+
+/** Large enough for a 4K still; anything bigger is not a cover. */
+const MAX_COVER_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Downloads a StashDB scene's cover. The scene is named by its id and the
+ * image URL is asked of StashDB here, never taken from the page, so this can
+ * only ever fetch a picture StashDB itself lists for that scene.
+ */
+export async function fetchStashDbSceneCover(apiKey: string, sceneId: string): Promise<Buffer> {
+  const data = await stashDbQuery<{ findScene?: { images?: RawImage[] } | null }>(apiKey, FIND_SCENE_IMAGES, {
+    id: sceneId,
+  });
+  const url = pickCover(data.findScene?.images);
+  if (!url) throw new StashDbError("StashDB has no cover for that scene.", 404);
+
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "follow" });
+  } catch {
+    throw new StashDbError("Could not download the cover from StashDB.", 502);
+  }
+  if (!res.ok) throw new StashDbError(`StashDB answered with an error (${res.status}).`, 502);
+  if (!(res.headers.get("content-type") ?? "").startsWith("image/")) {
+    throw new StashDbError("StashDB sent something that isn't an image.", 502);
+  }
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > MAX_COVER_BYTES) throw new StashDbError("That cover is too large.", 502);
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length > MAX_COVER_BYTES) throw new StashDbError("That cover is too large.", 502);
+  return buffer;
 }
