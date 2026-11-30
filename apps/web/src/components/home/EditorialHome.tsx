@@ -591,7 +591,9 @@ function KeepWatching({
 
   return (
     <section className="relative overflow-hidden px-6 py-14 md:px-14 md:py-20">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      {/* Above the covers: their 3D stack reaches up into this row, and
+          painted later it would sit over the clear-list control. */}
+      <div className="relative z-30 mb-10 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <Chapter label="Keep watching" />
           <h2 className="text-3xl font-black tracking-tight md:text-4xl">

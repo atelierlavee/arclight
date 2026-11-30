@@ -5,6 +5,7 @@ import { pkey } from "@/lib/profileStorage";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
+import { ClearContinueWatching } from "@/components/ClearContinueWatching";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
 import { StudiosScene } from "@/components/home/LibraryScenes";
 import type { MediaCardItem } from "@/components/MediaCard";
@@ -92,6 +93,7 @@ export function HomePage() {
             tags={tagsData?.tags ?? []}
             loading={recentLoading || continueLoading || followingLoading}
             onOpen={openItem}
+            resumeAction={<ClearContinueWatching />}
           />
           <StudiosScene />
           {/* The arclight card closes the page. */}

@@ -10,7 +10,7 @@ import {
   PerformerCard,
   type PerformerSummary,
 } from "@/components/PerformerCard";
-import { performerPortraitUrl, portraitStyle } from "@/lib/performerApi";
+import { circleStyle, performerPortraitUrl } from "@/lib/performerApi";
 import { PerformerNetwork } from "@/components/PerformerNetwork";
 import { pinsChangedEvent, readPins } from "@/lib/pinned";
 import { tileWidthPx, useAppearance, PageScope } from "@/lib/appearance";
@@ -232,6 +232,35 @@ function CardRow({
  * Names as a list in big type, one under another; the hovered one's
  * portrait stands beside the list, held in place as you scroll.
  */
+/**
+ * How big a name runs in the credits, by where their video count ranks: the
+ * busiest tenth headline, the next quarter are featured, and so on down.
+ */
+function creditTiers(performers: PerformerSummary[]): Map<number, 0 | 1 | 2 | 3> {
+  const ranked = [...performers].sort((a, b) => b.videoCount - a.videoCount);
+  const tiers = new Map<number, 0 | 1 | 2 | 3>();
+  ranked.forEach((performer, index) => {
+    const share = (index + 1) / ranked.length;
+    tiers.set(performer.id, share <= 0.1 ? 0 : share <= 0.35 ? 1 : share <= 0.7 ? 2 : 3);
+  });
+  return tiers;
+}
+
+const TIER_CLASS = [
+  "text-4xl font-black uppercase tracking-tight md:text-6xl",
+  "text-3xl font-bold tracking-tight md:text-4xl",
+  "text-2xl font-semibold tracking-tight md:text-3xl",
+  "text-lg font-medium md:text-xl",
+] as const;
+
+/**
+ * Everyone as an end-credits roll: names centred and flowing, each sized by
+ * how much of the library they're in, in the page's chosen order.
+ *
+ * Hovering one lights it and dims the rest, and their photo opens out beside
+ * the name — the picture comes to the name rather than sitting in a frame
+ * at the side of the page.
+ */
 function NameList({
   performers,
   onOpen,
@@ -240,59 +269,67 @@ function NameList({
   onOpen: (performer: PerformerSummary) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
-  const shown = performers.find((p) => p.id === hoveredId) ?? performers[0];
-  const portrait = shown ? performerPortraitUrl(shown) : null;
+  const tiers = creditTiers(performers);
   return (
-    <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <ul>
-        {performers.map((performer) => (
+    <ul
+      className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-center gap-x-7 gap-y-3 py-6 text-center md:gap-x-10 md:gap-y-4 md:py-10"
+      onMouseLeave={() => setHoveredId(null)}
+    >
+      {performers.map((performer) => {
+        const tier = tiers.get(performer.id) ?? 3;
+        const lit = hoveredId === performer.id;
+        const dimmed = hoveredId !== null && !lit;
+        const portrait = performerPortraitUrl(performer);
+        return (
           <li key={performer.id}>
             <button
               type="button"
               onClick={() => onOpen(performer)}
               onMouseEnter={() => setHoveredId(performer.id)}
               onFocus={() => setHoveredId(performer.id)}
-              className="group flex w-full items-baseline gap-4 py-1 text-left"
+              onBlur={() => setHoveredId(null)}
+              className={cn(
+                "group inline-flex items-baseline transition-[color,opacity] duration-300 focus-visible:outline-none",
+                TIER_CLASS[tier],
+                lit
+                  ? "text-white"
+                  : dimmed
+                    ? "text-white/15"
+                    : performer.isFollowed
+                      ? "text-primary/85"
+                      : tier === 0
+                        ? "text-white/90"
+                        : "text-white/60",
+              )}
             >
-              <span
+              {/* The photo opens out in front of the name, at the name's own size. */}
+              {portrait && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "inline-block size-[0.95em] shrink-0 self-center overflow-hidden rounded-full transition-[width,margin,opacity] duration-300 ease-out",
+                    lit ? "mr-[0.3em] w-[0.95em] opacity-100" : "mr-0 w-0 opacity-0",
+                  )}
+                >
+                  {lit && (
+                    <img src={portrait} alt="" style={circleStyle(performer)} className="size-full object-cover" />
+                  )}
+                </span>
+              )}
+              <span className="sensitive">{performer.name}</span>
+              <sup
                 className={cn(
-                  "sensitive truncate text-3xl font-black tracking-tight transition-colors md:text-5xl",
-                  performer.id === shown?.id ? "text-white" : "text-white/30 group-hover:text-white/70",
+                  "ml-1 font-mono text-[10px] font-normal tracking-normal tabular-nums transition-colors md:text-xs",
+                  lit ? "text-primary" : "text-muted-foreground/70",
                 )}
               >
-                {performer.name}
-              </span>
-              <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                 {performer.videoCount}
-              </span>
+              </sup>
             </button>
           </li>
-        ))}
-      </ul>
-      {shown && (
-        <div className="sticky top-[140px] hidden h-fit md:block">
-          <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-secondary shadow-[0_0_50px_-12px_rgba(255,45,149,0.5)] ring-2 ring-primary/70">
-            {portrait && (
-              <img
-                key={shown.id}
-                src={portrait}
-                alt=""
-                style={portraitStyle(shown)}
-                className="sensitive animate-fade-in size-full object-cover"
-              />
-            )}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-4 pt-12">
-              <p className="sensitive text-xs font-semibold uppercase tracking-[0.2em] text-white">{shown.name}</p>
-              <p className="sensitive mt-1 truncate text-[11px] text-white/70">
-                {[shown.topStudio, `${shown.videoCount} ${shown.videoCount === 1 ? "video" : "videos"}`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -500,7 +537,7 @@ export function PerformersPage() {
           {view === "list" ? (
             visiblePerformers.length > 0 && (
               <section className="space-y-5">
-                <Kicker label={filtering ? "Matches" : "Everyone"} />
+                {filtering && <Kicker label="Matches" />}
                 <NameList performers={visiblePerformers} onOpen={openPerformer} />
               </section>
             )
