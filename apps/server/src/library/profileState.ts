@@ -64,9 +64,17 @@ export function itemIsHidden(profileId: number, item: ItemRef): SQL {
   return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.hidden_at is not null)`;
 }
 
-/** The complement, for "everything this profile has not hidden". */
+/**
+ * The complement, for "everything this profile has not hidden".
+ *
+ * Also where the decoy profile (see auth/decoy.ts) loses the whole library:
+ * every list, count and by-id lookup already passes through here, so the
+ * decoy sees an empty library without each query having to know about it.
+ * The profile check is not correlated with the item, so Postgres runs it
+ * once per query, not once per row.
+ */
 export function itemNotHidden(profileId: number, item: ItemRef): SQL {
-  return sql`not ${itemIsHidden(profileId, item)}`;
+  return sql`(not ${itemIsHidden(profileId, item)} and not exists (select 1 from profiles dp where dp.id = ${profileId} and dp.is_decoy))`;
 }
 
 /** As a filter — cheaper to read than `itemIsFavorite(...) = true`. */

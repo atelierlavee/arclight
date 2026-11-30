@@ -30,6 +30,7 @@ import { NetworkSettingsSection } from "@/components/NetworkSettingsSection";
 import { PrivacySettingsSection } from "@/components/PrivacySettingsSection";
 import { AccountSettingsSection, PersonalSummary } from "@/components/AccountSettingsSection";
 import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettingsSection";
+import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -106,7 +107,7 @@ const MOVED: Record<string, { tab: TabId; anchor: string }> = {
  * instead of the rendered page, so a match on a tab you aren't on is found
  * too. Ordered as the tabs are.
  */
-const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string }[] = [
+const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string; ownerOnly?: boolean }[] = [
   {
     tab: "personal",
     title: "Privacy",
@@ -124,6 +125,14 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     title: "Authenticator app",
     anchor: settingsAnchor("Authenticator app"),
     words: "forgot password reset recover two factor 2fa totp google authy code phone",
+    ownerOnly: true,
+  },
+  {
+    tab: "personal",
+    title: "Decoy password",
+    anchor: settingsAnchor("Decoy password"),
+    words: "fake second password empty library panic duress hide coerced forced",
+    ownerOnly: true,
   },
   {
     tab: "personal",
@@ -207,7 +216,7 @@ export function SettingsPage() {
   );
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const results = terms.length
-    ? SETTINGS_INDEX.filter((entry) => tabs.some((t) => t.id === entry.tab)).filter((entry) => {
+    ? SETTINGS_INDEX.filter((entry) => tabs.some((t) => t.id === entry.tab) && (isOwner || !entry.ownerOnly)).filter((entry) => {
         const haystack = `${entry.title} ${entry.words} ${entry.tab}`.toLowerCase();
         return terms.every((term) => haystack.includes(term));
       })
@@ -505,6 +514,7 @@ function Chapter({
           <AccountSettingsSection />
           <PrivacySettingsSection />
           {isOwner && <AuthenticatorSettingsSection />}
+          {isOwner && <DecoyPasswordSettingsSection />}
           <ProfilesSettingsSection />
         </SettingsGroup>
       )}

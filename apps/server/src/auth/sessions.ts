@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { randomBytes } from "node:crypto";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, not } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { profiles, sessions, users } from "../db/schema.js";
 import type { SessionProfile } from "./profileContext.js";
@@ -39,7 +39,8 @@ export async function autoSelectProfile(userId: number): Promise<number | null> 
   const rows = await db
     .select({ id: profiles.id, pinHash: profiles.pinHash })
     .from(profiles)
-    .where(eq(profiles.userId, userId))
+    // The decoy profile is only ever reached through the decoy password.
+    .where(and(eq(profiles.userId, userId), not(profiles.isDecoy)))
     .limit(2);
   return rows.length === 1 && rows[0].pinHash === null ? rows[0].id : null;
 }
@@ -75,6 +76,7 @@ export async function resolveSession(sessionId: string | undefined): Promise<Ses
       profileId: profiles.id,
       profileName: profiles.name,
       profileIsOwner: profiles.isOwner,
+      profileIsDecoy: profiles.isDecoy,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -97,7 +99,12 @@ export async function resolveSession(sessionId: string | undefined): Promise<Ses
   const profile =
     row.profileId === null
       ? null
-      : { id: row.profileId, name: row.profileName ?? "", isOwner: row.profileIsOwner === true };
+      : {
+          id: row.profileId,
+          name: row.profileName ?? "",
+          isOwner: row.profileIsOwner === true,
+          isDecoy: row.profileIsDecoy === true,
+        };
   return { id: row.userId, username: row.username, sessionId: row.id, profile };
 }
 

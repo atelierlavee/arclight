@@ -98,6 +98,10 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/profiles",
   "DELETE /api/profiles/:id",
   "POST /api/profiles/:id/reset-secrets",
+  // The decoy password — what it opens must stay the owner's decision.
+  "GET /api/auth/decoy",
+  "PUT /api/auth/decoy",
+  "DELETE /api/auth/decoy",
 ]);
 
 /**
@@ -164,5 +168,91 @@ export const PROFILE_OPTIONAL_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/profiles",
   "POST /api/profiles/:id/select",
 ]);
+
+/**
+ * The only routes a decoy sign-in may reach (see auth/decoy.ts). Everything
+ * else answers 404, so a route added later stays out of the decoy's reach
+ * until someone decides it is safe — the same deny-by-default as the guard.
+ *
+ * What is here is what the app needs to draw an empty library and let the
+ * person at the keyboard poke around without errors. Each read is checked by
+ * api/decoy.test.ts against a seeded library: nothing real may appear in it.
+ * Reads that would show library-wide names regardless of items are answered
+ * by DECOY_EMPTY_RESPONSES instead of their handler. Every key there must be
+ * in this set too (the test checks).
+ */
+export const DECOY_ROUTES: ReadonlySet<string> = new Set([
+  "GET /api/auth/status",
+  "POST /api/auth/logout",
+  "GET /api/profiles",
+  "POST /api/profiles/deselect",
+  "GET /api/appearance",
+  "PUT /api/appearance",
+  "GET /api/browser-state",
+  "PUT /api/browser-state",
+  "GET /api/privacy",
+  "PUT /api/privacy/password",
+  "POST /api/privacy/unlock",
+  "GET /api/vault",
+  "GET /api/vault/items",
+  "PUT /api/vault/pin",
+  "POST /api/vault/unlock",
+  "POST /api/vault/lock",
+  "GET /api/achievements",
+  "POST /api/achievements/unlock",
+  "GET /api/webauthn/credentials",
+  "GET /api/settings",
+  "GET /api/media-items",
+  "GET /api/media-items/:id",
+  "GET /api/continue-watching",
+  "GET /api/hero-items",
+  "GET /api/daily-pick",
+  "GET /api/on-this-day",
+  "GET /api/forgotten-gems",
+  "GET /api/fun-stat",
+  "GET /api/streak",
+  "GET /api/timeline",
+  "GET /api/release-years",
+  "GET /api/search/suggestions",
+  "GET /api/kinds",
+  "GET /api/categories",
+  "GET /api/collections",
+  "GET /api/performers",
+  "GET /api/performers/network",
+  "GET /api/studios",
+  "GET /api/tags",
+  "GET /api/series",
+  "GET /api/series/suggestions",
+  "GET /api/albums",
+  "GET /api/stats",
+  "GET /api/insights",
+  "GET /api/taste-twins",
+  "GET /api/tiers/:kind",
+  "GET /api/following",
+  "GET /api/following/feed",
+  "GET /api/following/summary",
+  "GET /api/following/stats",
+  "GET /api/following/suggestions",
+  "GET /api/following/tags",
+  "GET /api/following/upcoming",
+]);
+
+/**
+ * Decoy reads answered with a fixed empty body instead of their handler,
+ * because the handler lists things (names, folders) that exist whether or not
+ * any video is visible. Filled in from what api/decoy.test.ts finds.
+ */
+export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
+  // Each lists every name, including those with no visible video.
+  "GET /api/performers": { performers: [] },
+  "GET /api/studios": { studios: [] },
+  "GET /api/tags": { tags: [] },
+  "GET /api/collections": { collections: [] },
+  // "Switch profile" in the menu: a no-op, so it neither errors (which would
+  // look odd) nor reaches the real picker. The app simply stays put.
+  "POST /api/profiles/deselect": { ok: true },
+  // Matches performer and studio names directly.
+  "GET /api/search/suggestions": { performers: [], studios: [], items: [] },
+};
 
 export const routeKey = (method: string, url: string) => `${method} ${url}`;

@@ -8,6 +8,7 @@ import { db } from "../db/client.js";
 import { logActivity } from "../activity/log.js";
 import { profiles, sessions, users } from "../db/schema.js";
 import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from "../auth/passwords.js";
+import { isDecoyPassword, removeDecoyPassword, setDecoyPassword, syncDecoyProfile } from "../auth/decoy.js";
 import { accountPasswordOk, proveIdentity } from "../auth/profileProof.js";
 import { serialized } from "../auth/serialize.js";
 import { clearResetCode, consumeResetCode, issueResetCode } from "../auth/resetCode.js";
@@ -24,6 +25,7 @@ import {
 // Deliberately vague: distinguishing "no such user" from "wrong password"
 // tells an attacker which usernames exist.
 const INVALID_CREDENTIALS = "Incorrect username or password";
+const SAME_AS_DECOY = "That's your decoy password. Choose a different one, or remove the decoy first.";
 
 // Enough to make online guessing useless without ever locking you out for
 // long. Keyed in memory: a single-instance app, and losing the counter on
@@ -71,10 +73,12 @@ function retryAfterSeconds(ip: string): number {
   return Math.ceil(wait / 1000);
 }
 
-let decoy: Promise<string> | null = null;
-function decoyHash(): Promise<string> {
-  decoy ??= hashPassword(randomBytes(16).toString("hex"));
-  return decoy;
+// A hash of a random password nobody knows, checked whenever there is no real
+// hash to check, so every sign-in costs the same two scrypt runs.
+let timingDummy: Promise<string> | null = null;
+function timingDummyHash(): Promise<string> {
+  timingDummy ??= hashPassword(randomBytes(16).toString("hex"));
+  return timingDummy;
 }
 
 function recordFailure(ip: string): void {
@@ -220,10 +224,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const [user] = await db.select().from(users).where(eq(users.username, username));
       // An unknown user is checked against a throwaway hash, so the response
       // takes as long as a wrong password and doesn't reveal which usernames
-      // exist.
-      const ok = await verifyPassword(password, user?.passwordHash ?? (await decoyHash())).then(
-        (matches) => matches && user !== undefined,
-      );
+      // exist. Both the real and the decoy password are always checked (the
+      // throwaway hash standing in for a decoy that isn't set), so neither
+      // the time taken nor anything else tells which one matched.
+      const realMatches = await verifyPassword(password, user?.passwordHash ?? (await timingDummyHash()));
+      const decoyMatches = await verifyPassword(password, user?.decoyPasswordHash ?? (await timingDummyHash()));
+      const ok = user !== undefined && (realMatches || (decoyMatches && user.decoyPasswordHash !== null));
 
       if (!ok) {
         recordFailure(ip);
@@ -235,9 +241,20 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       }
 
       attempts.delete(ip);
-      const sessionId = await createSession(user.id, await autoSelectProfile(user.id));
+      // The real password wins if both somehow match; they are kept apart
+      // when either is set, so that is only a belt-and-braces ordering.
+      const decoy = !realMatches;
+      const profileId = decoy ? await syncDecoyProfile(user.id) : await autoSelectProfile(user.id);
+      const sessionId = await createSession(user.id, profileId);
       setSessionCookie(reply, sessionId, request.protocol === "https");
-      await logActivity("account", "Signed in", { username: user.username, ip, method: "password" });
+      // The same message either way; only the owner, who reads the Activity
+      // log, sees which password it was.
+      await logActivity("account", "Signed in", {
+        username: user.username,
+        ip,
+        method: "password",
+        ...(decoy ? { decoy: true } : {}),
+      });
       return { user: { id: user.id, username: user.username } };
     })
   );
@@ -310,6 +327,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (!user || !(await accountPasswordOk(user.id, currentPassword))) {
         reply.code(403);
         return { error: "Current password is incorrect" };
+      }
+      if (await isDecoyPassword(user, newPassword)) {
+        reply.code(400);
+        return { error: SAME_AS_DECOY, code: "same_as_decoy" };
       }
 
       await db
@@ -400,6 +421,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       }
 
       attempts.delete(ip);
+      // Checked after the code, so it says nothing about the decoy to someone
+      // who can't prove they own the account.
+      if (await isDecoyPassword(user, newPassword)) {
+        reply.code(400);
+        return { error: SAME_AS_DECOY, code: "same_as_decoy" };
+      }
       await db
         .update(users)
         .set({ passwordHash: await hashPassword(newPassword) })
@@ -419,6 +446,56 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         { ip, method: via },
       );
       return { user: { id: user.id, username: user.username } };
+    }),
+  );
+
+  // -------------------------------------------------------------------------
+  // Decoy password (owner only, see ownerRoutes.ts and auth/decoy.ts).
+  // -------------------------------------------------------------------------
+
+  app.get("/api/auth/decoy", async (request) => {
+    const [user] = await db
+      .select({ decoyPasswordHash: users.decoyPasswordHash })
+      .from(users)
+      .where(eq(users.id, request.user!.id));
+    return { enabled: Boolean(user?.decoyPasswordHash) };
+  });
+
+  app.put<{ Body: { password?: unknown; accountPassword?: unknown } | undefined }>(
+    "/api/auth/decoy",
+    async (request, reply) => serialized("decoy", async () => {
+      const userId = request.user!.id;
+      const { password, accountPassword } = request.body ?? {};
+      if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+        reply.code(400);
+        return { error: `The decoy password must be at least ${MIN_PASSWORD_LENGTH} characters` };
+      }
+      if (!(await accountPasswordOk(userId, accountPassword))) {
+        reply.code(403);
+        return { error: "That account password isn't right", code: "account_password_required" };
+      }
+      if (password === accountPassword) {
+        reply.code(400);
+        return { error: "The decoy password must be different from your real password", code: "same_as_password" };
+      }
+      const [user] = await db.select({ decoyPasswordHash: users.decoyPasswordHash }).from(users).where(eq(users.id, userId));
+      await setDecoyPassword(userId, password);
+      await logActivity("account", user?.decoyPasswordHash ? "Decoy password changed" : "Decoy password set");
+      return { enabled: true };
+    }),
+  );
+
+  app.delete<{ Body: { accountPassword?: unknown } | undefined }>(
+    "/api/auth/decoy",
+    async (request, reply) => serialized("decoy", async () => {
+      const userId = request.user!.id;
+      if (!(await accountPasswordOk(userId, request.body?.accountPassword))) {
+        reply.code(403);
+        return { error: "That account password isn't right", code: "account_password_required" };
+      }
+      await removeDecoyPassword(userId);
+      await logActivity("account", "Decoy password removed");
+      return { enabled: false };
     }),
   );
 

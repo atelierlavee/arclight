@@ -115,3 +115,32 @@ export function confirmAuthenticator(code: string) {
 export function turnOffAuthenticator(accountPassword: string) {
   return postJson<{ enabled: false }>("/api/auth/totp/disable", { accountPassword });
 }
+
+// ---------------------------------------------------------------------------
+// Decoy password: a second password that opens an empty-looking library.
+// ---------------------------------------------------------------------------
+
+async function sendJson<T>(method: "PUT" | "DELETE", url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok) throw new Error(data?.error ?? `Request failed: ${res.status}`);
+  return data as T;
+}
+
+export async function fetchDecoyPassword(): Promise<{ enabled: boolean }> {
+  const res = await fetch("/api/auth/decoy");
+  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  return res.json();
+}
+
+export function setDecoyPassword(password: string, accountPassword: string) {
+  return sendJson<{ enabled: true }>("PUT", "/api/auth/decoy", { password, accountPassword });
+}
+
+export function removeDecoyPassword(accountPassword: string) {
+  return sendJson<{ enabled: false }>("DELETE", "/api/auth/decoy", { accountPassword });
+}

@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { db } from "../db/client.js";
 import { mediaItems, mediaItemTypes } from "../db/schema.js";
-import { unlockKey } from "../auth/profileContext.js";
+import { isDecoy, unlockKey } from "../auth/profileContext.js";
 import { isVaultUnlocked } from "../auth/vaultUnlock.js";
 import { itemNotHidden } from "./profileState.js";
 
@@ -103,6 +103,9 @@ export function visibleItemsSql(alias: string, profileId: number): SQL {
  * GET /api/vault/items: only a session that has opened the vault passes.
  */
 export function canSeeHidden(request: FastifyRequest): boolean {
+  // An open vault skips the hidden check entirely, and that check is also what
+  // empties the library for a decoy sign-in, so a decoy never gets past it.
+  if (isDecoy(request)) return false;
   return isVaultUnlocked(unlockKey(request));
 }
 

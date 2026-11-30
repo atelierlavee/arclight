@@ -534,6 +534,10 @@ export const users = pgTable("users", {
   // The last time step a code was accepted for, so a code can't be replayed
   // in the seconds it would otherwise still be valid.
   totpLastStep: integer("totp_last_step"),
+  // A second password that signs in to an empty-looking library (the decoy
+  // profile below), for when someone makes you open the app. Same scrypt
+  // format as password_hash; null when no decoy is set.
+  decoyPasswordHash: text("decoy_password_hash"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -583,10 +587,17 @@ export const profiles = pgTable(
     // account password is still what gets anyone through the front door.
     pinHash: text("pin_hash"),
     position: integer("position").notNull().default(0),
+    // The profile the decoy password signs in to. It sees an empty library,
+    // never appears in the picker, and is never offered to a real session.
+    // It copies the owner's name, so the name index leaves it out.
+    isDecoy: boolean("is_decoy").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("profiles_user_name_lower_idx").on(table.userId, sql`lower(${table.name})`),
+    uniqueIndex("profiles_user_name_lower_idx")
+      .on(table.userId, sql`lower(${table.name})`)
+      .where(sql`not ${table.isDecoy}`),
+    uniqueIndex("profiles_one_decoy_idx").on(table.userId).where(sql`${table.isDecoy}`),
     // One owner per account, enforced by the database rather than by every
     // code path that might create or edit a profile remembering to check.
     uniqueIndex("profiles_one_owner_idx").on(table.userId).where(sql`${table.isOwner}`),

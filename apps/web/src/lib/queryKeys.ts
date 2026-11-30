@@ -213,6 +213,7 @@ export const qk = {
 
   authStatus: ["auth-status"] as const,
   authenticator: ["authenticator"] as const,
+  decoyPassword: ["decoy-password"] as const,
   /** The signed-in account's profiles; survives a profile switch, like auth status. */
   profiles: ["profiles"] as const,
   privacy: ["privacy"] as const,

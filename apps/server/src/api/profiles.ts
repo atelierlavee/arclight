@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, not, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db/client.js";
 import { logActivity } from "../activity/log.js";
@@ -90,7 +90,9 @@ async function ownProfile(request: FastifyRequest, rawId: unknown): Promise<Prof
   const [row] = await db
     .select()
     .from(profiles)
-    .where(and(eq(profiles.id, id), eq(profiles.userId, userId)));
+    // The decoy profile is never something to pick, rename or delete: it
+    // only exists for the decoy password (auth/decoy.ts).
+    .where(and(eq(profiles.id, id), eq(profiles.userId, userId), not(profiles.isDecoy)));
   return row ?? null;
 }
 
@@ -176,6 +178,7 @@ async function nameTaken(userId: number, name: string, exceptId?: number): Promi
     .where(
       and(
         eq(profiles.userId, userId),
+        not(profiles.isDecoy),
         sql`lower(${profiles.name}) = lower(${name})`,
         exceptId === undefined ? undefined : ne(profiles.id, exceptId),
       ),
@@ -196,10 +199,18 @@ function clearUnlocks(sessionId: string): void {
 export async function profileRoutes(app: FastifyInstance): Promise<void> {
   // Reachable without a profile picked: this is what the picker draws.
   app.get("/api/profiles", async (request) => {
+    // A decoy sign-in sees only itself: one profile, like a fresh install.
+    // Everyone else never sees it.
+    const decoy = request.profile?.isDecoy === true;
     const rows = await db
       .select()
       .from(profiles)
-      .where(eq(profiles.userId, request.user!.id))
+      .where(
+        and(
+          eq(profiles.userId, request.user!.id),
+          decoy ? eq(profiles.id, request.profile!.id) : not(profiles.isDecoy),
+        ),
+      )
       .orderBy(asc(profiles.position), asc(profiles.id));
     return { profiles: rows.map(present) };
   });
@@ -262,7 +273,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
           maxPosition: sql<number>`coalesce(max(${profiles.position}), 0)::int`,
         })
         .from(profiles)
-        .where(eq(profiles.userId, userId));
+        .where(and(eq(profiles.userId, userId), not(profiles.isDecoy)));
       if (total >= MAX_PROFILES) {
         reply.code(400);
         return { error: `At most ${MAX_PROFILES} profiles` };

@@ -3,8 +3,12 @@
 
 import type { FastifyRequest } from "fastify";
 
-/** The profile a session is acting as — see sessions.profile_id. */
-export type SessionProfile = { id: number; name: string; isOwner: boolean };
+/**
+ * The profile a session is acting as — see sessions.profile_id. `isDecoy` is
+ * the profile the decoy password signs in to (see auth/decoy.ts); it is
+ * server-side only and never sent to the browser.
+ */
+export type SessionProfile = { id: number; name: string; isOwner: boolean; isDecoy: boolean };
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -49,4 +53,9 @@ export function unlockKey(request: FastifyRequest): string | null {
 export function forgetSession<V>(map: Map<string, V>, sessionId: string): void {
   const prefix = `${sessionId}:`;
   for (const key of map.keys()) if (key.startsWith(prefix)) map.delete(key);
+}
+
+/** Whether this request comes from a decoy sign-in (see auth/decoy.ts). */
+export function isDecoy(request: FastifyRequest): boolean {
+  return request.profile?.isDecoy === true;
 }

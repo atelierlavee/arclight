@@ -637,6 +637,8 @@ const UNGATED_DELETES: Record<string, string> = {
   "/api/media-items/:id/o": "takes back the viewer's own most recent O-count; per profile, the item is untouched",
   "/api/continue-watching":
     "resets resume positions only; play counts and completion are kept (see playback.ts)",
+  "/api/auth/decoy":
+    "owner only (ownerRoutes.ts) and needs the account password; turns the decoy password off, nothing in the library is touched",
   "/api/profiles/:id":
     "owner only (ownerRoutes.ts) behind a typed confirmation; removes one profile and its own history, never a library record",
 };

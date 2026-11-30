@@ -27,7 +27,9 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   follow, and personal stats.
 - **Privacy.** Profiles with their own PINs, a hidden vault per profile, lock
   on open with a password or Touch ID, and a discreet mode that blurs every
-  image instantly (`Ctrl/Cmd + Shift + H`).
+  image instantly (`Ctrl/Cmd + Shift + H`). An optional decoy password signs
+  in to an empty library with your name on it, for when someone makes you
+  open the app.
 
 ## Running it
 

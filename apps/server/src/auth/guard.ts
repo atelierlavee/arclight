@@ -5,7 +5,13 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { parseOrigins } from "../api/webauthn.js";
 import { isAuthorisedCastStream } from "./castTokens.js";
 import { isApiUrl } from "./paths.js";
-import { OWNER_ONLY_ROUTES, PROFILE_OPTIONAL_ROUTES, routeKey } from "./ownerRoutes.js";
+import {
+  DECOY_EMPTY_RESPONSES,
+  DECOY_ROUTES,
+  OWNER_ONLY_ROUTES,
+  PROFILE_OPTIONAL_ROUTES,
+  routeKey,
+} from "./ownerRoutes.js";
 import "./profileContext.js";
 import { resolveSession, SESSION_COOKIE, type SessionUser } from "./sessions.js";
 
@@ -124,6 +130,19 @@ export function registerAuthGuard(app: FastifyInstance): void {
     if (!request.profile) {
       if (key !== undefined && !PROFILE_OPTIONAL_ROUTES.has(key)) {
         reply.code(409).send({ error: "Choose a profile first", code: "profile_required" });
+      }
+      return;
+    }
+
+    // A decoy sign-in reaches only what draws an empty library; everything
+    // else looks like it does not exist. Answered before the owner check so
+    // even the refusal looks the same as a missing route.
+    if (request.profile.isDecoy) {
+      if (key === undefined || !DECOY_ROUTES.has(key)) {
+        // The same body the app's own not-found handler sends.
+        reply.code(404).send({ error: "Not Found" });
+      } else if (Object.hasOwn(DECOY_EMPTY_RESPONSES, key)) {
+        reply.send(DECOY_EMPTY_RESPONSES[key]);
       }
       return;
     }
