@@ -529,7 +529,7 @@ export function PerformersPage() {
           {visiblePerformers.length === 0 && archived.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {performers.length === 0
-                ? "No performers yet. They're created automatically from your folder names when you scan."
+                ? "No performers yet. They're added when you look a video up on StashDB, or when you add one to a video."
                 : "Nobody matches that."}
             </p>
           )}

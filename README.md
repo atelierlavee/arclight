@@ -12,9 +12,10 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
 
 ## Features
 
-- **Organising.** Scans the folders you choose and reads performers, studios,
-  dates and titles from the file names. New videos wait in an Inbox for your
-  approval. Your edits always win over the scanner.
+- **Organising.** Scans the folders you choose. New videos wait in an Inbox,
+  where a StashDB lookup fills in the title, date, studio, performers, tags
+  and cover. Nothing is read from file names, so name your files however you
+  like and rename them whenever you want.
 - **Your library, your way.** Tags, ratings, favourites, notes, bookmarks,
   collections (manual or rule-based), categories, series and albums.
 - **Watching.** A full-page player with hover previews, a seek bar with
@@ -64,18 +65,17 @@ Everything else is set in the app under **Settings**. To use a phone or TV,
 turn on **Settings → Server → Local network access**, which shows the address
 and a QR code.
 
-## Naming
+## File names
 
-```
-<library root>/<Performer>/<Studio>/[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title.mp4
-```
+File names don't matter. A new video starts with its file name, tidied up, as
+its title; everything else comes from the StashDB lookup in the Inbox or from
+you. Renaming or moving a file inside your library keeps everything on it,
+because files are recognised by their contents.
 
-- If a filename starts with `[`, it's read using the pattern above. Everything
-  except the studio is optional.
-- Otherwise, the folder name gives the performer, and a `[Bracket]` anywhere in
-  the filename gives the studio.
-- Dates can be `MM.DD.YYYY` or `YYYY.MM.DD`. Images next to a video become its
-  gallery.
+The Inbox can suggest a tidy name to copy, in the form
+`[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title`. Using it is
+optional. Images in a folder become a photo album, and photos next to a video
+become its gallery.
 
 ## Formats
 

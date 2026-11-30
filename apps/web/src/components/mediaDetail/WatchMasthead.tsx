@@ -109,9 +109,9 @@ export function WatchMasthead({
     const timer = window.setTimeout(() => setCopied(false), 1500);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  // The name the Inbox suggests, by the naming convention the scanner reads:
+  // The tidy name the Inbox suggests, for renaming the file if you want to:
   // "[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title", without the
-  // extension.
+  // extension. The scanner doesn't read it; it is only for you.
   const suggestion = suggestedFilename({
     studio: item.studio,
     performers: item.performers.map((p) => p.name),

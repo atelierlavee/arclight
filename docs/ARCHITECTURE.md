@@ -57,7 +57,7 @@ apps/
     src/buildApp.ts     Builds the Fastify app and registers every route
     src/api/            HTTP routes, one file per feature (xxxRoutes(app))
     src/auth/           Guard, sessions, passwords, passkeys, profiles, vault, cast links
-    src/scanner/        Folder walk, hashing, filename parsing, series, scan schedule
+    src/scanner/        Folder walk, hashing, starting titles, scan schedule
     src/media/          Posters, previews, seek sprites, thumbnails, streaming, subtitles
     src/metadata/       ffprobe, photo EXIF, StashDB and ThePornDB clients
     src/library/        Visibility rules, categories, following, affinity, cleanup
@@ -151,8 +151,9 @@ manager is the one screen that asks for them directly.
 2. Walks each library root (`walk.ts`).
 3. Hashes each file's contents (`hash.ts`). A known hash at a new path is a
    moved or renamed file, so the existing item keeps its data.
-4. Reads performers, studio, date, title and series from the path and filename
-   (`classify.ts`, `performerNames.ts`, `series.ts`).
+4. Gives a new item a starting title: its file name, tidied (`classify.ts`).
+   Nothing else is read from names or folders; details come from the StashDB
+   lookup or from you, and a rename or move only updates the path.
 5. Probes the video with ffprobe for duration and streams.
 6. Adds new items to the Inbox (not yet triaged).
 7. Sets `missing_since` on items whose files weren't found.

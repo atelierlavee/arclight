@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * The filename the scanner reads in full:
+ * A tidy filename to offer for renaming a file by hand:
  *
  *     [Studio] Performer 1, Performer 2 - MM.DD.YYYY - Video title.ext
  *
- * (See "Naming" in the README and parseDeclaredName on the server.) The
- * leading bracket is what opts a file in, so a studio is required; the cast
- * and the date are left out when unknown rather than guessed.
+ * (See "File names" in the README.) Only a suggestion: the scanner reads
+ * nothing from names. A studio is required; the cast and the date are left
+ * out when unknown rather than guessed.
  */
 
 /** Characters no common filesystem allows in a name, and the brackets the format itself uses. */

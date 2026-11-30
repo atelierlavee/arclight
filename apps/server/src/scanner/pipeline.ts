@@ -5,18 +5,16 @@ import { basename } from "node:path";
 import { stat } from "node:fs/promises";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import pLimit from "p-limit";
-import { anyInt, anyText } from "../db/anyOf.js";
+import { anyInt } from "../db/anyOf.js";
 import { db } from "../db/client.js";
 import {
   albums,
   libraryRoots,
   mediaFiles,
-  mediaItemPerformers,
   mediaItemTypes,
   mediaItems,
   performers,
   scanJobs,
-  series,
   studios,
 } from "../db/schema.js";
 import { fileByStudio } from "../library/studioCategory.js";
@@ -31,17 +29,7 @@ import {
   titleFromFilename,
   type MediaKind,
 } from "./classify.js";
-import {
-  hasWordBoundaryMatch,
-  isUsableMatchKey,
-  matchKey,
-  normalizeName,
-  parseDeclaredName,
-  performerNameFromPath,
-  releaseDateFromFilename,
-  studioNameFromPath,
-  studioNameFromFilename,
-} from "./performerNames.js";
+import { normalizeName, performerNameFromPath, studioNameFromPath } from "./performerNames.js";
 import {
   purgeEmptyEntities,
   recomputeScope,
@@ -50,7 +38,6 @@ import {
 import { partialContentHash } from "./hash.js";
 import { walk } from "./walk.js";
 import { logActivity } from "../activity/log.js";
-import { parseSeriesEpisode } from "./series.js";
 
 const CONCURRENCY = 4;
 
@@ -148,10 +135,6 @@ async function runScan(jobId: number): Promise<void> {
       .from(libraryRoots);
 
     const seenPaths = new Set<string>();
-    // Files sitting directly at a library root have no folder to name a
-    // performer, so they're deferred to a second pass once every
-    // folder-derived performer exists.
-    const rootLevelPaths: string[] = [];
     const limit = pLimit(CONCURRENCY);
 
     // Directories the walk couldn't read. Any root containing one is left out
@@ -165,9 +148,6 @@ async function runScan(jobId: number): Promise<void> {
         if (!kind) continue;
 
         seenPaths.add(filePath);
-        if (performerNameFromPath(root.path, filePath) === null) {
-          rootLevelPaths.push(filePath);
-        }
 
         tasks.push(
           limit(() =>
@@ -178,15 +158,9 @@ async function runScan(jobId: number): Promise<void> {
     }
 
     await Promise.all(tasks);
-    // Deliberately after every file has been processed: the set of performers
-    // to match against grows during the walk, so doing this per-file would
-    // give different results depending on the order the walk happened to
-    // reach things.
-    await assignPerformersFromFilenames(rootLevelPaths);
-    // After the walk for the same reason as the pass above: whether a
-    // directory is an album depends on files the walk may not have reached
-    // yet, so deciding per-file would give different answers depending on the
-    // order things happened to be visited.
+    // After the walk: whether a directory is an album depends on files the
+    // walk may not have reached yet, so deciding per-file would give
+    // different answers depending on the order things happened to be visited.
     await assignAlbums(roots);
     const fullyReadRoots = roots
       .map((r) => r.path)
@@ -324,16 +298,6 @@ async function processFile(
 
   if (existingFile) {
     await clearMissingSince(existingFile.mediaItemId);
-    // Reconcile on every scan, not just at the moment a rename is detected —
-    // that makes this self-healing for files renamed before this behaviour
-    // existed, and it's a no-op once title and filename already agree.
-    await syncTitleWithFilename(existingFile.mediaItemId, filePath);
-    // Every already-known file takes this branch, so this is also what
-    // backfills performers across a library that predates the feature.
-    await syncPerformersWithPath(existingFile.mediaItemId, filePath, root.path);
-    await syncStudioWithFilename(existingFile.mediaItemId, filePath, root.path);
-    await syncReleaseDateWithFilename(existingFile.mediaItemId, filePath);
-    await syncSeriesFromFilename(existingFile.mediaItemId, libraryId, filePath);
 
     const unchanged =
       Number(existingFile.sizeBytes) === stats.size &&
@@ -386,14 +350,10 @@ async function processFile(
   // rather than a new item, so tags/collections attached later won't be lost.
   const moved = await claimMovedFile(filePath, contentHash, stats, root.id);
   if (moved) {
+    // Only where the file lives changes. Nothing about the video is read
+    // from its name or folder, so renaming it in Finder after a StashDB
+    // lookup keeps every detail as it was.
     await clearMissingSince(moved.mediaItemId);
-    await syncTitleWithFilename(moved.mediaItemId, filePath);
-    // A file relocated into a different performer's folder follows it, in
-    // exactly the way its title follows a rename.
-    await syncPerformersWithPath(moved.mediaItemId, filePath, root.path);
-    await syncStudioWithFilename(moved.mediaItemId, filePath, root.path);
-    await syncReleaseDateWithFilename(moved.mediaItemId, filePath);
-    await syncSeriesFromFilename(moved.mediaItemId, libraryId, filePath);
     return "moved";
   }
 
@@ -404,9 +364,10 @@ async function processFile(
     );
   }
 
+  // The file name only gives a starting title, tidied up, for the Inbox's
+  // StashDB search to begin from. Performers, studio, date and story come
+  // from that lookup or from you, never from the name or its folders.
   const title = titleFromFilename(filePath);
-  const parsedSeries = kind === "video" ? parseSeriesEpisode(filePath) : null;
-  const seriesId = parsedSeries ? await ensureSeriesId(libraryId, parsedSeries.name) : null;
   let durationSeconds: number | null = null;
   let takenAt: Date | null = null;
   let extraMetadata: Record<string, unknown>;
@@ -435,10 +396,6 @@ async function processFile(
         durationSeconds,
         takenAt,
         extraMetadata,
-        seriesId,
-        seasonNumber: parsedSeries?.seasonNumber ?? null,
-        episodeNumber: parsedSeries?.episodeNumber ?? null,
-        episodeTitle: parsedSeries?.episodeTitle ?? null,
       })
       .returning();
 
@@ -454,11 +411,9 @@ async function processFile(
     return created;
   });
 
-  await syncPerformersWithPath(item.id, filePath, root.path);
-  await syncStudioWithFilename(item.id, filePath, root.path);
-  // A new video goes straight into its studio's home tile (or the first).
+  // A new video goes straight into the first home tile; setting its studio
+  // later (StashDB or by hand) refiles it.
   await fileByStudio([item.id]);
-  await syncReleaseDateWithFilename(item.id, filePath);
 
   if (kind === "video") {
     await generatePosterFrame(filePath, item.id, contentHash, durationSeconds);
@@ -562,68 +517,6 @@ async function reprobeVideo(mediaItemId: number, filePath: string): Promise<void
     .where(eq(mediaItems.id, mediaItemId));
 }
 
-async function ensureSeriesId(libraryId: number, name: string): Promise<number> {
-  const [created] = await db
-    .insert(series)
-    .values({ libraryId, name })
-    .onConflictDoNothing()
-    .returning({ id: series.id });
-  if (created) return created.id;
-
-  const [existing] = await db
-    .select({ id: series.id })
-    .from(series)
-    .where(and(eq(series.libraryId, libraryId), eq(series.name, name)));
-  if (!existing) throw new Error(`Could not resolve series "${name}"`);
-  return existing.id;
-}
-
-async function syncSeriesFromFilename(
-  mediaItemId: number,
-  libraryId: number,
-  filePath: string,
-): Promise<void> {
-  const parsed = parseSeriesEpisode(filePath);
-  if (!parsed) return;
-
-  const [item] = await db
-    .select({
-      seriesId: mediaItems.seriesId,
-      seasonNumber: mediaItems.seasonNumber,
-      episodeNumber: mediaItems.episodeNumber,
-      episodeTitle: mediaItems.episodeTitle,
-      seriesSource: mediaItems.seriesSource,
-    })
-    .from(mediaItems)
-    .where(eq(mediaItems.id, mediaItemId));
-  // Same contract as titles and studios: once you've corrected the series or
-  // episode numbers in the app, the filename stops being authoritative.
-  if (!item || item.seriesSource !== "scanner") return;
-
-  const seriesId = await ensureSeriesId(libraryId, parsed.name);
-  // Already agrees; don't churn updatedAt on every scan. It used to write
-  // unconditionally, so every episode looked freshly edited after each scan.
-  if (
-    item.seriesId === seriesId &&
-    item.seasonNumber === parsed.seasonNumber &&
-    item.episodeNumber === parsed.episodeNumber &&
-    item.episodeTitle === parsed.episodeTitle
-  ) {
-    return;
-  }
-
-  await db
-    .update(mediaItems)
-    .set({
-      seriesId,
-      seasonNumber: parsed.seasonNumber,
-      episodeNumber: parsed.episodeNumber,
-      episodeTitle: parsed.episodeTitle,
-      updatedAt: new Date(),
-    })
-    .where(eq(mediaItems.id, mediaItemId));
-}
-
 /**
  * Resolves a performer name to its id, creating the row if needed.
  *
@@ -686,183 +579,6 @@ async function ensureStudioId(rawName: string): Promise<number> {
   const raced = await findId();
   if (raced === null) throw new Error(`Could not resolve studio "${name}"`);
   return raced;
-}
-
-/**
- * Sets an item's release date from its filename.
- *
- * Two sources, in the same order of explicitness as everything else: the date
- * segment of a declared name, then any date found loose in a filename that
- * doesn't follow the convention — which is what gives the not-yet-renamed
- * files a date without touching them.
- *
- * No source flag, because there's nothing to protect: the date is never
- * user-authored today. If manual editing is added, this needs the same
- * `!== "scanner"` guard the title and studio syncs have.
- */
-async function syncReleaseDateWithFilename(
-  mediaItemId: number,
-  filePath: string,
-): Promise<void> {
-  const declared = parseDeclaredName(filePath);
-  const releaseDate =
-    declared?.releaseDate ?? releaseDateFromFilename(filePath);
-  if (!releaseDate) return; // nothing in the name — leave whatever is there
-
-  const [item] = await db
-    .select({ releaseDate: mediaItems.releaseDate })
-    .from(mediaItems)
-    .where(eq(mediaItems.id, mediaItemId));
-  // Already agrees; don't churn updatedAt on every scan. The column is a
-  // `date`, which drizzle hands back as a "YYYY-MM-DD" string.
-  if (!item || item.releaseDate === releaseDate) return;
-
-  await db
-    .update(mediaItems)
-    .set({ releaseDate, updatedAt: new Date() })
-    .where(eq(mediaItems.id, mediaItemId));
-}
-
-/**
- * Sets an item's studio while the scanner still owns that field. Same contract
- * as titles and performers.
- *
- * Three sources, most explicit first:
- *
- *  1. A leading `[Studio]` in a filename following the declared convention —
- *     you typed it in the name of this specific file, so it wins.
- *  2. A `<Performer>/<Studio>/` folder, which is a deliberate filing decision
- *     covering everything inside it.
- *  3. A `[Brackets]` group anywhere else in the filename — the weakest signal,
- *     and the one that has produced nonsense studios from brackets that were
- *     never studio names.
- *
- * Case differences between a folder and a filename don't split a studio in
- * two: ensureStudioId matches on lower(name), so `Blackedraw/` resolves to an
- * existing `BlackedRaw`.
- */
-async function syncStudioWithFilename(
-  mediaItemId: number,
-  filePath: string,
-  rootPath: string,
-): Promise<void> {
-  const [item] = await db
-    .select()
-    .from(mediaItems)
-    .where(eq(mediaItems.id, mediaItemId));
-  if (!item || item.studioSource !== "scanner") return;
-
-  const name =
-    parseDeclaredName(filePath)?.studio ??
-    studioNameFromPath(rootPath, filePath) ??
-    studioNameFromFilename(filePath);
-  if (!name) return; // nothing says a studio — leave whatever is there alone
-
-  const studioId = await ensureStudioId(name);
-  if (item.studioId === studioId) return; // already agrees; don't churn updatedAt
-
-  await db
-    .update(mediaItems)
-    .set({ studioId, updatedAt: new Date() })
-    .where(
-      and(eq(mediaItems.id, mediaItemId), eq(mediaItems.studioSource, "scanner")),
-    );
-  // A different studio may mean a different home tile.
-  await fileByStudio([mediaItemId]);
-}
-
-/**
- * Points an item's performers at whatever its name implies — but only while
- * the user hasn't taken ownership of them.
- *
- * Two sources, in priority order:
- *
- *  1. A filename following the declared convention, `[Studio] A, B - Title`,
- *     which names the **complete cast**. The folder is deliberately not added
- *     on top: an explicit list is what lets a misfiled video be corrected by
- *     renaming it, and silently re-adding the folder would take that away.
- *  2. Otherwise the folder, exactly as before.
- *
- * This is the whole reason a video with two performers no longer needs a copy
- * in each performer's folder — which was never a real option anyway, since two
- * byte-identical files collide on content hash and get treated as a move of
- * one another.
- *
- * Shaped like syncTitleWithFilename on purpose: same "scanner owns it until
- * you edit it" contract, same self-healing property across rescans.
- */
-async function syncPerformersWithPath(
-  mediaItemId: number,
-  filePath: string,
-  rootPath: string,
-): Promise<void> {
-  const [item] = await db
-    .select()
-    .from(mediaItems)
-    .where(eq(mediaItems.id, mediaItemId));
-  if (!item || item.performersSource !== "scanner") return;
-
-  const declared = parseDeclaredName(filePath);
-  const names =
-    declared && declared.performerNames.length > 0
-      ? declared.performerNames
-      : ([performerNameFromPath(rootPath, filePath)].filter(
-          Boolean,
-        ) as string[]);
-
-  if (names.length === 0) return; // root-level file — the filename pass handles these
-
-  // Sequential rather than Promise.all: two names in one filename that differ
-  // only by case must resolve to the same row, and racing them past
-  // ensurePerformerId's find-then-insert can create two.
-  const wanted = new Set<number>();
-  for (const name of names) {
-    wanted.add(await ensurePerformerId(name));
-  }
-
-  const current = await db
-    .select({ performerId: mediaItemPerformers.performerId })
-    .from(mediaItemPerformers)
-    .where(eq(mediaItemPerformers.mediaItemId, mediaItemId));
-
-  // Bail when they already agree, compared as sets. Checking a single id here
-  // (as this once did) meant a two-performer item never matched and rewrote
-  // added_at on every row on every scan.
-  const unchanged =
-    current.length === wanted.size &&
-    current.every((row) => wanted.has(row.performerId));
-  if (unchanged) return;
-
-  // Replace rather than add: a file moved out of a performer's folder, or
-  // dropped from a declared list, must stop being credited to them.
-  //
-  // One transaction, opened by re-claiming the row under the same condition
-  // read above: if you edited the cast while this scan was working, the claim
-  // matches nothing and your list is left alone. The claim also holds the row
-  // lock, so your edit waits for the swap rather than interleaving with it,
-  // and a crash between the delete and the insert rolls back instead of
-  // leaving the item with no cast.
-  await db.transaction(async (tx) => {
-    const claimed = await tx
-      .update(mediaItems)
-      .set({ updatedAt: new Date() })
-      .where(
-        and(
-          eq(mediaItems.id, mediaItemId),
-          eq(mediaItems.performersSource, "scanner"),
-        ),
-      )
-      .returning({ id: mediaItems.id });
-    if (claimed.length === 0) return;
-
-    await tx
-      .delete(mediaItemPerformers)
-      .where(eq(mediaItemPerformers.mediaItemId, mediaItemId));
-    await tx
-      .insert(mediaItemPerformers)
-      .values([...wanted].map((performerId) => ({ mediaItemId, performerId })))
-      .onConflictDoNothing();
-  });
 }
 
 /**
@@ -978,73 +694,6 @@ async function assignAlbums(roots: { path: string }[]): Promise<void> {
 }
 
 /**
- * Second pass for files sitting directly at a library root, where there's no
- * folder to name a performer. Matches the filename against performers that
- * already exist — it never invents a name out of a filename, so a performer
- * has to come from a folder or from you before anything can match it.
- *
- * Additive only, unlike the folder pass: a folder is an authoritative
- * statement about a file, a filename substring is only a suggestion. If this
- * replaced instead, renaming a performer would silently strip every
- * root-level link on the next scan.
- */
-async function assignPerformersFromFilenames(
-  filePaths: string[],
-): Promise<void> {
-  if (filePaths.length === 0) return;
-
-  const all = await db
-    .select({ id: performers.id, name: performers.name })
-    .from(performers);
-  const candidates = all
-    .map((p) => ({ id: p.id, key: matchKey(p.name) }))
-    .filter((p) => isUsableMatchKey(p.key));
-  if (candidates.length === 0) return;
-
-  const rows = await db
-    .select({
-      path: mediaFiles.path,
-      mediaItemId: mediaFiles.mediaItemId,
-      performersSource: mediaItems.performersSource,
-    })
-    .from(mediaFiles)
-    .innerJoin(mediaItems, eq(mediaItems.id, mediaFiles.mediaItemId))
-    // One array parameter rather than inArray's one-per-path: a library with
-    // tens of thousands of root-level files exceeds Postgres's 65,535
-    // bind-parameter limit, and the whole end-of-scan pass failed with it.
-    .where(anyText(mediaFiles.path, filePaths));
-
-  for (const row of rows) {
-    if (row.performersSource !== "scanner") continue;
-
-    const haystack = matchKey(basename(row.path).replace(/\.[^./]+$/, ""));
-    let matched = candidates.filter((c) =>
-      hasWordBoundaryMatch(haystack, c.key),
-    );
-
-    // Drop any match wholly contained in another, so "Dani Daniels" wins over
-    // a separate performer named "Dani".
-    matched = matched.filter(
-      (m) =>
-        !matched.some(
-          (other) => other.id !== m.id && other.key.includes(m.key),
-        ),
-    );
-    if (matched.length === 0) continue;
-
-    await db
-      .insert(mediaItemPerformers)
-      .values(
-        matched.map((m) => ({
-          mediaItemId: row.mediaItemId,
-          performerId: m.id,
-        })),
-      )
-      .onConflictDoNothing();
-  }
-}
-
-/**
  * Rebuilds a video's poster frame and preview clip if either isn't cached
  * (e.g. after the cache directory is cleared).
  */
@@ -1090,32 +739,6 @@ async function ensureArtworkForItem(
 
   await ensurePosterFrame(filePath, mediaItemId, contentHash, durationSeconds);
   await ensurePreviewClip(filePath, mediaItemId, contentHash, durationSeconds);
-}
-
-/**
- * After a file moves or is renamed, bring its title along — but only if the
- * title is still the one the scanner derived. Once it's been edited in the
- * app (`titleSource === 'user'`) the filename stops being authoritative.
- */
-async function syncTitleWithFilename(
-  mediaItemId: number,
-  filePath: string,
-): Promise<void> {
-  const [item] = await db
-    .select()
-    .from(mediaItems)
-    .where(eq(mediaItems.id, mediaItemId));
-  if (!item || item.titleSource !== "filename") return;
-
-  const derived = titleFromFilename(filePath);
-  if (!derived || derived === item.title) return;
-
-  await db
-    .update(mediaItems)
-    .set({ title: derived, updatedAt: new Date() })
-    .where(
-      and(eq(mediaItems.id, mediaItemId), eq(mediaItems.titleSource, "filename")),
-    );
 }
 
 async function clearMissingSince(mediaItemId: number): Promise<void> {

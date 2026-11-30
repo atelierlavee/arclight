@@ -170,10 +170,10 @@ function Panel({
 }
 
 /**
- * The name this file should have so the scanner reads its studio, cast, date
- * and title back: hover to see it, click to copy, then rename the file on the
- * drive. Built from what the item has now, so it improves as details are
- * synced from StashDB.
+ * A tidy name for this file, for renaming it on the drive if you want to:
+ * hover to see it, click to copy. Built from what the item has now, so it
+ * improves as details are synced from StashDB. The scanner never reads it
+ * back; renaming only changes where the file is.
  */
 function FilenameButton({ item }: { item: InboxItem }) {
   const [copied, setCopied] = useState(false);

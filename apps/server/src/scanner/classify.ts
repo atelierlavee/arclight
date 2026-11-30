@@ -1,7 +1,6 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { parseDeclaredName } from "./performerNames.js";
 
 export type MediaKind = "video" | "photo";
 
@@ -56,14 +55,29 @@ export function mimeTypeFor(filePath: string): string {
   return VIDEO_MIME_TYPES[ext] ?? PHOTO_MIME_TYPES[ext] ?? "application/octet-stream";
 }
 
-export function titleFromFilename(filePath: string): string {
-  // A filename following the declared convention already says where its title
-  // starts, so use that rather than scrubbing the whole string — otherwise the
-  // studio and the cast end up in the title.
-  const declared = parseDeclaredName(filePath);
-  if (declared?.title) return declared.title;
+// Release-name noise: where the picture quality and encoding start, the
+// title is over. Matched as whole words, case-insensitively.
+const RELEASE_NOISE =
+  /^(xxx|\d{3,4}p|[248]k|uhd|fhd|hd|sd|x26[45]|h\.?26[45]|hevc|avc|web(-?dl|rip)?|hdrip|bluray|10bit|\d{2,3}fps|mp4|split[- ]?scenes?)$/i;
 
+/**
+ * A starting title for a new file: its name, tidied up, for the Inbox's
+ * StashDB search to begin from. Nothing else is read from it — performers,
+ * studio and date come from that lookup or from you.
+ *
+ * Dots and underscores read as spaces, a `[site.com]` tag is dropped, and
+ * everything from the first quality or encoding word on ("XXX 1080p MP4-GROUP")
+ * is cut. A name that would be left empty keeps its plain form.
+ */
+export function titleFromFilename(filePath: string): string {
   const base = filePath.split("/").pop() ?? filePath;
-  const withoutExt = base.replace(/\.[^./]+$/, "");
-  return withoutExt.replace(/[_-]+/g, " ").trim();
+  const plain = base.replace(/\.[^./]+$/, "");
+  const words = plain
+    .replace(/\[[^\]]*\]/g, " ")
+    .split(/[\s._]+|-+(?=\s|$)|(?<=\s)-+/)
+    .map((word) => word.trim())
+    .filter(Boolean);
+  const cut = words.findIndex((word, index) => index > 0 && RELEASE_NOISE.test(word.split("-")[0]));
+  const kept = (cut === -1 ? words : words.slice(0, cut)).join(" ").trim();
+  return kept || plain.replace(/[_-]+/g, " ").trim();
 }

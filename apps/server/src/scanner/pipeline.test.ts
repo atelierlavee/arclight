@@ -85,6 +85,9 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+const latestJob = async () =>
+  (await db.select().from(scanJobs).orderBy(desc(scanJobs.id)).limit(1))[0];
+
 describe("scanning", () => {
   it("imports a video and skips files it does not recognise", async () => {
     await put("Alice/movie.mp4");
@@ -93,73 +96,25 @@ describe("scanning", () => {
     expect(await titles()).toEqual(["movie"]);
   });
 
-  it("derives the performer from the folder", async () => {
-    await put("Alice/movie.mp4");
-    await scan();
-    expect((await db.select().from(performers)).map((p) => p.name)).toEqual(["Alice"]);
-  });
-
-  it("does not select performer artwork from meta folders", async () => {
-    const videoPath = await put("Alice/movie.mp4");
-    await putImage("Alice/meta/COVER.jpg");
-    await putImage("Alice/meta/banner.jpg");
-    await scan();
-    const [performer] = await db.select().from(performers);
-    expect(performer.imageFile).toBeNull();
-    expect(performer.bannerFile).toBeNull();
-    const [video] = await db.select({ thumbnailFile: mediaItems.thumbnailFile })
-      .from(mediaItems)
-      .innerJoin(mediaFiles, eq(mediaFiles.mediaItemId, mediaItems.id))
-      .where(eq(mediaFiles.path, videoPath));
-    expect(video.thumbnailFile).toBeNull();
-    await scan();
-    const [after] = await db.select().from(performers);
-    expect(after.imageFile).toBe(performer.imageFile);
-    expect(after.bannerFile).toBe(performer.bannerFile);
-  });
-
-  it("preserves stored performer artwork when meta images exist", async () => {
-    await put("Alice/movie.mp4");
-    await scan();
-    const [performer] = await db.select().from(performers);
-    await db.update(performers).set({ imageFile: "manual.jpg", bannerFile: "manual-banner.jpg" })
-      .where(eq(performers.id, performer.id));
-    await putImage("Alice/meta/cover.jpg");
-    await putImage("Alice/meta/banner.jpg");
-    await scan();
-    const [after] = await db.select().from(performers);
-    expect(after.imageFile).toBe("manual.jpg");
-    expect(after.bannerFile).toBe("manual-banner.jpg");
-  });
-
-  it("derives the studio from a studio sub-folder", async () => {
-    await put("Alice/Vixen/movie.mp4");
-    await scan();
-    expect((await db.select().from(studios)).map((s) => s.name)).toEqual(["Vixen"]);
-  });
-
-  it("reads studio, cast, date and title from a declared filename", async () => {
-    await put("Alice/[Vixen] Alice, Bella - 02.15.2020 - Main Event.mp4");
+  it("reads nothing but a starting title from the name or its folders", async () => {
+    // Everything the old naming convention used to carry: performer and
+    // studio folders, a [Studio] tag, a cast list, a date and an episode.
+    await put("Alice/Vixen/[Vixen] Alice, Bella - 02.15.2020 - S01E02 Main Event.mp4");
     await scan();
 
     const [item] = await db.select().from(mediaItems);
-    expect(item.title).toBe("Main Event");
-    expect(item.releaseDate).toBe("2020-02-15");
-    expect((await db.select().from(performers)).map((p) => p.name).sort()).toEqual([
-      "Alice",
-      "Bella",
-    ]);
-  });
-
-  it("credits one file to two performers, so no copy is needed", async () => {
-    await put("Alice/[V] Alice, Bella - Shared.mp4");
-    await scan();
-    expect(await db.select().from(mediaFiles)).toHaveLength(1);
-    expect(await db.select().from(performers)).toHaveLength(2);
+    expect(item.title).toBe("Alice, Bella 02 15 2020 S01E02 Main Event");
+    expect(item.releaseDate).toBeNull();
+    expect(item.studioId).toBeNull();
+    expect(item.seriesId).toBeNull();
+    expect(item.episodeNumber).toBeNull();
+    expect(await db.select().from(performers)).toEqual([]);
+    expect(await db.select().from(studios)).toEqual([]);
+    expect(await db.select().from(series)).toEqual([]);
   });
 
   it("is idempotent: a second scan changes nothing", async () => {
-    await put("Alice/[V] Alice, Bella - 02.15.2020 - Shared.mp4");
+    await put("Alice/Shared.mp4");
     await scan();
     const before = await db.select().from(mediaItems);
     await scan();
@@ -171,40 +126,40 @@ describe("scanning", () => {
     expect(after[0].updatedAt).toEqual(before[0].updatedAt);
   });
 
-  it("follows a rename, keeping the same item and its edits", async () => {
-    const original = await put("Alice/before.mp4", "unique-content-here");
+  it("follows a rename, keeping the same item and everything on it", async () => {
+    const original = await put("Inbox/xk3_92jd.mp4", "unique-content-here");
     await scan();
     const [item] = await db.select().from(mediaItems);
     await signIn();
     await setItemStateFor(item.id, { isFavorite: true });
+    // What a StashDB lookup leaves behind.
+    await db
+      .update(mediaItems)
+      .set({ title: "Over Easy", titleSource: "user", releaseDate: "2019-05-01" })
+      .where(eq(mediaItems.id, item.id));
 
-    await rename(original, path.join(root, "Alice/after.mp4"));
+    // Renamed in Finder to a name with a different date, and moved folders.
+    await mkdir(path.join(root, "Lana Rhodes"), { recursive: true });
+    await rename(original, path.join(root, "Lana Rhodes/[Vixen] Lana Rhodes - 01.01.2020 - Over Easy.mp4"));
     await scan();
 
     const items = await db.select().from(mediaItems);
     expect(items).toHaveLength(1);
     expect(items[0].id).toBe(item.id);
-    // The owner's favourite rides along with the item id it is keyed to.
     expect((await readItemState(await ownerProfileId(), item.id)).isFavorite).toBe(true);
-    expect(items[0].title).toBe("after");
+    expect(items[0].title).toBe("Over Easy");
+    expect(items[0].releaseDate).toBe("2019-05-01");
+    expect(await db.select().from(performers)).toEqual([]);
+    expect(await db.select().from(studios)).toEqual([]);
+    expect((await latestJob()).itemsMoved).toBe(1);
   });
 
-  it("follows a move into another performer's folder", async () => {
-    const original = await put("Alice/movie.mp4", "unique-move-content");
+  it("keeps a scanner title as it was when the file is renamed", async () => {
+    const original = await put("before.mp4", "rename-keeps-title");
     await scan();
-    await mkdir(path.join(root, "Bella"), { recursive: true });
-    await rename(original, path.join(root, "Bella/movie.mp4"));
+    await rename(original, path.join(root, "after.mp4"));
     await scan();
-
-    const [item] = await db.select().from(mediaItems);
-    const linked = await db.query.mediaItemPerformers.findMany({
-      where: (t, { eq: e }) => e(t.mediaItemId, item.id),
-    });
-    const names = await db.select().from(performers);
-    const linkedNames = linked.map(
-      (l) => names.find((n) => n.id === l.performerId)?.name
-    );
-    expect(linkedNames).toEqual(["Bella"]);
+    expect(await titles()).toEqual(["before"]);
   });
 
   it("leaves a hand-edited title alone on the next scan", async () => {
@@ -346,9 +301,6 @@ describe("scanning", () => {
 });
 
 describe("reliability", () => {
-  const latestJob = async () =>
-    (await db.select().from(scanJobs).orderBy(desc(scanJobs.id)).limit(1))[0];
-
   it("isolates a file that fails mid-scan instead of aborting or crashing", async () => {
     // An unreadable file stats fine during the walk and then fails when it is
     // hashed — the same shape as one deleted between the walk and the stat.
@@ -401,7 +353,7 @@ describe("reliability", () => {
     await scan();
 
     // The first is missing, not renamed into the second.
-    expect(await titles()).toEqual(["empty one", "empty two"]);
+    expect(await titles()).toEqual(["empty-one", "empty-two"]);
   });
 
   it("re-hashes a file rewritten in place", async () => {
@@ -417,27 +369,6 @@ describe("reliability", () => {
     expect(after.contentHash).not.toBe(before.contentHash);
     expect(Number(after.sizeBytes)).toBe("second-encode-which-is-longer".length);
     expect((await latestJob()).itemsUpdated).toBe(1);
-  });
-
-  it("does not rewrite episodes on every scan, nor undo a user's series edit", async () => {
-    await put("Show Name/Season 1/S01E02 - The Return.mp4", "episode-bytes");
-    await scan();
-    const [item] = await db.select().from(mediaItems);
-    expect(item.seasonNumber).toBe(1);
-    expect(item.episodeNumber).toBe(2);
-
-    await scan();
-    const [unchanged] = await db.select().from(mediaItems);
-    expect(unchanged.updatedAt).toEqual(item.updatedAt);
-
-    await db
-      .update(mediaItems)
-      .set({ episodeNumber: 7, seriesSource: "user" })
-      .where(eq(mediaItems.id, item.id));
-    await scan();
-    const [edited] = await db.select().from(mediaItems);
-    expect(edited.episodeNumber).toBe(7);
-    expect(await db.select().from(series)).toHaveLength(1);
   });
 
   it("flags a missing file once, and clears it when it comes back", async () => {
