@@ -3,12 +3,14 @@
 
 import { pkey } from "@/lib/profileStorage";
 import { BrandLogo } from "@/components/BrandLogo";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Lock } from "lucide-react";
 import { AuthBackdrop } from "./AuthBackdrop";
 import { useOwnPasskeys } from "@/lib/profile";
-import { fetchPrivacyStatus } from "@/lib/privacyApi";
+import { fetchPrivacyStatus, lockPrivacy } from "@/lib/privacyApi";
+import { logout } from "@/lib/authApi";
+import { pauseEverything, useLockTriggers, useNeutralTab } from "@/lib/autoLock";
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
 
@@ -34,6 +36,37 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
   const [unlocked, setUnlocked] = useState(readUnlocked);
   const privacy = useQuery({ queryKey: qk.privacy, queryFn: fetchPrivacyStatus });
   const passkeys = useOwnPasskeys();
+  const guarded = Boolean(privacy.data?.hasPassword) || (passkeys.data?.length ?? 0) > 0;
+  const showing = !guarded || unlocked;
+
+  // The panic key and auto-lock both come down to this: stop playback, drop
+  // the unlock here and on the server, and put the lock screen up. Without a
+  // password or passkey there is nothing to lock behind, so the panic key
+  // signs out instead.
+  const lockNow = useCallback(
+    (panic: boolean) => {
+      pauseEverything();
+      if (!guarded) {
+        if (panic) {
+          void logout()
+            .catch(() => {})
+            .finally(() => window.location.assign("/"));
+        }
+        return;
+      }
+      clearAppOpenUnlock();
+      setUnlocked(false);
+      void lockPrivacy();
+    },
+    [guarded],
+  );
+  useLockTriggers({
+    active: privacy.isSuccess && passkeys.isSuccess && showing,
+    onPanic: () => lockNow(true),
+    onIdle: () => lockNow(false),
+  });
+  // The tab says nothing about what is behind the lock screen.
+  useNeutralTab(guarded && !unlocked);
 
   if (privacy.isPending || passkeys.isPending) {
     return (
@@ -66,8 +99,7 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const guarded = privacy.data.hasPassword || passkeys.data.length > 0;
-  if (!guarded || unlocked) return <>{children}</>;
+  if (showing) return <>{children}</>;
 
   return (
     <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6">

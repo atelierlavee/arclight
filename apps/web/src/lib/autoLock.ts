@@ -1,0 +1,167 @@
+// Copyright 2026 atelierlavee
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useRef } from "react";
+import { pkey } from "./profileStorage";
+
+/**
+ * Locking the app without being asked: the panic key and auto-lock.
+ *
+ * Both lock through the lock-on-open screen (components/AppOpenGate.tsx), so
+ * they need a privacy password or a passkey to lock behind. Without one the
+ * panic key signs out instead, and auto-lock has nothing to do.
+ *
+ * The settings are this browser's, per profile: how long an unattended
+ * laptop may stay open is a fact about the device as much as the person.
+ */
+
+export const IDLE_CHOICES = [0, 1, 5, 15, 30] as const;
+export type IdleMinutes = (typeof IDLE_CHOICES)[number];
+export type AutoLockPrefs = { idleMinutes: IdleMinutes; lockWhenHidden: boolean };
+
+const PREFS_KEY = "media-server:auto-lock";
+const DEFAULTS: AutoLockPrefs = { idleMinutes: 0, lockWhenHidden: false };
+const PREFS_EVENT = "arc:auto-lock-prefs";
+
+/** Two presses of Escape this close together are the panic key. */
+export const PANIC_WINDOW_MS = 600;
+export const PANIC_SHORTCUT = "Esc twice";
+
+export function readAutoLockPrefs(): AutoLockPrefs {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(pkey(PREFS_KEY)) ?? "null") as Partial<AutoLockPrefs> | null;
+    const idle = IDLE_CHOICES.includes(raw?.idleMinutes as IdleMinutes) ? (raw!.idleMinutes as IdleMinutes) : 0;
+    return { idleMinutes: idle, lockWhenHidden: raw?.lockWhenHidden === true };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+export function saveAutoLockPrefs(prefs: AutoLockPrefs): void {
+  try {
+    window.localStorage.setItem(pkey(PREFS_KEY), JSON.stringify(prefs));
+  } catch {
+    // Storage blocked: the setting lasts until the page is reloaded.
+  }
+  window.dispatchEvent(new Event(PREFS_EVENT));
+}
+
+/** Whether anything is playing: watching a scene is not being away. */
+function somethingPlaying(): boolean {
+  return Array.from(document.querySelectorAll("video")).some((video) => !video.paused && !video.ended);
+}
+
+/** Stops every video on the page at once, before anything else happens. */
+export function pauseEverything(): void {
+  for (const video of Array.from(document.querySelectorAll("video"))) video.pause();
+}
+
+/**
+ * Calls `onPanic` on the panic key, and `onIdle` when the auto-lock settings
+ * say the app has been left alone. Only while `active` (unlocked).
+ */
+export function useLockTriggers({
+  active,
+  onPanic,
+  onIdle,
+}: {
+  active: boolean;
+  onPanic: () => void;
+  onIdle: () => void;
+}): void {
+  const handlers = useRef({ onPanic, onIdle });
+  useEffect(() => {
+    handlers.current = { onPanic, onIdle };
+  });
+
+  // The panic key. In the capture phase, so a dialog that swallows Escape
+  // (they close on it) can't stop the second press from counting.
+  useEffect(() => {
+    if (!active) return;
+    let last = 0;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.repeat) return;
+      const now = Date.now();
+      if (now - last <= PANIC_WINDOW_MS) {
+        last = 0;
+        handlers.current.onPanic();
+      } else {
+        last = now;
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [active]);
+
+  // Auto-lock: after a while untouched, and optionally when the tab is hidden.
+  useEffect(() => {
+    if (!active) return;
+    let prefs = readAutoLockPrefs();
+    let lastActivity = Date.now();
+    const touch = () => {
+      lastActivity = Date.now();
+    };
+    const onPrefs = () => {
+      prefs = readAutoLockPrefs();
+      touch();
+    };
+    const onVisibility = () => {
+      if (document.hidden && prefs.lockWhenHidden) handlers.current.onIdle();
+      else touch();
+    };
+    const timer = window.setInterval(() => {
+      if (somethingPlaying()) touch();
+      if (prefs.idleMinutes > 0 && Date.now() - lastActivity >= prefs.idleMinutes * 60_000) {
+        handlers.current.onIdle();
+      }
+    }, 5_000);
+    const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
+    for (const name of events) window.addEventListener(name, touch, { passive: true, capture: true });
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener(PREFS_EVENT, onPrefs);
+    return () => {
+      window.clearInterval(timer);
+      for (const name of events) window.removeEventListener(name, touch, { capture: true });
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener(PREFS_EVENT, onPrefs);
+    };
+  }, [active]);
+}
+
+const NEUTRAL_TITLE = "Notes";
+// A plain grey page: nothing about it says what the tab really is.
+const NEUTRAL_ICON =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="26" rx="3" fill="#9ca3af"/><path d="M10 11h12M10 16h12M10 21h8" stroke="#f3f4f6" stroke-width="2" stroke-linecap="round"/></svg>',
+  );
+
+/** While `on`, the tab is titled "Notes" with a plain icon; both come back after. */
+export function useNeutralTab(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    const icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    const title = document.title;
+    const href = icon?.getAttribute("href") ?? null;
+    const type = icon?.getAttribute("type") ?? null;
+    document.title = NEUTRAL_TITLE;
+    if (icon) {
+      icon.setAttribute("href", NEUTRAL_ICON);
+      icon.setAttribute("type", "image/svg+xml");
+    }
+    // Pages set their own titles as they render; hold this one while locked.
+    const observer = new MutationObserver(() => {
+      if (document.title !== NEUTRAL_TITLE) document.title = NEUTRAL_TITLE;
+    });
+    const titleEl = document.querySelector("title");
+    if (titleEl) observer.observe(titleEl, { childList: true, characterData: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      document.title = title;
+      if (icon && href !== null) {
+        icon.setAttribute("href", href);
+        if (type) icon.setAttribute("type", type);
+      }
+    };
+  }, [on]);
+}

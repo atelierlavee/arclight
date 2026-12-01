@@ -85,6 +85,21 @@ describe("privacy password", () => {
     expect((await get("/api/privacy")).json().hasPassword).toBe(false);
   });
 
+  it("locks the session's privacy and vault unlocks in one go (panic key, auto-lock)", async () => {
+    await set("hunter2-long-enough");
+    await send("PUT", "/api/vault/pin", { pin: "1234", accountPassword: "test-password" });
+    await send("POST", "/api/privacy/unlock", { password: "hunter2-long-enough" });
+    await send("POST", "/api/vault/unlock", { pin: "1234" });
+    expect((await get("/api/vault")).json()).toMatchObject({ unlocked: true });
+    // An activity clear is gated on the privacy unlock: allowed while unlocked.
+    expect((await app.inject({ method: "DELETE", url: "/api/activity", headers: { cookie } })).statusCode).toBe(200);
+
+    expect((await send("POST", "/api/privacy/lock", {})).json()).toEqual({ ok: true });
+    expect((await get("/api/vault")).json()).toMatchObject({ unlocked: false });
+    const cleared = await app.inject({ method: "DELETE", url: "/api/activity", headers: { cookie } });
+    expect(cleared.json().code).toBe("privacy_locked");
+  });
+
   it("refuses everything without a session", async () => {
     const anon = await app.inject({ method: "GET", url: "/api/privacy" });
     expect(anon.statusCode).toBe(401);

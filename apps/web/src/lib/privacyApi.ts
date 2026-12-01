@@ -47,3 +47,15 @@ export async function unlockPrivacy(password: string): Promise<UnlockResult> {
   if (res.status === 403) return { ok: false, reason: "wrong", attemptsLeft: body?.attemptsLeft };
   throw new Error(`Failed to unlock: ${res.status}`);
 }
+
+/**
+ * Locks this session's privacy and vault unlocks on the server. Best effort:
+ * the lock screen goes up whether or not this reaches the server.
+ */
+export async function lockPrivacy(): Promise<void> {
+  try {
+    await fetch("/api/privacy/lock", { method: "POST" });
+  } catch {
+    // Offline: the server's unlocks expire on their own within minutes.
+  }
+}

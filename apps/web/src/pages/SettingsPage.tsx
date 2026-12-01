@@ -31,6 +31,7 @@ import { PrivacySettingsSection } from "@/components/PrivacySettingsSection";
 import { AccountSettingsSection, PersonalSummary } from "@/components/AccountSettingsSection";
 import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettingsSection";
 import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
+import { AppLockSettingsSection } from "@/components/AppLockSettingsSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -126,6 +127,12 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     anchor: settingsAnchor("Authenticator app"),
     words: "forgot password reset recover two factor 2fa totp google authy code phone",
     ownerOnly: true,
+  },
+  {
+    tab: "personal",
+    title: "App lock",
+    anchor: settingsAnchor("App lock"),
+    words: "panic key escape lock auto idle timeout away tab hidden",
   },
   {
     tab: "personal",
@@ -513,6 +520,7 @@ function Chapter({
           <PersonalSummary />
           <AccountSettingsSection />
           <PrivacySettingsSection />
+          <AppLockSettingsSection />
           {isOwner && <AuthenticatorSettingsSection />}
           {isOwner && <DecoyPasswordSettingsSection />}
           <ProfilesSettingsSection />
