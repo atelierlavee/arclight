@@ -57,7 +57,14 @@ export type SessionUser = {
   sessionId: string;
   /** Who is watching on this session, or null until one is picked. */
   profile: SessionProfile | null;
+  /** Nothing watched on this session is recorded while set. */
+  privateViewing: boolean;
 };
+
+/** Turns private viewing on or off for one session. */
+export async function setPrivateViewing(sessionId: string, on: boolean): Promise<void> {
+  await db.update(sessions).set({ privateViewing: on }).where(eq(sessions.id, sessionId));
+}
 
 /**
  * Resolves a cookie value to its user, or null. Expired rows are deleted on
@@ -77,6 +84,7 @@ export async function resolveSession(sessionId: string | undefined): Promise<Ses
       profileName: profiles.name,
       profileIsOwner: profiles.isOwner,
       profileIsDecoy: profiles.isDecoy,
+      privateViewing: sessions.privateViewing,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -105,7 +113,7 @@ export async function resolveSession(sessionId: string | undefined): Promise<Ses
           isOwner: row.profileIsOwner === true,
           isDecoy: row.profileIsDecoy === true,
         };
-  return { id: row.userId, username: row.username, sessionId: row.id, profile };
+  return { id: row.userId, username: row.username, sessionId: row.id, profile, privateViewing: row.privateViewing };
 }
 
 export async function destroySession(sessionId: string | undefined): Promise<void> {

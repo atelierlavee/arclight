@@ -442,6 +442,13 @@
       "when": 1796108750182,
       "tag": "0062_stashdb_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796120907531,
+      "tag": "0063_private_viewing",
+      "breakpoints": true
     }
   ]
 }

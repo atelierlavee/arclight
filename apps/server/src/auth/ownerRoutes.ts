@@ -133,6 +133,7 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "PATCH /api/profiles/:id": "self may rename/recolour; anyone else's is checked in the handler (owner)",
   "PUT /api/profiles/:id/pin": "self with current PIN, or owner with the account password",
   "PUT /api/appearance": "per-profile appearance",
+  "PUT /api/auth/private-viewing": "turns private viewing on or off for this session only",
   "PUT /api/browser-state": "per-profile copy of the browser's pins, searches and recents",
   "PUT /api/privacy/password": "per-profile privacy password",
   "POST /api/privacy/unlock": "per-profile privacy unlock",
@@ -190,6 +191,7 @@ export const PROFILE_OPTIONAL_ROUTES: ReadonlySet<string> = new Set([
 export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/auth/status",
   "POST /api/auth/logout",
+  "PUT /api/auth/private-viewing",
   "GET /api/profiles",
   "POST /api/profiles/deselect",
   "GET /api/appearance",

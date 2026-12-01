@@ -567,6 +567,10 @@ export const sessions = pgTable("sessions", {
   // profile_required. On the session rather than a cookie of its own so it
   // is server state: a client cannot claim to be a profile it never unlocked.
   profileId: integer("profile_id").references((): AnyPgColumn => profiles.id, { onDelete: "set null" }),
+  // Private viewing: while set, nothing watched on this session is recorded
+  // (position, plays, watch time, heatmap). On the session so it ends with
+  // the sign-out, and in the database so a server restart can't quietly end it.
+  privateViewing: boolean("private_viewing").notNull().default(false),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

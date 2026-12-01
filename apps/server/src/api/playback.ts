@@ -91,6 +91,10 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
         return { error: "Not found" };
       }
 
+      // Private viewing: accepted, so the player carries on as normal, but
+      // nothing about it is kept.
+      if (request.user?.privateViewing) return { ok: true };
+
       const profile = profileId(request);
       const now = new Date();
       // Read-then-upsert, so two reports for the same item (two tabs, a

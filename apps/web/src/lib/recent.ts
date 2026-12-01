@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { isPrivateViewing } from "./privateViewing";
 import { pkey } from "./profileStorage";
 /**
  * What you have recently looked at, played, edited and favourited (§3).
@@ -96,6 +97,8 @@ export function recordRecent(
     durationSeconds?: number | null;
   },
 ): void {
+  // Private viewing keeps no history, here or on the server.
+  if (isPrivateViewing()) return;
   try {
     const existing = readRecent(kind).filter((entry) => entry.id !== item.id);
     const next: RecentEntry[] = [

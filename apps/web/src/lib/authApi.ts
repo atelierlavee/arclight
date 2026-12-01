@@ -15,6 +15,8 @@ export type AuthStatus = {
   profile?: CurrentProfile | null;
   /** Which ways back in "Forgot password?" can offer. Absent on an older server. */
   recovery?: { authenticator: boolean };
+  /** Nothing watched on this session is recorded while set. */
+  privateViewing?: boolean;
 };
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {

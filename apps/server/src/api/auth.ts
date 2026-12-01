@@ -18,6 +18,7 @@ import {
   createSession,
   destroySession,
   hasAnyUser,
+  setPrivateViewing,
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
 } from "../auth/sessions.js";
@@ -144,7 +145,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const [account] = await db.select({ totpSecret: users.totpSecret }).from(users).limit(1);
     const recovery = { authenticator: Boolean(account?.totpSecret) };
     // `profile` null with a user means "show the picker".
-    return { needsSetup: !(await hasAnyUser()), user, profile, recovery };
+    return {
+      needsSetup: !(await hasAnyUser()),
+      user,
+      profile,
+      recovery,
+      privateViewing: request.user?.privateViewing ?? false,
+    };
   });
 
   app.post<{ Body: { username?: string; password?: string } }>(
@@ -448,6 +455,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return { user: { id: user.id, username: user.username } };
     }),
   );
+
+  // Private viewing for this session: nothing watched is recorded while on.
+  app.put<{ Body: { on?: unknown } | undefined }>("/api/auth/private-viewing", async (request, reply) => {
+    const on = request.body?.on;
+    if (typeof on !== "boolean") {
+      reply.code(400);
+      return { error: "on must be true or false" };
+    }
+    await setPrivateViewing(request.user!.sessionId, on);
+    return { privateViewing: on };
+  });
 
   // -------------------------------------------------------------------------
   // Decoy password (owner only, see ownerRoutes.ts and auth/decoy.ts).

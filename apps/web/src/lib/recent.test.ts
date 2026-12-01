@@ -94,3 +94,17 @@ describe("readRecentlyInteracted", () => {
     expect(readRecentlyInteracted()).toEqual([]);
   });
 });
+
+describe("private viewing", () => {
+  it("records nothing while it's on", async () => {
+    const { notePrivateViewing } = await import("./privateViewing");
+    const { readRecent: read, recordRecent: record } = await import("./recent");
+    const before = read("played").length;
+    notePrivateViewing(true);
+    record("played", { id: 424242, title: "Private" });
+    expect(read("played")).toHaveLength(before);
+    notePrivateViewing(false);
+    record("played", { id: 424242, title: "Private" });
+    expect(read("played").map((entry) => entry.id)).toContain(424242);
+  });
+});

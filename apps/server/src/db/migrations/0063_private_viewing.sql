@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "private_viewing" boolean DEFAULT false NOT NULL;

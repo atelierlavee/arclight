@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, BarChart3, Flame, Lock, LogOut, Settings, Trophy } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, Lock, LogOut, Settings, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -12,6 +12,7 @@ import { qk } from "@/lib/queryKeys";
 import { useProfile } from "@/lib/profile";
 import { displayName as personName } from "@/lib/profilesApi";
 import { ProfileAvatar } from "./ProfilePicker";
+import { notePrivateViewing, setPrivateViewing } from "@/lib/privateViewing";
 
 const YOU_LINKS = [
   { to: "/stats", label: "Your stats", icon: BarChart3 },
@@ -34,6 +35,23 @@ export function UserMenu() {
 
   const { data: auth } = useQuery({ queryKey: qk.authStatus, queryFn: fetchAuthStatus });
   const { profile, switchProfile } = useProfile();
+  const privateViewing = auth?.privateViewing === true;
+  // The page's own history (recently viewed) follows the server's flag.
+  useEffect(() => notePrivateViewing(privateViewing), [privateViewing]);
+
+  const togglePrivate = useMutation({
+    mutationFn: () => setPrivateViewing(!privateViewing),
+    onSuccess: (on) => {
+      queryClient.setQueryData<AuthStatus>(qk.authStatus, (current) => (current ? { ...current, privateViewing: on } : current));
+      toast({
+        title: on ? "Private viewing on" : "Private viewing off",
+        description: on
+          ? "Nothing you watch is recorded until you turn it off or sign out."
+          : "History, plays and stats are recorded again.",
+      });
+    },
+    onError: (error) => toast({ title: "Could not change private viewing", description: error.message, variant: "error" }),
+  });
 
   const switchTo = useMutation({
     mutationFn: switchProfile,
@@ -61,6 +79,7 @@ export function UserMenu() {
         needsSetup: false,
         user: null,
       });
+      notePrivateViewing(false);
       setOpen(false);
     },
     onError: (error) => toast({
@@ -101,8 +120,12 @@ export function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account"
-        title={displayName}
-        className="flex size-9 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+        title={privateViewing ? `${displayName} · private viewing` : displayName}
+        className={
+          privateViewing
+            ? "relative flex size-9 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold ring-2 ring-sky-400 transition-colors hover:bg-accent hover:text-foreground"
+            : "flex size-9 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+        }
       >
         {profile ? (
           <ProfileAvatar name={personName(profile)} color={profile.color} className="size-9 rounded-full text-sm" />
@@ -169,6 +192,19 @@ export function UserMenu() {
             <Settings className="size-4" />
             Settings
           </Link>
+
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={privateViewing}
+            onClick={() => togglePrivate.mutate()}
+            disabled={togglePrivate.isPending}
+            className="flex w-full items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            <EyeOff className={privateViewing ? "size-4 text-sky-400" : "size-4"} />
+            Private viewing
+            {privateViewing && <Check className="ml-auto size-4 text-sky-400" />}
+          </button>
 
           {profile && (
             <button
