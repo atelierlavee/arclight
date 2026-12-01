@@ -1,11 +1,11 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
-import { mediaItemMarkers, mediaItems, studios } from "../db/schema.js";
-import { itemReachable } from "../library/visibility.js";
+import { mediaItemMarkers, mediaItems, profileChapterFavorites, studios } from "../db/schema.js";
+import { itemReachable, viewerProfile } from "../library/visibility.js";
 import {
   fetchTpdbMarkers,
   getTpdbKey,
@@ -140,12 +140,63 @@ export async function markerRoutes(app: FastifyInstance): Promise<void> {
       await lookup;
     }
 
+    const profile = viewerProfile(request);
     const markers = await db
-      .select(columns)
+      .select({
+        ...columns,
+        // This profile's favourite, matched by where the chapter starts.
+        // Spelled out with the table name: a bare column inside the subquery
+        // would bind to the favourites table's own column of that name.
+        isFavorite: sql<boolean>`exists (select 1 from profile_chapter_favorites f where f.profile_id = ${profile} and f.media_item_id = "media_item_markers"."media_item_id" and f.start_seconds = "media_item_markers"."start_seconds")`.mapWith(Boolean),
+      })
       .from(mediaItemMarkers)
       .where(eq(mediaItemMarkers.mediaItemId, id))
       .orderBy(asc(mediaItemMarkers.startSeconds), asc(mediaItemMarkers.id))
       .limit(MAX_MARKERS_PER_ITEM);
     return { markers };
   });
+
+  // Favourites a chapter for this profile, or takes it back. Named by the
+  // chapter's start, which is what survives a re-sync replacing the markers.
+  app.put<{ Params: { id: string }; Body: { startSeconds?: unknown; favorite?: unknown } | undefined }>(
+    "/api/media-items/:id/chapters/favorite",
+    async (request, reply) => {
+      const id = Number(request.params.id);
+      if (!(await itemReachable(request, id))) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const { startSeconds, favorite } = request.body ?? {};
+      if (typeof favorite !== "boolean" || typeof startSeconds !== "number" || !Number.isInteger(startSeconds)) {
+        reply.code(400);
+        return { error: "startSeconds must be a whole number and favorite true or false" };
+      }
+      const [marker] = await db
+        .select({ title: mediaItemMarkers.title })
+        .from(mediaItemMarkers)
+        .where(and(eq(mediaItemMarkers.mediaItemId, id), eq(mediaItemMarkers.startSeconds, startSeconds)));
+      const profile = viewerProfile(request);
+      if (favorite) {
+        if (!marker) {
+          reply.code(404);
+          return { error: "No chapter starts there" };
+        }
+        await db
+          .insert(profileChapterFavorites)
+          .values({ profileId: profile, mediaItemId: id, startSeconds, title: marker.title })
+          .onConflictDoNothing();
+      } else {
+        await db
+          .delete(profileChapterFavorites)
+          .where(
+            and(
+              eq(profileChapterFavorites.profileId, profile),
+              eq(profileChapterFavorites.mediaItemId, id),
+              eq(profileChapterFavorites.startSeconds, startSeconds),
+            ),
+          );
+      }
+      return { favorite };
+    },
+  );
 }

@@ -875,3 +875,26 @@ export const mediaItemMarkers = pgTable(
   },
   (table) => [index("media_item_markers_item_idx").on(table.mediaItemId, table.startSeconds)],
 );
+
+/**
+ * A profile's favourite chapters. Keyed by where the chapter starts rather
+ * than the marker row: a re-sync replaces a video's markers with new rows,
+ * and a favourite has to outlive that.
+ */
+export const profileChapterFavorites = pgTable(
+  "profile_chapter_favorites",
+  {
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    startSeconds: integer("start_seconds").notNull(),
+    // The chapter's name when it was favourited, so a list of favourites
+    // still reads right if the markers change.
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.mediaItemId, table.startSeconds] })],
+);

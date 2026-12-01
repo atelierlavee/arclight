@@ -187,3 +187,50 @@ describe("GET /api/media-items/:id/markers", () => {
     expect(await db.select().from(mediaItemMarkers)).toEqual([]);
   });
 });
+
+describe("favourite chapters", () => {
+  const favorite = (id: number, startSeconds: number, on: boolean, as = cookie) =>
+    app.inject({
+      method: "PUT",
+      url: `/api/media-items/${id}/chapters/favorite`,
+      headers: { cookie: as },
+      payload: { startSeconds, favorite: on },
+    });
+  const favorites = async (id: number, as = cookie) =>
+    (await getMarkers(id, as)).json().markers.filter((m: { isFavorite: boolean }) => m.isFavorite).map((m: { title: string }) => m.title);
+
+  it("marks a chapter as this profile's favourite, and only this profile's", async () => {
+    fakeTpdb([mainEvent]);
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    await getMarkers(id);
+    expect((await favorite(id, 921, true)).json()).toEqual({ favorite: true });
+    expect(await favorites(id)).toEqual(["Missionary"]);
+
+    const { cookie: guest } = await signInOtherProfile("guest");
+    expect(await favorites(id, guest)).toEqual([]);
+
+    await favorite(id, 921, false);
+    expect(await favorites(id)).toEqual([]);
+  });
+
+  it("outlives the markers being replaced by a re-sync", async () => {
+    fakeTpdb([mainEvent]);
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    await getMarkers(id);
+    await favorite(id, 519, true);
+    const before = await db.select().from(mediaItemMarkers);
+    // What a re-sync does: new rows for the same chapters.
+    await db.delete(mediaItemMarkers);
+    await db.insert(mediaItemMarkers).values(before.map(({ id: _id, ...rest }) => rest));
+    expect(await favorites(id)).toEqual(["Blowjob"]);
+  });
+
+  it("refuses a start where no chapter is, and a hidden video", async () => {
+    fakeTpdb([mainEvent]);
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    await getMarkers(id);
+    expect((await favorite(id, 12, true)).statusCode).toBe(404);
+    const hidden = await makeItem(libraryId, { title: "Hidden", hiddenAt: new Date() });
+    expect((await favorite(hidden, 519, true)).statusCode).toBe(404);
+  });
+});

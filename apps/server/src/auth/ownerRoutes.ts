@@ -158,6 +158,7 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "DELETE /api/bookmarks/:id": "per-profile bookmarks",
   "POST /api/achievements/unlock": "per-profile trophies",
   "POST /api/media-items/:id/o": "per-profile O-counter",
+  "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
   "PATCH /api/media-items/:id":
     "mixed: isFavorite/rating are per profile; every metadata field is refused for non-owners in the handler (OWNER_FIELDS)",

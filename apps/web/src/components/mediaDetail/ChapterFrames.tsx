@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Play } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cellStyle } from "../ContactSheet";
 import { SharpFrame } from "../SharpFrame";
 import { formatTimestamp, useScrubSprite } from "@/lib/bookmarkApi";
-import type { Marker } from "@/lib/markerApi";
+import { setChapterFavorite, type Marker } from "@/lib/markerApi";
+import { qk } from "@/lib/queryKeys";
 import { framingStyle, thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -32,6 +34,22 @@ export function ChapterFrames({
   onJump: (seconds: number) => void;
 }) {
   const { data: sprite } = useScrubSprite(item.id, markers.length > 0);
+  const queryClient = useQueryClient();
+  // Shown at once and put back if the save fails.
+  const favorite = useMutation({
+    mutationFn: ({ startSeconds, on }: { startSeconds: number; on: boolean }) =>
+      setChapterFavorite(item.id, startSeconds, on),
+    onMutate: ({ startSeconds, on }) => {
+      const previous = queryClient.getQueryData<Marker[]>(qk.markers(item.id));
+      queryClient.setQueryData<Marker[]>(qk.markers(item.id), (list) =>
+        list?.map((m) => (m.startSeconds === startSeconds ? { ...m, isFavorite: on } : m)),
+      );
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(qk.markers(item.id), context.previous);
+    },
+  });
   const rowRef = useRef<HTMLOListElement>(null);
   const scroll = (direction: 1 | -1) =>
     rowRef.current?.scrollBy({ left: direction * rowRef.current.clientWidth * 0.8 });
@@ -84,7 +102,21 @@ export function ChapterFrames({
               ? Math.min(100, ((currentTime - marker.startSeconds) / length) * 100)
               : 0;
           return (
-            <li key={marker.id} data-chapter={marker.id} className="w-44 shrink-0 snap-start md:w-48">
+            <li key={marker.id} data-chapter={marker.id} className="group/chapter relative w-44 shrink-0 snap-start md:w-48">
+              {/* Beside the tile's button, not inside it: a button in a button is invalid. */}
+              <button
+                type="button"
+                onClick={() => favorite.mutate({ startSeconds: marker.startSeconds, on: !marker.isFavorite })}
+                aria-pressed={Boolean(marker.isFavorite)}
+                aria-label={marker.isFavorite ? `Remove ${marker.title} from favourite chapters` : `Favourite ${marker.title}`}
+                title={marker.isFavorite ? "Favourite chapter" : "Favourite this chapter"}
+                className={cn(
+                  "absolute right-1.5 top-1.5 z-20 flex size-7 items-center justify-center rounded-full bg-black/55 backdrop-blur transition-opacity",
+                  marker.isFavorite ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover/chapter:opacity-100 pointer-coarse:opacity-100",
+                )}
+              >
+                <Heart className={cn("size-3.5", marker.isFavorite ? "fill-primary text-primary" : "text-white")} />
+              </button>
               <button
                 type="button"
                 onClick={() => onJump(marker.startSeconds)}

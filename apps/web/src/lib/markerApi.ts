@@ -11,7 +11,19 @@ export type Marker = {
   title: string;
   startSeconds: number;
   endSeconds: number | null;
+  /** The current profile's favourite chapter. */
+  isFavorite?: boolean;
 };
+
+/** Favourites a chapter for the current profile, or takes it back. */
+export async function setChapterFavorite(itemId: number, startSeconds: number, favorite: boolean): Promise<void> {
+  const res = await fetch(`/api/media-items/${itemId}/chapters/favorite`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ startSeconds, favorite }),
+  });
+  if (!res.ok) throw new Error(`Could not save the favourite: ${res.status}`);
+}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);

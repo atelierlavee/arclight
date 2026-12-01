@@ -449,6 +449,13 @@
       "when": 1796120907531,
       "tag": "0063_private_viewing",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796121208040,
+      "tag": "0064_chapter_favorites",
+      "breakpoints": true
     }
   ]
 }
