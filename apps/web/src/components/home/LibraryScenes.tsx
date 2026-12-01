@@ -10,6 +10,7 @@ import { useAppearance } from "@/lib/appearance";
 import { fetchCategories } from "@/lib/categoryApi";
 import { IMAGE_EPOCH, thumbnailUrl } from "@/lib/mediaItemApi";
 import {
+  circleStyle,
   fetchLatestVideos,
   performerPortraitUrl,
   type PerformerSummary,
@@ -124,7 +125,7 @@ export function LibraryScene() {
 
 
 /** How many performers take a turn in the spotlight. */
-const CAST_SIZE = 10;
+const CAST_SIZE = 6;
 
 /**
  * The cast, one at a time: a performer's banner fills the scene, their name
@@ -307,7 +308,7 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
       </div>
 
       {/* The faces: who else is in the cast, and a way to pick them. */}
-      <div className="relative flex gap-3 overflow-x-auto px-6 pb-10 pt-2 scrollbar-hide md:px-14 md:pb-12">
+      <div className="relative flex gap-5 overflow-x-auto px-6 pb-10 pt-4 scrollbar-hide md:px-14 md:pb-12">
         {cast.map((performer, position) => {
           const src = performerPortraitUrl(performer);
           const active = position === index % cast.length;
@@ -320,7 +321,7 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
               aria-pressed={active}
               title={performer.name}
               className={cn(
-                "size-12 shrink-0 overflow-hidden rounded-full bg-secondary ring-2 transition-all duration-300 md:size-14",
+                "size-12 shrink-0 overflow-hidden rounded-full bg-secondary ring-2 transition-all duration-300 md:size-16",
                 active ? "scale-110 ring-primary" : "opacity-50 ring-transparent hover:opacity-100",
               )}
             >
@@ -329,7 +330,9 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
                   src={src}
                   alt=""
                   loading="lazy"
-                  style={{ objectPosition: `${performer.imagePositionX}% ${performer.imagePositionY}%` }}
+                  // The round crop's own framing, position and zoom, as set on
+                  // their profile — the same as every other round portrait.
+                  style={circleStyle(performer)}
                   className="sensitive size-full object-cover"
                 />
               )}
