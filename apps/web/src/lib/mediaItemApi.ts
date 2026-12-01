@@ -29,6 +29,8 @@ export type MediaItemDetail = {
   id: number;
   itemType: "video" | "photo" | "folder";
   title: string;
+  /** "filename" while the title is still the tidied file name; "user" once set. */
+  titleSource?: "filename" | "user";
   description: string | null;
   performers: Performer[];
   isFavorite: boolean;
@@ -56,8 +58,10 @@ export type MediaItemDetail = {
   playbackWarning: string | null;
   tags: Tag[];
   takenAt: string | null;
-  /** Release date parsed from the filename, ISO "YYYY-MM-DD", or null. */
+  /** Release date, ISO "YYYY-MM-DD", or null. */
   releaseDate: string | null;
+  /** The StashDB scene it was synced from, or null: Re-sync opens straight on it. */
+  stashdbSceneId?: string | null;
   createdAt: string;
   extraMetadata: VideoMetadata | PhotoMetadata | null;
   lastPositionSeconds: number;

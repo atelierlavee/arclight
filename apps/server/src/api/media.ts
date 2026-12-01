@@ -24,7 +24,6 @@ import { getOrCreatePhotoThumbnail, getPosterPath, getSizedThumbnail, thumbnailS
 import { playbackWarningFor } from "../media/compatibility.js";
 import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill.js";
 import { probeVideo } from "../metadata/videoProbe.js";
-import { fetchStashDbSceneCover, getStashDbKey, StashDbError } from "../metadata/stashdb.js";
 import {
   closeAllTranscodeSessions,
   closeTranscodeSession,
@@ -126,9 +125,6 @@ function mediaCacheControl(hidden: boolean): string {
   return hidden ? "private, no-store" : "private, max-age=31536000, immutable";
 }
 
-
-/** A StashDB id: a UUID. */
-const STASHDB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Saves `buffer` as the item's custom thumbnail and drops the one it replaces.
@@ -506,50 +502,6 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       if (!fileName) {
         reply.code(400);
         return { error: "That file could not be read as an image" };
-      }
-      return { ok: true, thumbnailFile: fileName };
-    })
-  );
-
-  // The cover from a StashDB scene, chosen in the lookup dialog. Named by
-  // scene id, never by URL: the server asks StashDB for the image itself.
-  app.post<{ Params: { id: string }; Body: { sceneId?: unknown } | undefined }>(
-    "/api/media-items/:id/thumbnail/stashdb",
-    async (request, reply) => serialized(`thumb:${request.params.id}`, async () => {
-      const id = Number(request.params.id);
-      const [item] = await db
-        .select()
-        .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
-      if (!item) {
-        reply.code(404);
-        return { error: "Not found" };
-      }
-      const sceneId = request.body?.sceneId;
-      if (typeof sceneId !== "string" || !STASHDB_ID.test(sceneId)) {
-        reply.code(400);
-        return { error: "sceneId must be a StashDB scene id" };
-      }
-      const apiKey = getStashDbKey();
-      if (!apiKey) {
-        reply.code(400);
-        return { error: "Set STASHDB_API_KEY on the server to use StashDB." };
-      }
-
-      let buffer: Buffer;
-      try {
-        buffer = await fetchStashDbSceneCover(apiKey, sceneId);
-      } catch (err) {
-        if (err instanceof StashDbError) {
-          reply.code(err.status);
-          return { error: err.message };
-        }
-        throw err;
-      }
-      const fileName = await replaceThumbnail(item, buffer, `Thumbnail set from StashDB for "${item.title}"`);
-      if (!fileName) {
-        reply.code(502);
-        return { error: "StashDB's cover could not be read as an image" };
       }
       return { ok: true, thumbnailFile: fileName };
     })

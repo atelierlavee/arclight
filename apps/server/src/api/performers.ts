@@ -598,6 +598,8 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       piercings: performer.piercings,
       careerStart: performer.careerStart,
       careerEnd: performer.careerEnd,
+      // The StashDB performer this one is linked to, so its lookup opens on it.
+      stashdbId: performer.stashdbId,
       studios: studioBreakdown,
       years: yearBreakdown,
       watch: watch ?? { watched: 0, inProgress: 0, unwatched: 0 },

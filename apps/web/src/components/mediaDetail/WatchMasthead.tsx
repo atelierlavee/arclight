@@ -7,10 +7,12 @@ import {
   CircleCheck,
   Clock,
   Copy,
+  DatabaseZap,
   Droplets,
   Eye,
   EyeOff,
   Heart,
+  Inbox,
   LayoutGrid,
   ListEnd,
   ListStart,
@@ -20,7 +22,12 @@ import {
 } from "lucide-react";
 import { ContextMenu, type ContextMenuState } from "../ContextMenu";
 import { EditableTitle } from "../EditableTitle";
-import { FilenameDetailsDialog } from "../FilenameDetailsDialog";
+import { SyncDialog } from "../SyncDialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { moveBackToInbox } from "@/lib/stashdbApi";
+import { fetchStashDbStatus } from "@/lib/stashdbApi";
+import { qk } from "@/lib/queryKeys";
 import { formatTimestamp } from "@/lib/bookmarkApi";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
 import { suggestedFilename } from "@/lib/suggestedFilename";
@@ -119,13 +126,29 @@ export function WatchMasthead({
     title: item.title,
     currentName: null,
   });
-  // Not enough to name it yet (no studio, or no title): as in the Inbox, the
-  // button asks for what's missing instead of doing nothing.
-  const [filling, setFilling] = useState(false);
+  // Sync with StashDB: the owner's, for videos, once a key is set.
+  const { data: stashDb } = useQuery({
+    queryKey: qk.stashDbStatus,
+    queryFn: fetchStashDbStatus,
+    enabled: isOwner && isVideo,
+  });
+  const canSync = isOwner && isVideo && !!stashDb?.configured;
+  const [syncing, setSyncing] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  // A video marked done before it was synced goes back to the Inbox, which
+  // opens on it so it can be synced and marked done again.
+  async function backToInbox() {
+    await moveBackToInbox(item.id);
+    void queryClient.invalidateQueries({ queryKey: qk.inbox.all });
+    void queryClient.invalidateQueries({ queryKey: qk.inboxCount });
+    void navigate({ to: "/inbox", search: { item: item.id } });
+  }
+  // Not enough to name it yet (no studio, or no title): as in the Inbox, a
+  // sync fills in what's missing.
   function copyFileName() {
     if (!suggestion) {
-      // Filling it in edits the video, which is the owner's to do.
-      if (isOwner) setFilling(true);
+      if (canSync) setSyncing(true);
       return;
     }
     navigator.clipboard?.writeText(suggestion).then(
@@ -177,6 +200,9 @@ export function WatchMasthead({
                 disabled: organisedPending,
                 onSelect: () => onToggleOrganised(item.organisedAt === null),
               },
+              ...(isVideo
+                ? [{ label: "Move back to Inbox", icon: Inbox, onSelect: () => void backToInbox() }]
+                : []),
             ]
           : []),
       ],
@@ -256,14 +282,22 @@ export function WatchMasthead({
                   ? "Filename copied"
                   : suggestion
                     ? `Copy filename: ${suggestion}`
-                    : isOwner
-                      ? "Copy filename (missing a studio or title — click to fill in)"
+                    : canSync
+                      ? "Copy filename (missing a studio or title — click to sync first)"
                       : "Copy filename (missing a studio or title)"
               }
               onClick={copyFileName}
             >
               {copied ? <Check className="size-[19px] text-emerald-400" /> : <Copy className="size-[18px]" />}
             </PillAction>
+            {canSync && (
+              <PillAction
+                label={item.stashdbSceneId ? "Synced with StashDB · re-sync" : "Sync with StashDB"}
+                onClick={() => setSyncing(true)}
+              >
+                <DatabaseZap className={cn("size-[19px]", item.stashdbSceneId && "text-emerald-400")} />
+              </PillAction>
+            )}
             <PillAction label="Contact sheet (g)" onClick={onOpenContactSheet}>
               <LayoutGrid className="size-[19px]" />
             </PillAction>
@@ -275,17 +309,7 @@ export function WatchMasthead({
       )}
 
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
-      {filling && (
-        <FilenameDetailsDialog
-          itemId={item.id}
-          studio={item.studio}
-          title={item.title}
-          releaseDate={item.releaseDate}
-          performers={item.performers.map((p) => p.name)}
-          fileName={null}
-          onClose={() => setFilling(false)}
-        />
-      )}
+      {syncing && <SyncDialog item={item} onClose={() => setSyncing(false)} />}
     </section>
   );
 }

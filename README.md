@@ -13,9 +13,12 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
 ## Features
 
 - **Organising.** Scans the folders you choose. New videos wait in an Inbox,
-  where a StashDB lookup fills in the title, date, studio, performers, tags
-  and cover. Nothing is read from file names, so name your files however you
-  like and rename them whenever you want.
+  where one **Sync** with StashDB fills in everything connected to the scene:
+  title, date, details, cover and tags, the performers with their photos and
+  profiles, the studio with its network, and the scene's chapters from
+  ThePornDB. The match is remembered, so re-syncing is one click, and a video
+  marked done too early can be moved back to the Inbox. Nothing is read from file names, so name your files
+  however you like and rename them whenever you want.
 - **Your library, your way.** Tags, ratings, favourites, notes, bookmarks,
   collections (manual or rule-based), categories, series and albums.
 - **Watching.** A full-page player with hover previews, a seek bar with

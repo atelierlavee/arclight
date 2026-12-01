@@ -93,6 +93,8 @@ export type PerformerFacts = {
 };
 
 export type PerformerDetail = PerformerSummary & PerformerFacts & {
+  /** The StashDB performer this one is linked to, or null. */
+  stashdbId?: string | null;
   /** The current profile's private note, or null. */
   note: string | null;
   /** When the current profile followed them, or null. */

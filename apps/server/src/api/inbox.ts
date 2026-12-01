@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, eq, inArray, isNull, sql, desc } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, desc } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
@@ -14,7 +14,7 @@ import {
   studios,
   tags,
 } from "../db/schema.js";
-import { reachableItems } from "../library/visibility.js";
+import { hiddenGate, reachableItems } from "../library/visibility.js";
 import { isId, parsePage } from "./mediaItemQueries.js";
 
 import { profileId } from "../auth/profileContext.js";
@@ -204,6 +204,45 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
     }
 
     return { ok: true, count: batch.length };
+  });
+
+  // The other way: an approved video back into the Inbox, for one that was
+  // marked done before it was synced. Videos only (photos never pass through
+  // the Inbox), and only ones this session can see.
+  app.post<{ Body: { ids: number[] } }>("/api/inbox/untriage", async (request, reply) => {
+    const ids = (request.body as { ids?: unknown } | undefined)?.ids;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      reply.code(400);
+      return { error: "ids must be a non-empty array" };
+    }
+    if (!ids.every(isId)) {
+      reply.code(400);
+      return { error: "ids must be positive whole numbers" };
+    }
+    const batch = [...new Set(ids)].slice(0, MAX_TRIAGE);
+    const videoTypeIds = db
+      .select({ id: mediaItemTypes.id })
+      .from(mediaItemTypes)
+      .where(eq(mediaItemTypes.name, "video"));
+    const moved = await db
+      .update(mediaItems)
+      .set({ triagedAt: null })
+      .where(
+        and(
+          inArray(mediaItems.id, batch),
+          inArray(mediaItems.itemTypeId, videoTypeIds),
+          isNotNull(mediaItems.triagedAt),
+          hiddenGate(request),
+        ),
+      )
+      .returning({ id: mediaItems.id, title: mediaItems.title });
+
+    if (moved.length === 1) {
+      await logActivity("inbox", `"${moved[0].title}" moved back to the inbox`, undefined, moved[0].id);
+    } else if (moved.length > 1) {
+      await logActivity("inbox", `${moved.length} videos moved back to the inbox`, { count: moved.length });
+    }
+    return { ok: true, count: moved.length };
   });
 
   app.post("/api/inbox/triage-all", async (request) => {

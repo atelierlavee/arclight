@@ -163,6 +163,33 @@ describe("POST /api/inbox/triage", () => {
   });
 });
 
+describe("POST /api/inbox/untriage", () => {
+  it("moves an approved video back into the inbox, where it can be found", async () => {
+    const id = await makeItem(libraryId, { title: "Missed one" });
+    expect((await get("/api/inbox/count")).json().count).toBe(0);
+
+    const res = await post("/api/inbox/untriage", { ids: [id] });
+    expect(res.json()).toEqual({ ok: true, count: 1 });
+    expect((await get("/api/inbox/count")).json().count).toBe(1);
+    expect((await get(`/api/inbox/locate?id=${id}`)).json().page).toBe(1);
+    // And back again.
+    await post("/api/inbox/triage", { ids: [id] });
+    expect((await get("/api/inbox/count")).json().count).toBe(0);
+  });
+
+  it("leaves photos and hidden videos alone", async () => {
+    const photo = await makePhoto(libraryId);
+    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
+    const res = await post("/api/inbox/untriage", { ids: [photo, hidden] });
+    expect(res.json().count).toBe(0);
+  });
+
+  it("rejects bad ids", async () => {
+    expect((await post("/api/inbox/untriage", { ids: [] })).statusCode).toBe(400);
+    expect((await post("/api/inbox/untriage", { ids: ["1"] })).statusCode).toBe(400);
+  });
+});
+
 describe("POST /api/inbox/triage-all", () => {
   it("marks all unsorted items as triaged", async () => {
     await makeItem(libraryId, { triagedAt: null });

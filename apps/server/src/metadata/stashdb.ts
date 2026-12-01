@@ -137,6 +137,17 @@ const SEARCH = `query ($term: String!, $limit: Int) {
     height band_size cup_size waist_size hip_size career_start_year career_end_year
     tattoos { location description }
     piercings { location description }
+    images { url width height }
+  }
+}`;
+
+const FIND_PERFORMER = `query ($id: ID!) {
+  findPerformer(id: $id) {
+    id name disambiguation gender birth_date country ethnicity eye_color hair_color
+    height band_size cup_size waist_size hip_size career_start_year career_end_year
+    tattoos { location description }
+    piercings { location description }
+    images { url width height }
   }
 }`;
 
@@ -173,15 +184,26 @@ export async function searchStashDbPerformers(
   apiKey: string,
   term: string,
   limit = 8,
-): Promise<StashDbPerformer[]> {
-  const data = await stashDbQuery<{ searchPerformer?: RawPerformer[] }>(apiKey, SEARCH, {
+): Promise<StashDbScenePerformer[]> {
+  const data = await stashDbQuery<{ searchPerformer?: (RawPerformer & { images?: RawImage[] })[] }>(apiKey, SEARCH, {
     term,
     limit,
   });
   if (!data.searchPerformer) {
     throw new StashDbError("StashDB sent an answer this app could not read.", 502);
   }
-  return data.searchPerformer.map(mapPerformer);
+  return data.searchPerformer.map((raw) => ({ ...mapPerformer(raw), image: pickLargest(raw.images) }));
+}
+
+/** One performer by StashDB id, with their photo; 404 when StashDB has none. */
+export async function fetchStashDbPerformer(apiKey: string, id: string): Promise<StashDbScenePerformer> {
+  const data = await stashDbQuery<{ findPerformer?: (RawPerformer & { images?: RawImage[] }) | null }>(
+    apiKey,
+    FIND_PERFORMER,
+    { id },
+  );
+  if (!data.findPerformer) throw new StashDbError("StashDB has no performer with that id.", 404);
+  return { ...mapPerformer(data.findPerformer), image: pickLargest(data.findPerformer.images) };
 }
 
 /** A scene as StashDB returns it, only the fields asked for below. */
@@ -276,38 +298,113 @@ export async function searchStashDbScenes(
   return data.searchScene.map(mapScene);
 }
 
-const FIND_SCENE_IMAGES = `query ($id: ID!) {
-  findScene(id: $id) { images { url width height } }
-}`;
-
 /** Large enough for a 4K still; anything bigger is not a cover. */
-const MAX_COVER_BYTES = 25 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 /**
- * Downloads a StashDB scene's cover. The scene is named by its id and the
- * image URL is asked of StashDB here, never taken from the page, so this can
- * only ever fetch a picture StashDB itself lists for that scene.
+ * Downloads one image StashDB listed. Only ever called with a URL taken from
+ * a StashDB answer the server asked for itself, never one from the page.
  */
-export async function fetchStashDbSceneCover(apiKey: string, sceneId: string): Promise<Buffer> {
-  const data = await stashDbQuery<{ findScene?: { images?: RawImage[] } | null }>(apiKey, FIND_SCENE_IMAGES, {
-    id: sceneId,
-  });
-  const url = pickCover(data.findScene?.images);
-  if (!url) throw new StashDbError("StashDB has no cover for that scene.", 404);
-
+export async function downloadStashDbImage(url: string): Promise<Buffer> {
+  if (!url.startsWith("https://")) throw new StashDbError("StashDB listed an image this app won't fetch.", 502);
   let res: Response;
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "follow" });
   } catch {
-    throw new StashDbError("Could not download the cover from StashDB.", 502);
+    throw new StashDbError("Could not download the image from StashDB.", 502);
   }
   if (!res.ok) throw new StashDbError(`StashDB answered with an error (${res.status}).`, 502);
   if (!(res.headers.get("content-type") ?? "").startsWith("image/")) {
     throw new StashDbError("StashDB sent something that isn't an image.", 502);
   }
   const declared = Number(res.headers.get("content-length") ?? 0);
-  if (declared > MAX_COVER_BYTES) throw new StashDbError("That cover is too large.", 502);
+  if (declared > MAX_IMAGE_BYTES) throw new StashDbError("That image is too large.", 502);
   const buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length > MAX_COVER_BYTES) throw new StashDbError("That cover is too large.", 502);
+  if (buffer.length > MAX_IMAGE_BYTES) throw new StashDbError("That image is too large.", 502);
   return buffer;
+}
+
+// ---------------------------------------------------------------------------
+// One scene in full, for a sync: everything it connects to, by StashDB id.
+// ---------------------------------------------------------------------------
+
+/** The largest image, whatever its shape: performer photos are mostly portrait. */
+export function pickLargest(images: RawImage[] | undefined): string | null {
+  const usable = (images ?? []).filter((image) => image.url.startsWith("https://"));
+  const area = (image: RawImage) => (image.width ?? 0) * (image.height ?? 0);
+  return usable.reduce<RawImage | null>((best, image) => (best && area(best) >= area(image) ? best : image), null)?.url ?? null;
+}
+
+const PERFORMER_FIELDS = `id name disambiguation gender birth_date country ethnicity eye_color hair_color
+    height band_size cup_size waist_size hip_size career_start_year career_end_year
+    tattoos { location description }
+    piercings { location description }
+    images { url width height }`;
+
+const FIND_SCENE = `query ($id: ID!) {
+  findScene(id: $id) {
+    id title details date
+    images { url width height }
+    studio { id name parent { id name } }
+    performers { performer { ${PERFORMER_FIELDS} } }
+    tags { name }
+  }
+}`;
+
+type RawFullScene = {
+  id: string;
+  title: string | null;
+  details: string | null;
+  date: string | null;
+  images?: RawImage[];
+  studio: { id: string; name: string; parent: { id: string; name: string } | null } | null;
+  performers: { performer: RawPerformer & { images?: RawImage[] } }[];
+  tags: { name: string }[];
+};
+
+/** A performer in a scene, with their facts and the photo StashDB has for them. */
+export type StashDbScenePerformer = StashDbPerformer & { image: string | null };
+
+/** A scene with everything a sync can fill in, linked by StashDB ids. */
+export type StashDbFullScene = {
+  id: string;
+  title: string | null;
+  details: string | null;
+  /** A full YYYY-MM-DD date, or null: a bare year or month is not a day. */
+  date: string | null;
+  url: string;
+  image: string | null;
+  studio: { id: string; name: string; network: { id: string; name: string } | null } | null;
+  /** Only those StashDB marks female, as in the search (see isListedPerformer). */
+  performers: StashDbScenePerformer[];
+  tags: string[];
+};
+
+export function mapFullScene(raw: RawFullScene): StashDbFullScene {
+  return {
+    id: raw.id,
+    title: raw.title,
+    details: raw.details,
+    date: raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null,
+    url: `https://stashdb.org/scenes/${raw.id}`,
+    image: pickCover(raw.images),
+    studio: raw.studio
+      ? {
+          id: raw.studio.id,
+          name: raw.studio.name,
+          network: raw.studio.parent ? { id: raw.studio.parent.id, name: raw.studio.parent.name } : null,
+        }
+      : null,
+    performers: raw.performers
+      .filter((entry) => isListedPerformer(entry.performer.gender))
+      .map((entry) => ({ ...mapPerformer(entry.performer), image: pickLargest(entry.performer.images) })),
+    tags: raw.tags.map((tag) => tag.name),
+  };
+}
+
+/** One scene by its StashDB id; 404 when StashDB has no such scene. */
+export async function fetchStashDbScene(apiKey: string, sceneId: string): Promise<StashDbFullScene> {
+  const data = await stashDbQuery<{ findScene?: RawFullScene | null }>(apiKey, FIND_SCENE, { id: sceneId });
+  if (!data.findScene) throw new StashDbError("StashDB has no scene with that id.", 404);
+  return mapFullScene(data.findScene);
 }

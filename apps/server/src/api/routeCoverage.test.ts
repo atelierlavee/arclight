@@ -438,6 +438,11 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
     "/api/albums/:id": `/api/albums/${s.albumId}`,
     "/api/collections/:id/items": `/api/collections/${s.collectionId}/items`,
     "/api/scan/:id": `/api/scan/${s.scanId}`,
+    // Answers from StashDB, not the library (no key in tests, so a 400); its
+    // optional itemId is checked against the vault in api/sync.test.ts.
+    "/api/stashdb/scenes/:sceneId": null,
+    // Answers from StashDB about a performer, not from the library.
+    "/api/stashdb/performers/:stashdbId": null,
     "/api/categories/:slug/cover": "/api/categories/video/cover",
     "/api/kinds/:kind/cover": "/api/kinds/video/cover",
     // An archive of the whole database, vault included, by design — that is

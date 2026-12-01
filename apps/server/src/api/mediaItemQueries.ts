@@ -303,6 +303,8 @@ export const itemColumnsFor = (profileId: number) => ({
   tileShape: mediaItems.tileShape,
   rating: itemRating(profileId, mediaItems.id),
   organisedAt: mediaItems.organisedAt,
+  // The StashDB scene it was synced from: Re-sync opens straight on it.
+  stashdbSceneId: mediaItems.stashdbSceneId,
   oCount: itemOCount(profileId, mediaItems.id),
   watchLaterAt: itemWatchLaterAt(profileId, mediaItems.id),
   durationSeconds: mediaItems.durationSeconds,

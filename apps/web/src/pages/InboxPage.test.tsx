@@ -78,10 +78,30 @@ function renderInbox({ hasMore = false, failTriage = false, stashDb = false } = 
       return Response.json({ ok: true });
     }
     if (url === "/api/stashdb") return Response.json({ configured: stashDb });
-    if (url.startsWith("/api/stashdb/scenes")) {
+    if (url.startsWith("/api/stashdb/scenes?")) {
       return Response.json({ scenes: [{ id: "s", title: "First video", details: "From StashDB", date: "2018-12-25", url: "",
-        studio: null, performers: [{ name: "Ann", inLibrary: true }, { name: "Newbie", inLibrary: false }], tags: [] }] });
+        image: null, studio: null, performers: [{ name: "Ann", inLibrary: true }, { name: "Newbie", inLibrary: false }], tags: [] }] });
     }
+    if (url.startsWith("/api/stashdb/scenes/s")) {
+      const performer = (id: string, name: string) => ({ id, name, image: null, disambiguation: null, url: "", gender: "female",
+        birthdate: null, country: null, ethnicity: null, hairColor: null, eyeColor: null, heightCm: null, measurements: null,
+        tattoos: null, piercings: null, careerStart: null, careerEnd: null });
+      return Response.json({
+        scene: { id: "s", title: "First video", details: "From StashDB", date: "2018-12-25", url: "", image: null,
+          studio: { id: "st", name: "X-Art", network: null }, performers: [performer("a", "Ann"), performer("n", "Newbie")],
+          tags: ["Solo"] },
+        library: {
+          performers: [
+            { stashdbId: "a", performerId: 9, libraryName: "Ann", onVideo: true, hasPhoto: true, fills: [] },
+            { stashdbId: "n", performerId: null, libraryName: null, onVideo: false, hasPhoto: false, fills: ["birthdate"] },
+          ],
+          studio: { studioId: null, libraryName: null, hasNetwork: false, networkInLibrary: false },
+          tags: [{ name: "Solo", inLibrary: true, onVideo: false }],
+          chapters: { available: true, current: 0 },
+        },
+      });
+    }
+    if (url === "/api/media-items/1/sync") return Response.json({ changed: ["release date"], warnings: [] });
     if (url === "/api/media-items/1" && options?.method === "PATCH") return Response.json({ ok: true });
     if (url === "/api/media-items/1") {
       return Response.json({ id: 1, title: "First video", description: null, releaseDate: null, studio: null, performers: [{ id: 9, name: "Ann" }], tags: [] });
@@ -154,19 +174,27 @@ describe("inbox review workspace", () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/inbox/triage-all")).toBe(false));
   });
 
-  it("opens the StashDB lookup dialog from Sync details", async () => {
+  it("opens Sync on StashDB's results", async () => {
     renderInbox({ stashDb: true });
     await screen.findByRole("heading", { name: "First video" });
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Sync details" }));
-    expect(await screen.findByText("StashDB lookup")).toBeInTheDocument();
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^Sync\b/ }));
+    expect(await screen.findByText("Sync with StashDB")).toBeInTheDocument();
     // The match list from the search, not an automatic apply.
     expect(await screen.findByText(/Ann, Newbie/)).toBeInTheDocument();
   });
 
-  it("hides Sync details until StashDB is configured", async () => {
+  it("opens Sync with the L key", async () => {
+    renderInbox({ stashDb: true });
+    await screen.findByRole("heading", { name: "First video" });
+    await screen.findByRole("button", { name: /^Sync\b/ });
+    await userEvent.setup().keyboard("l");
+    expect(await screen.findByText("Sync with StashDB")).toBeInTheDocument();
+  });
+
+  it("hides Sync until StashDB is configured", async () => {
     renderInbox();
     await screen.findByRole("heading", { name: "First video" });
-    expect(screen.queryByRole("button", { name: "Sync details" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sync\b/ })).not.toBeInTheDocument();
   });
 
   it("shows the description of the selected item", async () => {
@@ -174,41 +202,26 @@ describe("inbox review workspace", () => {
     expect(await screen.findByText("A short synopsis.")).toBeInTheDocument();
   });
 
-  it("lists every StashDB performer, marking the ones the video already has", async () => {
+  it("reviews the whole scene: video, cast and studio", async () => {
     renderInbox({ stashDb: true });
     await screen.findByRole("heading", { name: "First video" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Sync details" }));
+    await user.click(await screen.findByRole("button", { name: /^Sync\b/ }));
     await user.click(await screen.findByText(/Ann, Newbie/));
     expect(await screen.findByText("Newbie")).toBeInTheDocument();
     expect(screen.getByLabelText("Ann is already on this video")).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Cast" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Studio" })).toBeInTheDocument();
+    expect(screen.getByText("Solo")).toBeInTheDocument();
   });
 
-  it("opens a form for the missing details when there is no studio to name the file by", async () => {
-    const fetchMock = renderInbox();
+  it("says to sync first when there is no studio to name the file by", async () => {
+    renderInbox({ stashDb: true });
     await screen.findByRole("heading", { name: "First video" });
-    const user = userEvent.setup();
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Missing a studio");
-
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    await user.click(screen.getByRole("button", { name: "Copy filename" }));
-
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Enter a studio and a title to see it.")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Save & copy" })).toBeDisabled();
-
-    await user.type(within(dialog).getByRole("combobox", { name: "Studio" }), "X-Art");
-    const name = "[X-Art] - 10.10.2026 - First video.mp4";
-    expect(within(dialog).getByText(name)).toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole("button", { name: "Save & copy" }));
-    expect(writeText).toHaveBeenCalledWith(name);
-    await waitFor(() => {
-      const patch = fetchMock.mock.calls.find(([url, init]) => url === "/api/media-items/1" && init?.method === "PATCH");
-      expect(JSON.parse(patch![1]!.body as string)).toEqual({ studio: "X-Art" });
-    });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await screen.findByRole("button", { name: /^Sync\b/ });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Sync first");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Copy filename" }));
+    expect(await screen.findByText("Sync with StashDB")).toBeInTheDocument();
   });
 
   it("shows the suggested name on hover and copies it on click", async () => {
@@ -228,18 +241,23 @@ describe("inbox review workspace", () => {
     expect(await within(screen.getByRole("tooltip")).findByText("Copied")).toBeInTheDocument();
   });
 
-  it("saves the release date from StashDB onto the item", async () => {
+  it("syncs what is ticked, then marks the video done", async () => {
     const fetchMock = renderInbox({ stashDb: true });
     await screen.findByRole("heading", { name: "First video" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Sync details" }));
+    await user.click(await screen.findByRole("button", { name: /^Sync\b/ }));
     await user.click(await screen.findByText(/Ann, Newbie/));
     expect(await screen.findByText("Release date")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save & mark done" }));
     await waitFor(() => {
-      const patch = fetchMock.mock.calls.find(([url, init]) => url === "/api/media-items/1" && init?.method === "PATCH");
-      expect(JSON.parse(patch![1]!.body as string)).toMatchObject({ releaseDate: "2018-12-25" });
+      const sync = fetchMock.mock.calls.find(([url]) => url === "/api/media-items/1/sync");
+      expect(JSON.parse(sync![1]!.body as string)).toMatchObject({
+        sceneId: "s",
+        choices: { date: true, studio: true, performers: ["a", "n"], tags: ["Solo"], profiles: true, chapters: true },
+      });
     });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === "/api/inbox/triage")).toBe(true));
+    expect(await screen.findByRole("heading", { name: "Second video" })).toBeInTheDocument();
   });
 
   it("opens at the video the URL names", async () => {

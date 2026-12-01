@@ -12,7 +12,12 @@ import {
   type PerformerDetail,
   type PerformerFacts,
 } from "@/lib/performerApi";
-import { searchStashDbPerformers, type StashDbPerformer } from "@/lib/stashdbApi";
+import {
+  fetchStashDbPerformer,
+  linkStashDbPerformer,
+  searchStashDbPerformers,
+  type StashDbScenePerformer as StashDbPerformer,
+} from "@/lib/stashdbApi";
 import { invalidatePerformer } from "@/lib/invalidate";
 import { qk } from "@/lib/queryKeys";
 
@@ -70,6 +75,16 @@ export function StashDbLookupDialog({
   const [term, setTerm] = useState(performer.name);
   const [searched, setSearched] = useState(performer.name);
   const [match, setMatch] = useState<StashDbPerformer | null>(null);
+  // A performer already linked opens straight on their StashDB entry.
+  const [useLinked, setUseLinked] = useState(Boolean(performer.stashdbId));
+  const linked = useQuery({
+    queryKey: qk.stashDbPerformers(`id:${performer.stashdbId}`),
+    queryFn: () => fetchStashDbPerformer(performer.stashdbId!),
+    enabled: useLinked,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const shown = match ?? (useLinked ? (linked.data ?? null) : null);
 
   const results = useQuery({
     queryKey: qk.stashDbPerformers(searched),
@@ -89,11 +104,16 @@ export function StashDbLookupDialog({
       }
       onClose={onClose}
     >
-      {match ? (
+      {useLinked && !match && linked.isPending ? (
+        <Loader2 className="mx-auto size-4 animate-spin text-muted-foreground" />
+      ) : shown ? (
         <ApplyStep
           performer={performer}
-          match={match}
-          onBack={() => setMatch(null)}
+          match={shown}
+          onBack={() => {
+            setMatch(null);
+            setUseLinked(false);
+          }}
           onDone={onClose}
         />
       ) : (
@@ -132,8 +152,10 @@ export function StashDbLookupDialog({
                   <button
                     type="button"
                     onClick={() => setMatch(candidate)}
-                    className="min-w-0 flex-1 rounded-md border border-border px-3 py-2 text-left transition-colors hover:bg-accent"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md border border-border px-2 py-2 text-left transition-colors hover:bg-accent"
                   >
+                    <Photo url={candidate.image} className="size-10" />
+                    <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">
                       {candidate.name}
                       {candidate.disambiguation && (
@@ -145,6 +167,7 @@ export function StashDbLookupDialog({
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {summary(candidate) || "No details"}
+                    </span>
                     </span>
                   </button>
                   <a
@@ -185,12 +208,16 @@ function ApplyStep({
   const [ticked, setTicked] = useState(
     () => new Set(rows.filter((key) => performer[key] === null)),
   );
+  // StashDB's photo: offered when it has one, ticked when there is none here.
+  const [photo, setPhoto] = useState(!!match.image && !performer.hasImage);
 
   const apply = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const patch: Record<string, unknown> = {};
       for (const key of ticked) patch[key] = match[key];
-      return savePerformerFacts(performer.id, patch as Partial<PerformerFacts>);
+      if (Object.keys(patch).length > 0) await savePerformerFacts(performer.id, patch as Partial<PerformerFacts>);
+      // Linked either way, so the next lookup opens straight on this match.
+      await linkStashDbPerformer(performer.id, match.id, photo);
     },
     onSuccess: () => {
       invalidatePerformer(queryClient, performer.id);
@@ -225,9 +252,20 @@ function ApplyStep({
         </button>
       </div>
 
+      {match.image && (
+        <label className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-accent/50">
+          <input type="checkbox" checked={photo} onChange={() => setPhoto((on) => !on)} />
+          <Photo url={match.image} className="size-14" />
+          <span className="text-sm">
+            <span className="block text-[11px] uppercase tracking-wide text-muted-foreground">Photo</span>
+            {performer.hasImage ? "Replace their photo with this one" : "Use as their photo"}
+          </span>
+        </label>
+      )}
+
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          StashDB has nothing here that this profile doesn’t already have.
+          StashDB has no other details this profile doesn’t already have.
         </p>
       ) : (
         <ul className="space-y-1">
@@ -259,7 +297,19 @@ function ApplyStep({
 
       {apply.error && <p className="text-xs text-destructive">{apply.error.message}</p>}
 
-      <SaveButton onClick={() => apply.mutate()} disabled={apply.isPending || ticked.size === 0} />
+      <SaveButton
+        onClick={() => apply.mutate()}
+        disabled={apply.isPending || (ticked.size === 0 && !photo && performer.stashdbId === match.id)}
+      />
     </div>
+  );
+}
+
+/** A photo straight from StashDB; the page already talks to StashDB for the lookup. */
+function Photo({ url, className }: { url: string | null; className?: string }) {
+  return (
+    <span className={`block shrink-0 overflow-hidden rounded-full bg-secondary ${className ?? ""}`}>
+      {url && <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />}
+    </span>
   );
 }

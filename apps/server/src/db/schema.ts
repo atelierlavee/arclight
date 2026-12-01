@@ -142,6 +142,10 @@ export const mediaItems = pgTable("media_items", {
   // match was found, so a library-wide fetch does not ask about it again.
   tpdbSceneId: text("tpdb_scene_id"),
   tpdbCheckedAt: timestamp("tpdb_checked_at"),
+  // The StashDB scene this video was synced from, and when. Re-sync opens
+  // straight on it instead of searching again.
+  stashdbSceneId: text("stashdb_scene_id"),
+  stashdbSyncedAt: timestamp("stashdb_synced_at"),
   takenAt: timestamp("taken_at"),
   extraMetadata: jsonb("extra_metadata"),
   missingSince: timestamp("missing_since"),
@@ -321,6 +325,9 @@ export const performers = pgTable(
     // performer you typed in before their files arrived has no items by
     // design, and deleting them on the next scan was data loss.
     origin: text("origin").notNull().default("scanner"),
+    // The StashDB performer this one is, set by a sync. Matched before the
+    // name, so a renamed performer is still recognised.
+    stashdbId: text("stashdb_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   // Unique on lower(name) rather than a plain .unique(): Postgres unique
@@ -328,6 +335,7 @@ export const performers = pgTable(
   // hand-typed "alice smith" would otherwise become two separate performers.
   (table) => [
     uniqueIndex("performers_name_lower_idx").on(sql`lower(${table.name})`),
+    uniqueIndex("performers_stashdb_id_idx").on(table.stashdbId),
   ],
 );
 
@@ -353,6 +361,8 @@ export const studios = pgTable(
     defaultCategoryId: integer("default_category_id").references((): AnyPgColumn => categories.id, {
       onDelete: "set null",
     }),
+    // The StashDB studio this one is, set by a sync (a network gets its own).
+    stashdbId: text("stashdb_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   // Case-insensitive, same reasoning as performers: "[Vixen]" and a typed
@@ -360,6 +370,7 @@ export const studios = pgTable(
   (table) => [
     uniqueIndex("studios_name_lower_idx").on(sql`lower(${table.name})`),
     index("studios_parent_id_idx").on(table.parentId),
+    uniqueIndex("studios_stashdb_id_idx").on(table.stashdbId),
   ],
 );
 

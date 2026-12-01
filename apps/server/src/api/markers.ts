@@ -53,6 +53,30 @@ const inFlight = new Map<number, Promise<void>>();
  * outage) leaves it unchecked for the next open.
  */
 async function lookUpOnce(itemId: number, apiKey: string): Promise<void> {
+  await lookUpChapters(itemId, apiKey, { force: false });
+}
+
+export type ChapterLookup =
+  /** A sure match was found; how many chapters it has (0 is a match without any). */
+  | { status: "found"; count: number }
+  /** No sure match: the chapters the video already had are kept. */
+  | { status: "no-match" }
+  /** No studio or release date to match by. */
+  | { status: "missing-details" }
+  /** ThePornDB couldn't be reached or answered with an error. */
+  | { status: "failed" }
+  | { status: "skipped" };
+
+/**
+ * The lookup itself. `force` is a sync asking again with the studio and date
+ * it just confirmed: it runs even when the video was checked before, and a
+ * miss then keeps whatever chapters the video already has.
+ */
+export async function lookUpChapters(
+  itemId: number,
+  apiKey: string,
+  { force }: { force: boolean },
+): Promise<ChapterLookup> {
   const [item] = await db
     .select({
       title: mediaItems.title,
@@ -64,9 +88,10 @@ async function lookUpOnce(itemId: number, apiKey: string): Promise<void> {
     .from(mediaItems)
     .leftJoin(studios, eq(studios.id, mediaItems.studioId))
     .where(eq(mediaItems.id, itemId));
+  if (!item || (item.checkedAt && !force)) return { status: "skipped" };
   // Without a studio and a release date there is no sure match to find, and
   // it is left unchecked so a later StashDB sync that fills them in counts.
-  if (!item || item.checkedAt || !item.studio || !item.date) return;
+  if (!item.studio || !item.date) return { status: "missing-details" };
 
   let sceneId: string | null;
   let markers: TpdbMarker[] = [];
@@ -74,19 +99,22 @@ async function lookUpOnce(itemId: number, apiKey: string): Promise<void> {
     sceneId = (await searchTpdbScenes(apiKey, item)).confidentId;
     if (sceneId) markers = fitMarkers(await fetchTpdbMarkers(apiKey, sceneId), item.durationSeconds);
   } catch {
-    return;
+    return { status: "failed" };
   }
 
   await db.transaction(async (tx) => {
-    await tx.delete(mediaItemMarkers).where(eq(mediaItemMarkers.mediaItemId, itemId));
-    if (markers.length > 0) {
-      await tx.insert(mediaItemMarkers).values(markers.map((m) => ({ ...m, mediaItemId: itemId })));
+    if (sceneId || !force) {
+      await tx.delete(mediaItemMarkers).where(eq(mediaItemMarkers.mediaItemId, itemId));
+      if (markers.length > 0) {
+        await tx.insert(mediaItemMarkers).values(markers.map((m) => ({ ...m, mediaItemId: itemId })));
+      }
     }
     await tx
       .update(mediaItems)
-      .set({ tpdbSceneId: sceneId, tpdbCheckedAt: new Date() })
+      .set({ ...(sceneId || !force ? { tpdbSceneId: sceneId } : {}), tpdbCheckedAt: new Date() })
       .where(eq(mediaItems.id, itemId));
   });
+  return sceneId ? { status: "found", count: markers.length } : { status: "no-match" };
 }
 
 /**

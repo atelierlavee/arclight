@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, DatabaseZap, Move, Pencil } from "lucide-react";
+import { Check, Move, Pencil } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PerformerEditor } from "../PerformerEditor";
@@ -14,8 +14,6 @@ import { StudioEditor } from "../StudioEditor";
 import { TagEditor } from "../TagEditor";
 import { TechnicalInfoPanel } from "../TechnicalInfoPanel";
 import { ThumbnailPicker } from "../ThumbnailPicker";
-import { StashDbSceneDialog } from "../StashDbSceneDialog";
-import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { FramingEditor, type FramingValue } from "../FramingEditor";
 import { BookmarkList } from "../BookmarkList";
 import { NoteEditor } from "../NoteEditor";
@@ -322,13 +320,6 @@ export function DetailsPanel({
   const galleryTotal = useGalleryTotal(item.id);
   const isVideo = item.itemType === "video";
   const [chosen, setTab] = useState<TabId>("overview");
-  const [lookingUp, setLookingUp] = useState(false);
-  // Only asked while editing, which only the owner can open.
-  const { data: stashDb } = useQuery({
-    queryKey: qk.stashDbStatus,
-    queryFn: fetchStashDbStatus,
-    enabled: editing && isVideo,
-  });
 
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
@@ -512,21 +503,6 @@ export function DetailsPanel({
 
             {editing && (
               <div className="grid gap-x-12 gap-y-10 border-t border-white/[0.08] pt-8 md:grid-cols-2">
-                {isVideo && stashDb?.configured && (
-                  <div className="md:col-span-2">
-                    <EditLabel>StashDB</EditLabel>
-                    <button
-                      type="button"
-                      onClick={() => setLookingUp(true)}
-                      className="flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white/[0.12]"
-                    >
-                      <DatabaseZap className="size-3.5" />
-                      Look up details and cover
-                    </button>
-                    {lookingUp && <StashDbSceneDialog item={item} onClose={() => setLookingUp(false)} />}
-                  </div>
-                )}
-
                 <div className="md:col-span-2">
                   <EditLabel>Starring</EditLabel>
                   <PerformerEditor

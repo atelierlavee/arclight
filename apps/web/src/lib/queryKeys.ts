@@ -210,6 +210,8 @@ export const qk = {
   stashDbStatus: ["stashdb-status"] as const,
   stashDbPerformers: (term: string) => ["stashdb-performers", term] as const,
   stashDbScenes: (term: string) => ["stashdb-scenes", term] as const,
+  stashDbScene: (sceneId: string, itemId: number) => ["stashdb-scene", sceneId, itemId] as const,
+  stashDbSceneAll: ["stashdb-scene"] as const,
 
   authStatus: ["auth-status"] as const,
   authenticator: ["authenticator"] as const,

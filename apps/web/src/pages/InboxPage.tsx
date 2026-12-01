@@ -27,9 +27,8 @@ import { useIsOwner } from "@/lib/profile";
 import { useAppearance } from "@/lib/appearance";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { fetchItem } from "@/lib/mediaItemApi";
-import { FilenameDetailsDialog } from "@/components/FilenameDetailsDialog";
 import { suggestedFilename } from "@/lib/suggestedFilename";
-import { StashDbSceneDialog } from "@/components/StashDbSceneDialog";
+import { SyncDialog } from "@/components/SyncDialog";
 import { ClampedText } from "@/components/ClampedText";
 import { OwnerOnlyPage } from "@/components/OwnerOnly";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
@@ -175,9 +174,8 @@ function Panel({
  * improves as details are synced from StashDB. The scanner never reads it
  * back; renaming only changes where the file is.
  */
-function FilenameButton({ item }: { item: InboxItem }) {
+function FilenameButton({ item, onSync }: { item: InboxItem; onSync?: () => void }) {
   const [copied, setCopied] = useState(false);
-  const [filling, setFilling] = useState(false);
   const suggestion = suggestedFilename({
     studio: item.studioName,
     performers: item.performers.map((p) => p.name),
@@ -187,9 +185,9 @@ function FilenameButton({ item }: { item: InboxItem }) {
   });
 
   async function copy() {
-    // Not enough to name it yet: ask for what is missing instead of doing nothing.
+    // Not enough to name it yet: a sync fills in what is missing.
     if (!suggestion) {
-      setFilling(true);
+      onSync?.();
       return;
     }
     try {
@@ -228,21 +226,10 @@ function FilenameButton({ item }: { item: InboxItem }) {
           </>
         ) : (
           <span className="text-muted-foreground">
-            Missing a studio{item.studioName ? " or title" : ""}. Click to fill in the details.
+            Missing a studio{item.studioName ? " or title" : ""}. {onSync ? "Sync first: click to sync." : "Sync first."}
           </span>
         )}
       </div>
-      {filling && (
-        <FilenameDetailsDialog
-          itemId={item.id}
-          studio={item.studioName}
-          title={item.title}
-          releaseDate={item.releaseDate}
-          performers={item.performers.map((p) => p.name)}
-          fileName={item.fileName}
-          onClose={() => setFilling(false)}
-        />
-      )}
     </div>
   );
 }
@@ -362,6 +349,8 @@ function InboxPageContent() {
     if (current > 0) select(current - 1);
   }, [current, select]);
 
+  const canSync = !!stashDb?.configured && item?.itemType === "video";
+
   const markDone = useCallback(() => {
     if (!item || triageMutation.isPending || triageAllMutation.isPending) return;
     triageMutation.mutate([item.id]);
@@ -398,11 +387,16 @@ function InboxPageContent() {
           e.preventDefault();
           markDone();
           break;
+        case "l":
+          if (!canSync) break;
+          e.preventDefault();
+          setLookingUp(true);
+          break;
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goNext, goPrev, markDone]);
+  }, [goNext, goPrev, markDone, canSync]);
 
   useEffect(() => {
     if (index >= total && total > 0) setIndex(total - 1);
@@ -578,19 +572,21 @@ function InboxPageContent() {
                   Skip for now <Kbd>S</Kbd>
                 </button>
                 <div className="flex items-center gap-2">
-                  {stashDb?.configured && item.itemType === "video" && (
+                  {canSync && (
                     <button
                       type="button"
                       onClick={() => setLookingUp(true)}
                       disabled={busy}
-                      title="Look up on StashDB"
+                      title="Fill in this video, its cast and its studio from StashDB"
                       className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 text-sm hover:bg-accent disabled:opacity-50"
                     >
                       <DatabaseZap className="size-4" />
-                      Sync details
+                      Sync <Kbd>L</Kbd>
                     </button>
                   )}
-                  {item.itemType === "video" && <FilenameButton item={item} />}
+                  {item.itemType === "video" && (
+                    <FilenameButton item={item} onSync={canSync ? () => setLookingUp(true) : undefined} />
+                  )}
                   <button
                     type="button"
                     aria-label="Mark done"
@@ -663,21 +659,30 @@ function InboxPageContent() {
         )}
       </PageBody>
       {lookingUp && item && (
-        <InboxStashDbDialog
+        <InboxSyncDialog
           id={item.id}
           onClose={() => {
             setLookingUp(false);
             // The queue row and panels read the inbox list, not the item.
             void queryClient.invalidateQueries({ queryKey: qk.inbox.all });
           }}
+          onSaveAndDone={markDone}
         />
       )}
     </AppShell>
   );
 }
 
-/** The detail sheet's StashDB lookup, which wants the full item rather than a queue row. */
-function InboxStashDbDialog({ id, onClose }: { id: number; onClose: () => void }) {
+/** The Inbox's sync, which wants the full item rather than a queue row. */
+function InboxSyncDialog({
+  id,
+  onClose,
+  onSaveAndDone,
+}: {
+  id: number;
+  onClose: () => void;
+  onSaveAndDone: () => void;
+}) {
   const { data } = useQuery({ queryKey: qk.mediaItem.detail(id), queryFn: () => fetchItem(id) });
-  return data ? <StashDbSceneDialog item={data} onClose={onClose} /> : null;
+  return data ? <SyncDialog item={data} onClose={onClose} onSaveAndDone={onSaveAndDone} /> : null;
 }

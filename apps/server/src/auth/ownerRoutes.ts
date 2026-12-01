@@ -53,6 +53,7 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   // Inbox triage is library-wide state (media_items.triaged_at).
   "POST /api/inbox/triage",
   "POST /api/inbox/triage-all",
+  "POST /api/inbox/untriage",
 
   // Site settings: hero, scan interval, LAN exposure.
   "PATCH /api/settings",
@@ -61,6 +62,10 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/stashdb",
   "GET /api/stashdb/performers",
   "GET /api/stashdb/scenes",
+  "GET /api/stashdb/scenes/:sceneId",
+  "GET /api/stashdb/performers/:stashdbId",
+  "POST /api/performers/:id/stashdb",
+  "POST /api/media-items/:id/sync",
 
   // Metadata and artwork.
   "PUT /api/media-items/:id/performers",
@@ -70,7 +75,6 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/studios",
   "PATCH /api/studios/:id",
   "POST /api/media-items/:id/thumbnail",
-  "POST /api/media-items/:id/thumbnail/stashdb",
   "DELETE /api/media-items/:id/thumbnail",
   "POST /api/folders",
   "PATCH /api/albums/:id",
