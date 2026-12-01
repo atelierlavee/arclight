@@ -7,6 +7,7 @@ import { purgeExpiredSessions } from "./auth/sessions.js";
 import { failInterruptedScans } from "./scanner/pipeline.js";
 import { startScanSchedule } from "./scanner/schedule.js";
 import { startBackupSchedule } from "./backup/schedule.js";
+import { startReleaseSchedule } from "./library/stashdbReleases.js";
 import { readRestoreMarker } from "./backup/restoreState.js";
 import { runMigrations } from "./db/client.js";
 import { seed, seedCategories } from "./db/seed.js";
@@ -56,6 +57,7 @@ await purgeExpiredSessions();
 await failInterruptedScans();
 await startScanSchedule();
 startBackupSchedule();
+startReleaseSchedule();
 
 const app = await buildApp({ logger: true });
 const port = Number(process.env.PORT ?? 3000);

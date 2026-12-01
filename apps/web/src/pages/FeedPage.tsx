@@ -12,6 +12,7 @@ import { ContextMenu } from "@/components/ContextMenu";
 import { FeedSidebar } from "@/components/FeedSidebar";
 import { FeedPost, PostSkeleton, type PostHandle } from "@/components/feed/FeedPost";
 import { FeedStories } from "@/components/feed/FeedStories";
+import { NewOnStashDb } from "@/components/feed/NewOnStashDb";
 import { useAppearance } from "@/lib/appearance";
 import { isTypingTarget, openDetails, openWatchPage } from "@/lib/appEvents";
 import { arrivedSince } from "@/lib/feed";
@@ -237,6 +238,8 @@ export function FeedPage() {
               arrows at the top.
             </PageHint>
           </div>
+
+          {!performerId && !studioId && <NewOnStashDb />}
 
           {feed.isPending && (
             <div className="space-y-4">

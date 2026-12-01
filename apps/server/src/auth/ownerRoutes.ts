@@ -66,6 +66,7 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/stashdb/performers/:stashdbId",
   "POST /api/performers/:id/stashdb",
   "POST /api/media-items/:id/sync",
+  "POST /api/stashdb/releases/check",
 
   // Metadata and artwork.
   "PUT /api/media-items/:id/performers",
@@ -159,6 +160,7 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/achievements/unlock": "per-profile trophies",
   "POST /api/media-items/:id/o": "per-profile O-counter",
   "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
+  "PUT /api/stashdb/releases/:sceneId/dismiss": "dismisses a new release from this profile's own feed",
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
   "PATCH /api/media-items/:id":
     "mixed: isFavorite/rating are per profile; every metadata field is refused for non-owners in the handler (OWNER_FIELDS)",
@@ -246,6 +248,7 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/following/tags",
   "GET /api/following/upcoming",
   "GET /api/best-bits",
+  "GET /api/stashdb/releases",
 ]);
 
 /**
@@ -256,6 +259,7 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
 export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // A decoy has no favourites and no history; an empty reel, not a 404.
   "GET /api/best-bits": { clips: [] },
+  "GET /api/stashdb/releases": { configured: false, checkedAt: null, releases: [], unlinked: [] },
   // Each lists every name, including those with no visible video.
   "GET /api/performers": { performers: [] },
   "GET /api/studios": { studios: [] },

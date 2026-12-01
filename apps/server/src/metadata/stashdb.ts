@@ -408,3 +408,64 @@ export async function fetchStashDbScene(apiKey: string, sceneId: string): Promis
   if (!data.findScene) throw new StashDbError("StashDB has no scene with that id.", 404);
   return mapFullScene(data.findScene);
 }
+
+// ---------------------------------------------------------------------------
+// Recent scenes, for new releases from who you follow.
+// ---------------------------------------------------------------------------
+
+const RECENT_SCENES = `query ($input: SceneQueryInput!) {
+  queryScenes(input: $input) {
+    scenes {
+      id title date
+      images { url width height }
+      studio { id name }
+      performers { performer { id name gender } }
+    }
+  }
+}`;
+
+type RawRecentScene = {
+  id: string;
+  title: string | null;
+  date: string | null;
+  images?: RawImage[];
+  studio: { id: string; name: string } | null;
+  performers: { performer: { id: string; name: string; gender: string | null } }[];
+};
+
+export type StashDbRelease = {
+  id: string;
+  title: string | null;
+  /** Full YYYY-MM-DD, or null when StashDB gives less. */
+  date: string | null;
+  image: string | null;
+  studio: { id: string; name: string } | null;
+  /** Every performer's StashDB id, to match whoever is followed. */
+  performerIds: string[];
+  /** The names shown: only those listed, as in the search (see isListedPerformer). */
+  performerNames: string[];
+};
+
+/** A performer's or a studio's latest scenes on StashDB, newest first. */
+export async function fetchRecentScenes(
+  apiKey: string,
+  by: { performer: string } | { studio: string },
+  perPage = 10,
+): Promise<StashDbRelease[]> {
+  const filter =
+    "performer" in by
+      ? { performers: { value: [by.performer], modifier: "INCLUDES" } }
+      : { studios: { value: [by.studio], modifier: "INCLUDES" } };
+  const data = await stashDbQuery<{ queryScenes?: { scenes: RawRecentScene[] } }>(apiKey, RECENT_SCENES, {
+    input: { ...filter, sort: "DATE", direction: "DESC", per_page: perPage, page: 1 },
+  });
+  return (data.queryScenes?.scenes ?? []).map((raw) => ({
+    id: raw.id,
+    title: raw.title,
+    date: raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null,
+    image: pickCover(raw.images),
+    studio: raw.studio ? { id: raw.studio.id, name: raw.studio.name } : null,
+    performerIds: raw.performers.map((p) => p.performer.id),
+    performerNames: raw.performers.filter((p) => isListedPerformer(p.performer.gender)).map((p) => p.performer.name),
+  }));
+}

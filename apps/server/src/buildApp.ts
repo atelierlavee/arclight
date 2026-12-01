@@ -32,6 +32,7 @@ import { settingsRoutes } from "./api/settings.js";
 import { stashDbRoutes } from "./api/stashdb.js";
 import { markerRoutes } from "./api/markers.js";
 import { bestBitsRoutes } from "./api/bestBits.js";
+import { releaseRoutes } from "./api/releases.js";
 import { missingRoutes } from "./api/missing.js";
 import { statsRoutes } from "./api/stats.js";
 import { seriesRoutes } from "./api/series.js";
@@ -245,6 +246,7 @@ export async function buildApp({
   await app.register(stashDbRoutes);
   await app.register(markerRoutes);
   await app.register(bestBitsRoutes);
+  await app.register(releaseRoutes);
   await app.register(libraryRoutes);
   await app.register(backupRoutes);
   await app.register(categoryRoutes);

@@ -28,12 +28,15 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   ambient light tints the page with the picture's colours. Scroll down and the
   now-playing controls move into the top bar. Casts to Chromecast or AirPlay.
 - **Discovery.** Performer and studio pages, a feed of new videos from who you
-  follow, and personal stats.
+  follow (plus their new scenes on StashDB that you don't have yet), Best bits
+  (your favourite chapters and most replayed moments, played hands-free), and
+  personal stats.
 - **Privacy.** Profiles with their own PINs, a hidden vault per profile, lock
   on open with a password or Touch ID, and a discreet mode that blurs every
   image instantly (`Ctrl/Cmd + Shift + H`). An optional decoy password signs
   in to an empty library with your name on it, for when someone makes you
-  open the app.
+  open the app. Esc twice locks the app at once, it can lock itself when left
+  alone, and private viewing records nothing you watch.
 
 ## Running it
 

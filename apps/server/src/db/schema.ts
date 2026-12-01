@@ -898,3 +898,38 @@ export const profileChapterFavorites = pgTable(
   },
   (table) => [primaryKey({ columns: [table.profileId, table.mediaItemId, table.startSeconds] })],
 );
+
+/**
+ * Recent StashDB scenes from performers and studios someone follows, found
+ * by the daily check (library/stashdbReleases.ts). One row per scene, shared
+ * by every profile: which ones a profile sees depends on what it follows,
+ * worked out when the feed asks, by the StashDB ids kept here.
+ */
+export const stashdbReleases = pgTable(
+  "stashdb_releases",
+  {
+    sceneId: text("scene_id").primaryKey(),
+    title: text("title"),
+    date: date("date"),
+    image: text("image"),
+    studioName: text("studio_name"),
+    studioStashdbId: text("studio_stashdb_id"),
+    performerNames: jsonb("performer_names").$type<string[]>().notNull().default([]),
+    performerStashdbIds: jsonb("performer_stashdb_ids").$type<string[]>().notNull().default([]),
+    foundAt: timestamp("found_at").defaultNow().notNull(),
+  },
+  (table) => [index("stashdb_releases_date_idx").on(table.date)],
+);
+
+/** Releases a profile has dismissed from its feed. */
+export const profileReleaseDismissals = pgTable(
+  "profile_release_dismissals",
+  {
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    sceneId: text("scene_id").notNull(),
+    dismissedAt: timestamp("dismissed_at").defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.sceneId] })],
+);
