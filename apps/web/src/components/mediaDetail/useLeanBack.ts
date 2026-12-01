@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
 import { bestPartSeconds } from "@/lib/heatmap";
-import { clipStart, endLeanBack, useLeanBackSession } from "@/lib/leanBack";
+import { clipStart, endLeanBack, isClipSession, useLeanBackSession } from "@/lib/leanBack";
 import { qk } from "@/lib/queryKeys";
 
 export async function fetchHeatmap(id: number): Promise<{ buckets: number[] }> {
@@ -24,11 +24,16 @@ export async function fetchHeatmap(id: number): Promise<{ buckets: number[] }> {
 export function useLeanBackStart() {
   const session = useLeanBackSession();
   const queryClient = useQueryClient();
-  /** Where the current clip stops, for the item it belongs to. */
-  const clipEnd = useRef<{ id: number; at: number } | null>(null);
+  /** Where the current clip stops, for the item it belongs to; `index` is its place among a best-bits video's clips. */
+  const clipEnd = useRef<{ id: number; at: number; index?: number } | null>(null);
 
   /** The position a video should start from; the requested one outside a clip session. */
   function resolveStart(item: MediaItemDetail, requested: number): number {
+    const bits = session?.clips?.[item.id];
+    if (bits?.length) {
+      clipEnd.current = { id: item.id, at: bits[0].end, index: 0 };
+      return bits[0].start;
+    }
     if (!session?.clipSeconds) {
       clipEnd.current = null;
       return requested;
@@ -62,7 +67,7 @@ export function useLeanBackDriver({
   videoRef,
 }: {
   session: ReturnType<typeof useLeanBackSession>;
-  clipEnd: React.RefObject<{ id: number; at: number } | null>;
+  clipEnd: React.RefObject<{ id: number; at: number; index?: number } | null>;
   item: MediaItemDetail | undefined;
   mode: "preview" | "playing";
   mini: boolean;
@@ -111,11 +116,19 @@ export function useLeanBackDriver({
     }
   }
 
-  // The clip is over.
+  // The clip is over: the video's next best bit, or the next video.
   useEffect(() => {
     const end = clipEnd.current;
-    if (!session?.clipSeconds || !end || !item || end.id !== item.id || mode !== "playing") return;
-    if (currentTime >= end.at) advance();
+    if (!isClipSession(session) || !end || !item || end.id !== item.id || mode !== "playing") return;
+    if (currentTime < end.at) return;
+    const bits = session?.clips?.[item.id];
+    const next = end.index !== undefined ? bits?.[end.index + 1] : undefined;
+    if (next && videoRef.current) {
+      clipEnd.current = { id: item.id, at: next.end, index: end.index! + 1 };
+      videoRef.current.currentTime = next.start;
+      return;
+    }
+    advance();
     // advance is rebuilt every render; only the clock should run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTime]);

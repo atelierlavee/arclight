@@ -32,7 +32,7 @@ export function LeanBackBar({
     >
       <Armchair className="size-3.5" />
       <span className="mr-1 whitespace-nowrap">
-        Lean back
+        {session.clips ? "Best bits" : "Lean back"}
         {session.clipSeconds ? ` · ${Math.round(session.clipSeconds / 60)}-min clips` : ""}
         {` · ${remaining} left`}
       </span>

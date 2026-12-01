@@ -49,6 +49,7 @@ export function ChapterFrames({
     onError: (_error, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(qk.markers(item.id), context.previous);
     },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.bestBits }),
   });
   const rowRef = useRef<HTMLOListElement>(null);
   const scroll = (direction: 1 | -1) =>

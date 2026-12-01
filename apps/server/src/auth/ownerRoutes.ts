@@ -245,6 +245,7 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/following/suggestions",
   "GET /api/following/tags",
   "GET /api/following/upcoming",
+  "GET /api/best-bits",
 ]);
 
 /**
@@ -253,6 +254,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
  * any video is visible. Filled in from what api/decoy.test.ts finds.
  */
 export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
+  // A decoy has no favourites and no history; an empty reel, not a 404.
+  "GET /api/best-bits": { clips: [] },
   // Each lists every name, including those with no visible video.
   "GET /api/performers": { performers: [] },
   "GET /api/studios": { studios: [] },

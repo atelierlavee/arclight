@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { BestBitsCard } from "@/components/BestBitsCard";
 import { pkey } from "@/lib/profileStorage";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -95,6 +96,7 @@ export function HomePage() {
             onOpen={openItem}
             resumeAction={<ClearContinueWatching />}
           />
+          <BestBitsCard />
           <CastScene onOpen={openItem} />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">

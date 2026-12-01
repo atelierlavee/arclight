@@ -17,7 +17,17 @@ import { useSyncExternalStore } from "react";
 export type LeanBackSession = {
   /** Seconds of each video to play, or null for whole videos. */
   clipSeconds: number | null;
+  /**
+   * Best bits: exact stretches to play, by video, in order. A video with
+   * several plays each in turn before the session moves on.
+   */
+  clips?: Record<number, { start: number; end: number }[]>;
 };
+
+/** Whether the session plays parts of videos rather than whole ones. */
+export function isClipSession(session: LeanBackSession | null): boolean {
+  return Boolean(session && (session.clipSeconds || session.clips));
+}
 
 export const LEAN_BACK_LENGTHS = [
   { clipSeconds: null, label: "Whole videos" },

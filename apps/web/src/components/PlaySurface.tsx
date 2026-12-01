@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Armchair, ChevronDown, Dices, Play, RotateCcw } from "lucide-react";
+import { Armchair, ChevronDown, Dices, Play, RotateCcw, Sparkles } from "lucide-react";
+import { fetchBestBits, planBestBits, startBestBits } from "@/lib/bestBits";
 import { filterParams } from "@/lib/filters";
 import { LEAN_BACK_LENGTHS, endLeanBack, startLeanBack } from "@/lib/leanBack";
 import { fetchHeatmap } from "./mediaDetail/useLeanBack";
@@ -70,7 +71,10 @@ export function PlaySurface({
 
   // Click away closes the length menu.
   useEffect(() => {
-    if (!leanBackMenu) return;
+    if (!leanBackMenu) {
+      setNoBestBits(false);
+      return;
+    }
     function onPointerDown(event: PointerEvent) {
       if (!menuRef.current?.contains(event.target as Node)) setLeanBackMenu(false);
     }
@@ -148,6 +152,29 @@ export function PlaySurface({
     window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: shuffled[0].id }));
   }
 
+  const [noBestBits, setNoBestBits] = useState(false);
+  /**
+   * Best bits of what's on this page: favourite chapters and the most
+   * replayed parts of loved videos, hands-free (lib/bestBits.ts).
+   */
+  async function bestBits() {
+    const bits = await fetchBestBits().catch(() => []);
+    const { order, clips } = planBestBits(bits, new Set(videos.map((v) => v.id)));
+    if (order.length === 0) {
+      setNoBestBits(true);
+      return;
+    }
+    setLeanBackMenu(false);
+    const byId = new Map(videos.map((v) => [v.id, v]));
+    clear();
+    order.slice(1).forEach((id) => {
+      const item = byId.get(id);
+      if (item) add(toQueueItem(item));
+    });
+    startBestBits(clips);
+    window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: order[0] }));
+  }
+
   function resume() {
     if (!resumeItem) return;
     clear();
@@ -192,7 +219,7 @@ export function PlaySurface({
         {leanBackMenu && (
           <div
             role="menu"
-            className="animate-soft-pop absolute left-0 top-full z-40 mt-1 w-44 overflow-hidden rounded-md border border-border bg-card py-1 shadow-xl"
+            className="animate-soft-pop absolute left-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-md border border-border bg-card py-1 shadow-xl"
           >
             {LEAN_BACK_LENGTHS.map((length) => (
               <button
@@ -205,6 +232,21 @@ export function PlaySurface({
                 {length.label}
               </button>
             ))}
+            <div className="my-1 border-t border-border" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => void bestBits()}
+              title="Your favourite chapters, then the most replayed parts of loved videos"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+            >
+              <Sparkles className="size-3.5" /> Best bits
+            </button>
+            {noBestBits && (
+              <p className="px-3 pb-1.5 text-xs text-muted-foreground">
+                None here yet: favourite some chapters, or love and rate videos you rewatch.
+              </p>
+            )}
           </div>
         )}
       </div>
