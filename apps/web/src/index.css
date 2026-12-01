@@ -673,28 +673,22 @@ video.custom-seek::-webkit-media-controls-timeline {
   .film-grain { animation: none; }
 }
 
-/* The studios control room's wall: two columns rolling in opposite
-   directions. Each is drawn twice, so half its height loops seamlessly. */
-@keyframes roll-up {
-  from { transform: translateY(0); }
-  to { transform: translateY(-50%); }
+/* The end card's wall of stills: each row sliding sideways, the next the
+   other way. A row holds its stills twice, so sliding half its length lands
+   on an identical picture and the loop has no seam. */
+@keyframes strip-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
-.animate-roll-up {
-  animation: roll-up var(--roll-duration, 40s) linear infinite;
+.animate-strip-left {
+  animation: strip-slide var(--strip-duration, 90s) linear infinite;
 }
-.animate-roll-down {
-  animation: roll-up var(--roll-duration, 40s) linear infinite reverse;
-}
-/* Hovering a column holds that column still. Here rather than as a utility:
-   the animation shorthand above would reset a play-state set anywhere less
-   specific. */
-.animate-roll-up:hover,
-.animate-roll-down:hover {
-  animation-play-state: paused;
+.animate-strip-right {
+  animation: strip-slide var(--strip-duration, 90s) linear infinite reverse;
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-roll-up,
-  .animate-roll-down { animation: none; }
+  .animate-strip-left,
+  .animate-strip-right { animation: none; }
 }
 
 /* The rotating word beside the logo: each one slides up into place. */

@@ -6,9 +6,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Play, Shuffle } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
 import { PreviewClip } from "../PreviewClip";
-import { framingStyle, backdropSize, thumbnailUrl } from "@/lib/mediaItemApi";
+import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { qk } from "@/lib/queryKeys";
 import { cn, formatDuration } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useAppearance } from "@/lib/appearance";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
@@ -21,7 +23,7 @@ function Kicker({ label }: { label: string }) {
   );
 }
 
-/** How many moods to offer, and how many videos each deals. */
+/** How many moods to offer, and how many videos each deals beyond the big one. */
 const MOODS = 8;
 const MOOD_PICKS = 4;
 
@@ -69,68 +71,19 @@ function taglineFor(name: string): string {
   return TAGLINES[hash % TAGLINES.length];
 }
 
-/** The last two of something that changes: the current one, and the one it replaced. */
-function useLastTwo<T extends { id: number }>(current: T | undefined): T[] {
-  const [pair, setPair] = useState<T[]>(current ? [current] : []);
-  if (current && pair[pair.length - 1]?.id !== current.id) setPair([...pair.slice(-1), current]);
-  return pair;
-}
-
 /**
- * A size that fits the word across its scene: huge for a short one, scaled
- * down for a long one so it never runs off the sides. In container units, so
- * it is the scene's width that counts, not the window's.
- */
-function fitted(word: string): string {
-  // A heavy capital, tightly tracked, is about 0.72em wide on average.
-  return `min(15cqw, calc(92cqw / ${Math.max(word.length, 1) * 0.72}))`;
-}
-
-/** The mood word, poster-size: the new one rising in, the one it replaced leaving. */
-function PosterWords({
-  words,
-  className,
-  style,
-}: {
-  words: { id: number; name: string }[];
-  className: string;
-  style?: React.CSSProperties;
-}) {
-  return (
-    <div className="grid place-items-center">
-      {words.map((word, index) => (
-        <span
-          key={word.id}
-          aria-hidden={index < words.length - 1}
-          className={cn(
-            "sensitive whitespace-nowrap text-center font-black uppercase leading-none tracking-[-0.04em] [grid-area:1/1]",
-            index < words.length - 1 ? "animate-word-out" : "animate-word-in",
-            className,
-          )}
-          style={{ ...style, fontSize: fitted(word.name) }}
-        >
-          {word.name}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/**
- * "What's the mood tonight?" as a movie poster: the mood (one of your
- * biggest tags) set enormous across the full width, with one of its videos
- * seen through the letters — bright inside them, barely there around them.
- * Its clip plays while you hover. Changing the mood or dealing another fades
- * one scene into the next. The other moods run small along the bottom.
+ * "What's the mood tonight?" as tabs over a bento grid. Your biggest tags
+ * are the moods, in a row of pills with a highlight that glides to the one
+ * you pick; under them, five of that mood's videos — one large, four beside
+ * it — that play their clip only while pointed at. Switching mood or
+ * shuffling deals five new ones, which settle in one after another.
  */
 export function MoodPicker({
   tags,
   onOpen,
-  preview,
 }: {
   tags: { id: number; name: string; itemCount?: number }[];
   onOpen: Open;
-  preview: boolean;
 }) {
   const moods = [...tags]
     .filter((tag) => (tag.itemCount ?? 0) > 0)
@@ -138,22 +91,16 @@ export function MoodPicker({
     .slice(0, MOODS);
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [seed, setSeed] = useState(newSeed);
-  const [shown, setShown] = useState(0);
-  const [hovering, setHovering] = useState(false);
-  // The video on screen when the mood last changed, kept out of the new
-  // mood's picks so picking a mood always changes the scene.
-  const [leaving, setLeaving] = useState<number | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const { hoverPreview, discreet } = useAppearance();
+  const touch = useMediaQuery("(hover: none)");
+  const previews = hoverPreview && !discreet && !touch;
   const mood = moods.find((tag) => tag.id === pickedId) ?? moods[0];
 
-  const { data, isFetching, isPlaceholderData } = useQuery({
+  const { data, isFetching } = useQuery({
     queryKey: qk.mediaItems.mood(mood?.name ?? "", seed),
     queryFn: async () => {
-      const params = new URLSearchParams({
-        type: "video",
-        tag: mood!.name,
-        sort: "random",
-        seed: String(seed),
-      });
+      const params = new URLSearchParams({ type: "video", tag: mood!.name, sort: "random", seed: String(seed) });
       const res = await fetch(`/api/media-items?${params}`);
       if (!res.ok) throw new Error(`Request failed: ${res.status}`);
       return ((await res.json()) as { items: MediaCardItem[] }).items
@@ -161,168 +108,169 @@ export function MoodPicker({
         .slice(0, MOOD_PICKS + 1);
     },
     enabled: mood !== undefined,
+    // The last hand stays up while the next is fetched, so the grid never
+    // collapses to nothing between moods.
     placeholderData: (previous) => previous,
   });
+  const picks = data ?? [];
 
-  // The video that was showing is left out of the new picks, unless it is
-  // the only one there is. Until they arrive it stays on screen, rather than
-  // another video from the mood being left.
-  const fetched = data ?? [];
-  const fresh = fetched.filter((item) => item.id !== leaving);
-  const picks = (fresh.length > 0 ? fresh : fetched).slice(0, MOOD_PICKS);
-  const held = isPlaceholderData ? fetched.find((item) => item.id === leaving) : undefined;
-  const feature = held ?? picks[shown % Math.max(picks.length, 1)];
-  const scenes = useLastTwo(feature);
-  const words = useLastTwo(mood);
+  // The gliding highlight: measured off the selected pill.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [glide, setGlide] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-mood="${mood?.id}"]`);
+    if (tab) setGlide({ left: tab.offsetLeft, width: tab.offsetWidth });
+  }, [mood?.id, moods.length]);
 
   if (moods.length < 3 || !mood) return null;
 
-  function another() {
-    // Through this mood's four, then a fresh four.
-    if (shown + 1 < picks.length) setShown(shown + 1);
-    else {
-      setLeaving(feature?.id ?? null);
-      setShown(0);
-      setSeed(newSeed());
-    }
+  function choose(id: number) {
+    setPickedId(id);
+    setHovered(null);
+    // A fresh deal every time, even for the mood already on.
+    setSeed(newSeed());
   }
 
+  function onTabKey(event: React.KeyboardEvent) {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const index = moods.findIndex((tag) => tag.id === mood!.id);
+    const next = moods[(index + (event.key === "ArrowRight" ? 1 : -1) + moods.length) % moods.length];
+    choose(next.id);
+    tabsRef.current?.querySelector<HTMLElement>(`[data-mood="${next.id}"]`)?.focus();
+  }
+
+  const [lineFirst, ...lineRest] = taglineFor(mood.name).split(/(?<=\.)\s+/);
+
   return (
-    <section
-      className="relative isolate flex h-[80vh] min-h-[560px] flex-col overflow-hidden bg-black [container-type:inline-size]"
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
-    >
-      {/* The scene, at full brightness; a click opens it. Each new one
-          fades in over the last. */}
-      {feature && (
+    <section className="relative px-6 py-16 md:px-14 md:py-24">
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <Kicker label="Pick a mood" />
+          <h2 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">What’s the mood tonight?</h2>
+          <p key={mood.id} className="animate-fade-up mt-3 text-base text-muted-foreground md:text-lg">
+            {lineFirst}
+            {lineRest.length > 0 && <span className="text-primary"> {lineRest.join(" ")}</span>}
+          </p>
+        </div>
         <button
           type="button"
-          onClick={() => onOpen(feature.id, false)}
-          aria-label={feature.title}
-          className="absolute inset-0 overflow-hidden"
+          onClick={() => setSeed(newSeed())}
+          aria-label="Shuffle"
+          title="Five more in this mood"
+          className="flex size-11 items-center justify-center rounded-full bg-white/[0.06] text-foreground/80 ring-1 ring-white/10 backdrop-blur transition-colors hover:bg-white/10 hover:text-foreground"
         >
-          {scenes.map((scene, index) => (
-            <div
-              key={scene.id}
-              className={cn("absolute inset-0", index === scenes.length - 1 && "animate-scene-in")}
-            >
-              <img
-                src={thumbnailUrl(scene, backdropSize())}
-                alt=""
-                style={framingStyle(scene)}
-                className="sensitive size-full object-cover animate-ken-burns"
-              />
-            </div>
-          ))}
-          {preview && hovering && <PreviewClip key={feature.id} itemId={feature.id} />}
+          <Shuffle className={cn("size-[18px]", isFetching && "animate-spin")} />
         </button>
-      )}
-
-      {/* The mask: near-black everywhere but the letters, which are white,
-          so multiplying lets the scene through only inside the word. */}
-      <div className="touch-hidden pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-[rgb(46,40,48)] mix-blend-multiply [container-type:inline-size]">
-        <PosterWords words={words} className="text-white" />
-      </div>
-      {/* A fine pink edge to the letters, over the mask. */}
-      <div className="touch-hidden pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden [container-type:inline-size]">
-        <PosterWords
-          words={words}
-          className="text-transparent"
-          style={{ WebkitTextStroke: "1px color-mix(in oklab, var(--primary) 70%, transparent)" }}
-        />
       </div>
 
-      {/* On a phone: the word in plain type over a dimmed scene, instead of
-          the scene seen through the letters. That needs a full-screen blend
-          layer and the word drawn twice at poster size, which together were
-          part of what made Safari on an iPhone run out of memory. */}
-      <div className="touch-only pointer-events-none absolute inset-0 bg-black/60">
-        <div className="flex h-full items-center justify-center overflow-hidden [container-type:inline-size]">
-          <span
-            className="sensitive whitespace-nowrap font-black uppercase leading-none tracking-[-0.04em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]"
-            style={{ fontSize: fitted(mood.name) }}
-          >
-            {mood.name}
-          </span>
-        </div>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-background to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background via-background/70 to-transparent" />
-      <div className="film-grain pointer-events-none absolute inset-0" />
-
-      {/* Another video in this mood: through its four, then a fresh four. */}
-      <button
-        type="button"
-        onClick={another}
-        aria-label="Another video"
-        title="Another video"
-        className="absolute right-6 top-16 z-10 flex size-10 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white md:right-14 md:top-20"
-      >
-        <Shuffle className={cn("size-5", isFetching && "animate-spin")} />
-      </button>
-
-      <div className="pointer-events-none relative px-6 pt-16 md:px-14 md:pt-20">
-        <Kicker label="Pick a mood" />
-        <p className="mt-2 text-lg font-semibold text-white/70">What’s the mood tonight?</p>
-      </div>
-
-      {/* The mood's line, tucked just under the word (which sits at the
-          scene's middle, its size fitted to its length), so the two read
-          as one title. */}
-      <div className="pointer-events-none flex-1">
-        <p
-          key={mood.id}
-          className="absolute inset-x-0 px-6 text-center text-sm font-semibold uppercase tracking-[0.4em] text-white/85 animate-word-in md:text-base"
-          style={{ top: `calc(50% + ${fitted(mood.name)} / 2 + 1.25rem)` }}
+      {/* The moods: a row of pills, the picked one under a gliding highlight. */}
+      <div className="-mx-6 mt-8 overflow-x-auto px-6 [scrollbar-width:none] md:mx-0 md:px-0">
+        <div
+          ref={tabsRef}
+          role="tablist"
+          aria-label="Moods"
+          onKeyDown={onTabKey}
+          className="relative inline-flex gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10 backdrop-blur-md"
         >
-          {/* Set like a title card: the first sentence white, the rest pink. */}
-          {(() => {
-            const [first, ...rest] = taglineFor(mood.name).split(/(?<=\.)\s+/);
-            return (
-              <>
-                {first}
-                {rest.length > 0 && <span className="text-primary"> {rest.join(" ")}</span>}
-              </>
-            );
-          })()}
-        </p>
-      </div>
-
-      {/* The moods, on one centred line. */}
-      <div className="relative flex justify-center px-6 pb-10 md:px-14 md:pb-12">
-        <div className="flex max-w-full gap-x-6 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
+          {glide && (
+            <span
+              aria-hidden
+              className="absolute inset-y-1 rounded-full bg-primary shadow-[0_6px_24px_-6px_var(--primary)] transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
+              style={{ left: glide.left, width: glide.width }}
+            />
+          )}
           {moods.map((tag) => {
             const active = tag.id === mood.id;
             return (
               <button
                 key={tag.id}
                 type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  // A fresh shuffle every time, even for the mood already on.
-                  setLeaving(feature?.id ?? null);
-                  setPickedId(tag.id);
-                  setShown(0);
-                  setSeed(newSeed());
-                }}
+                role="tab"
+                data-mood={tag.id}
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => choose(tag.id)}
                 className={cn(
-                  "sensitive relative shrink-0 pb-1 text-xs font-semibold uppercase tracking-[0.25em] transition-colors",
-                  active ? "text-primary" : "text-white/45 hover:text-white",
+                  "sensitive relative z-10 flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold capitalize transition-colors duration-300",
+                  active ? "text-primary-foreground" : "text-foreground/65 hover:text-foreground",
                 )}
               >
                 {tag.name}
-                <span
-                  className={cn(
-                    "absolute bottom-0 left-0 h-px bg-primary transition-all duration-300",
-                    active ? "w-full" : "w-0",
-                  )}
-                />
+                <span className={cn("text-[11px] tabular-nums", active ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                  {tag.itemCount}
+                </span>
               </button>
             );
           })}
         </div>
+      </div>
+
+      {/* The bento: one large, four beside it. */}
+      <div
+        role="tabpanel"
+        aria-label={`${mood.name} videos`}
+        className="mt-8 grid gap-3 md:mt-10 md:grid-cols-4 md:grid-rows-2 md:gap-4"
+        onMouseLeave={() => setHovered(null)}
+      >
+        {picks.map((item, index) => {
+          const big = index === 0;
+          const lit = hovered === item.id;
+          const meta = [item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join(" · ");
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpen(item.id, false)}
+              onMouseEnter={() => setHovered(item.id)}
+              onFocus={() => setHovered(item.id)}
+              onBlur={() => setHovered(null)}
+              aria-label={item.title}
+              className={cn(
+                "animate-soft-pop group relative overflow-hidden rounded-2xl bg-secondary text-left ring-1 ring-white/10 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:animate-none motion-reduce:hover:translate-y-0",
+                big ? "aspect-video md:col-span-2 md:row-span-2 md:aspect-auto" : "aspect-video",
+              )}
+              style={{ animationDelay: `${index * 60}ms` }}
+            >
+              <img
+                src={thumbnailUrl(item, big ? "large" : "medium")}
+                alt=""
+                loading="lazy"
+                style={framingStyle(item)}
+                className="sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
+              />
+              {previews && lit && <PreviewClip itemId={item.id} />}
+              <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+              <span className={cn("absolute inset-x-0 bottom-0 flex items-end justify-between gap-3", big ? "p-5 md:p-7" : "p-3.5")}>
+                <span className="min-w-0">
+                  <span
+                    className={cn(
+                      "sensitive line-clamp-2 block font-bold leading-snug text-white",
+                      big ? "text-xl md:text-3xl" : "text-sm",
+                    )}
+                  >
+                    {item.title}
+                  </span>
+                  {meta && (
+                    <span className={cn("sensitive mt-1 block truncate text-white/65", big ? "text-sm" : "text-xs")}>
+                      {meta}
+                    </span>
+                  )}
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition-[opacity,transform] duration-300",
+                    big ? "size-12" : "size-8",
+                    lit ? "scale-100 opacity-100" : "scale-90 opacity-0",
+                  )}
+                >
+                  <Play className={cn("fill-current", big ? "ml-0.5 size-5" : "ml-px size-3.5")} />
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </section>
   );

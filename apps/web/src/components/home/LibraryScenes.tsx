@@ -1,22 +1,28 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { PreviewClip } from "../PreviewClip";
 import { useAppearance } from "@/lib/appearance";
 import { fetchCategories } from "@/lib/categoryApi";
 import { IMAGE_EPOCH, thumbnailUrl } from "@/lib/mediaItemApi";
+import {
+  fetchLatestVideos,
+  performerPortraitUrl,
+  type PerformerSummary,
+  type SharedVideo,
+} from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
 import { PageRibbon } from "../PageRibbon";
 import { fetchStudios, randomStudioFrame, studioFrameUrl, type StudioSummary } from "@/lib/studioApi";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { cn } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 
 /*
- * The home page's library and studios scenes:
+ * The home page's library, cast and studios scenes:
  * big type, one image at a time, edge to edge, cancelling the page's gutters.
  */
 
@@ -117,25 +123,241 @@ export function LibraryScene() {
 }
 
 
-/** How many studios get a channel on the wall. */
-const CHANNELS = 16;
-
-/** Scanlines over a screen: fine dark lines, as on a monitor. */
-const SCANLINES =
-  "repeating-linear-gradient(to bottom, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 1px, transparent 1px, transparent 3px)";
+/** How many performers take a turn in the spotlight. */
+const CAST_SIZE = 10;
 
 /**
- * The studios as a broadcast control room: a wall of small screens, one per
- * studio, each showing a still with its channel number, and a main monitor
- * playing whichever channel is selected. Hovering a screen switches the main
- * monitor to it. Only the main monitor plays, so the wall stays light.
+ * The cast, one at a time: a performer's banner fills the scene, their name
+ * huge on the left with their latest videos, and a row of faces underneath
+ * picks who is in the spotlight. It changes only when you pick.
+ */
+export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) => void }) {
+  const { data } = useQuery({
+    queryKey: qk.performers.all,
+    queryFn: async () => {
+      const res = await fetch("/api/performers");
+      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+      return (await res.json()) as { performers: PerformerSummary[] };
+    },
+  });
+  const cast = [...(data?.performers ?? [])]
+    .filter(
+      (performer) =>
+        performer.videoCount > 0 &&
+        (performer.hasImage || performer.hasBanner || performer.representativeItemId != null),
+    )
+    // Who you follow first, then favourites, then by how much is theirs.
+    .sort(
+      (a, b) =>
+        Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) ||
+        Number(b.isFavorite) - Number(a.isFavorite) ||
+        b.videoCount - a.videoCount,
+    )
+    .slice(0, CAST_SIZE);
+  const [index, setIndex] = useState(0);
+  // The video in the strip whose title and description show beneath it, and
+  // which plays behind the whole scene.
+  const [pickedVideo, setPickedVideo] = useState<number | null>(null);
+  const { hoverPreview, discreet } = useAppearance();
+  // Not on a phone: a full-screen video behind the scene is the kind of
+  // thing that ran Safari on an iPhone out of memory.
+  const touch = useMediaQuery("(hover: none)");
+  const playing = hoverPreview && !discreet && !touch;
+
+  const current = cast.length ? cast[index % cast.length] : null;
+  const { data: latest } = useQuery({
+    queryKey: qk.performers.latestVideos(current?.name ?? ""),
+    queryFn: () => fetchLatestVideos(current!.name),
+    enabled: current !== null,
+    staleTime: 60_000,
+  });
+
+  if (cast.length < 2 || !current) return null;
+  const star = current;
+  const videos = (
+    (latest ?? []) as (SharedVideo & { description?: string | null; durationSeconds?: number | null })[]
+  ).slice(0, 4);
+  // Falls back to the first when the pick belongs to someone no longer shown.
+  const selected = videos.find((video) => video.id === pickedVideo) ?? videos[0];
+
+  return (
+    <section className="relative -mx-4 overflow-hidden md:-mx-6">
+      {/* Behind the whole scene, one of their videos playing: the one picked
+          in the strip below, or their latest. Its still holds the place until
+          the clip starts, and stands in for it where clips don't play. */}
+      {selected && (
+        <div key={`scene-${selected.id}`} className="animate-fade-in pointer-events-none absolute inset-0">
+          {/* Anchored to the top: a wide frame cropped to this scene shows
+              its top rather than its middle. */}
+          <img
+            src={thumbnailUrl(selected, "large")}
+            alt=""
+            className="sensitive absolute inset-0 size-full object-cover object-top"
+          />
+          {playing && <PreviewClip itemId={selected.id} className="object-top" />}
+        </div>
+      )}
+      {/* Dark where the words are, on the left, opening up to the right so
+          the video shows through there; and soft into the page above and
+          below rather than ending on a hard edge. */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/95 via-black/80 to-black/35" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
+
+      {/* The section's own words, which stay put while the spotlight moves. */}
+      <div className="relative max-w-2xl space-y-3 px-6 pt-14 md:px-14 md:pt-16">
+        <Kicker>The cast</Kicker>
+        <p className="text-2xl font-black leading-tight tracking-tight md:text-3xl">
+          Beauty in every curve. <span className="text-primary">Temptation in every glance.</span>
+        </p>
+        <p className="text-muted-foreground">
+          Discover stunning performers, captivating bodies, and irresistible beauty. Find the faces and
+          personalities that catch your eye.
+        </p>
+      </div>
+
+      <div
+        key={`words-${star.id}`}
+        className="animate-fade-in relative max-w-2xl space-y-5 px-6 pb-6 pt-8 md:px-14 md:pt-10"
+      >
+        <div className="space-y-3 [container-type:inline-size]">
+          {/* The whole name on one line, scaled down to fit when it's long:
+              about 0.6em a letter in this weight, against the column's width. */}
+          <h2
+            className="sensitive whitespace-nowrap font-black leading-[0.95] tracking-tighter"
+            style={{ fontSize: `min(6rem, 13vw, calc(100cqw / ${Math.max(star.name.length, 1) * 0.6}))` }}
+          >
+            {star.name}
+          </h2>
+          <p className="text-lg text-muted-foreground">
+            {star.videoCount} {star.videoCount === 1 ? "video" : "videos"} in your library
+          </p>
+        </div>
+
+        {/* Their latest, to watch straight from here. */}
+        {/* Always four slots, so a performer with fewer videos doesn't
+            change the scene's height as the spotlight moves on. */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {videos.map((video) => (
+            <button
+              key={video.id}
+              type="button"
+              onClick={() => onOpen(video.id, true)}
+              onMouseEnter={() => setPickedVideo(video.id)}
+              onFocus={() => setPickedVideo(video.id)}
+              aria-label={`Play ${video.title}`}
+              className={cn(
+                "group relative aspect-video overflow-hidden rounded-sm bg-secondary shadow-lg shadow-black/50 ring-2 transition",
+                selected?.id === video.id ? "ring-primary" : "ring-transparent",
+              )}
+            >
+              <img
+                src={thumbnailUrl(video)}
+                alt=""
+                loading="lazy"
+                className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-110"
+              />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                <Play className="size-5 fill-white text-white" />
+              </span>
+            </button>
+          ))}
+          {Array.from({ length: Math.max(0, 4 - videos.length) }, (_, slot) => (
+            <div key={`empty-${slot}`} aria-hidden className="aspect-video" />
+          ))}
+        </div>
+        {/* Room for the title and two lines, whatever the video has. */}
+        <div className="min-h-[4.75rem] max-w-xl">
+          {selected && (
+            <div key={selected.id} className="animate-fade-in space-y-1">
+              <p className="sensitive truncate text-base font-bold leading-snug">
+                {selected.title}
+                {formatDuration(selected.durationSeconds ?? null) && (
+                  <span className="ml-2 text-sm font-normal tabular-nums text-muted-foreground">
+                    {formatDuration(selected.durationSeconds ?? null)}
+                  </span>
+                )}
+              </p>
+              {selected.description ? (
+                <p className="sensitive line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                  {selected.description}
+                </p>
+              ) : (
+                <p className="text-sm italic text-muted-foreground/60">No description yet.</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/performer/$performerId"
+            params={{ performerId: String(star.id) }}
+            className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.04]"
+          >
+            See their page
+            <ArrowRight className="size-4" />
+          </Link>
+          <Link
+            to="/performers"
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-white/10"
+          >
+            Everyone
+          </Link>
+        </div>
+      </div>
+
+      {/* The faces: who else is in the cast, and a way to pick them. */}
+      <div className="relative flex gap-3 overflow-x-auto px-6 pb-10 pt-2 scrollbar-hide md:px-14 md:pb-12">
+        {cast.map((performer, position) => {
+          const src = performerPortraitUrl(performer);
+          const active = position === index % cast.length;
+          return (
+            <button
+              key={performer.id}
+              type="button"
+              onClick={() => setIndex(position)}
+              aria-label={`Show ${performer.name}`}
+              aria-pressed={active}
+              title={performer.name}
+              className={cn(
+                "size-12 shrink-0 overflow-hidden rounded-full bg-secondary ring-2 transition-all duration-300 md:size-14",
+                active ? "scale-110 ring-primary" : "opacity-50 ring-transparent hover:opacity-100",
+              )}
+            >
+              {src && (
+                <img
+                  src={src}
+                  alt=""
+                  loading="lazy"
+                  style={{ objectPosition: `${performer.imagePositionX}% ${performer.imagePositionY}%` }}
+                  className="sensitive size-full object-cover"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+
+/** How many studios are in the row of cards. */
+const CARD_STUDIOS = 12;
+
+/**
+ * The studios as big landscape cards in a row you swipe along: each a frame
+ * from the studio filling the card, its name large across it and how many
+ * videos it has. Pointing at one lifts it and plays a clip from it; a click
+ * opens it. Who you follow first, then the busiest.
  */
 export function StudiosScene() {
-  const { hoverPreview, discreet, motion } = useAppearance();
-  const osReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const previews = hoverPreview && !discreet;
+  const { hoverPreview, discreet } = useAppearance();
+  const touch = useMediaQuery("(hover: none)");
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const previews = hoverPreview && !discreet && !touch;
   const { data } = useQuery({ queryKey: qk.studios.all, queryFn: fetchStudios });
-  const channels = [...(data?.studios ?? [])]
+  const studios = [...(data?.studios ?? [])]
     .filter(
       (studio) =>
         studio.videoCount > 0 && (studio.frameItemIds.length > 0 || studio.representativeItemId != null),
@@ -143,206 +365,123 @@ export function StudiosScene() {
     .sort(
       (a, b) => Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) || b.videoCount - a.videoCount,
     )
-    .slice(0, CHANNELS);
-  const [tunedId, setTunedId] = useState<number | null>(null);
-  // A random still per studio, picked once per visit.
+    .slice(0, CARD_STUDIOS);
+  // A random still per studio, picked once per visit; its clip is the same video's.
   const [covers] = useState(() => new Map<number, number | null>());
   const coverOf = (studio: StudioSummary) => {
     if (!covers.has(studio.id)) covers.set(studio.id, randomStudioFrame(studio));
     return covers.get(studio.id) ?? null;
   };
-  if (channels.length < 2) return null;
+  const [hovered, setHovered] = useState<number | null>(null);
 
-  const tunedIndex = Math.max(
-    0,
-    channels.findIndex((studio) => studio.id === tunedId),
-  );
-  const tuned = channels[tunedIndex];
-  const tunedCover = coverOf(tuned);
-  // Rolls only when there are enough channels to fill a column, and motion is welcome.
-  const rolling = motion === "full" && !osReducedMotion && channels.length >= 6;
-  const channelNumber = (index: number) => `CH ${String(index + 1).padStart(2, "0")}`;
+  // Swiping, and the arrows for a mouse.
+  const row = useRef<HTMLUListElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const measure = () => {
+    const el = row.current;
+    if (!el) return;
+    setEnds({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [studios.length]);
+  const page = (direction: 1 | -1) => {
+    const el = row.current;
+    if (el) el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduced ? "auto" : "smooth" });
+  };
+
+  if (studios.length < 2) return null;
 
   return (
-    <section className="relative isolate -mx-4 overflow-hidden px-6 py-14 md:-mx-6 md:px-14 md:py-16">
+    <section className="relative isolate -mx-4 overflow-hidden py-16 md:-mx-6 md:py-24">
       <PageRibbon />
-      <div className="mb-8 flex items-center gap-8">
-        <div className="relative z-10 shrink-0 space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 px-6 md:px-14">
+        <div className="space-y-3">
           <Kicker>The studios</Kicker>
           <p className="max-w-2xl text-2xl font-black leading-tight tracking-tight md:text-3xl">
             Irresistible women. <span className="text-primary">Untamed fantasies.</span>
           </p>
-          <p className="max-w-2xl text-muted-foreground">
-            Discover the studios creating seductive performances, breathtaking beauty, and fantasies worth
-            exploring.
-          </p>
+        </div>
+        <div className="flex items-center gap-5">
           <Link
             to="/studios"
-            className="flex w-fit items-center gap-2 pt-1 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground"
+            className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
           >
             All studios
             <ArrowRight className="size-4" />
           </Link>
+          <div className="hidden items-center gap-1 md:flex">
+            {([-1, 1] as const).map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                onClick={() => page(direction)}
+                disabled={direction === -1 ? ends.start : ends.end}
+                aria-label={direction === -1 ? "Previous" : "Next"}
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+              >
+                {direction === -1 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-        {/* The main monitor: the tuned channel, playing. */}
-        {/* The monitor sets the row's height; the wall beside it fills that. */}
-        <div className="rounded-xl bg-[#0b0b0d] p-2 shadow-[0_40px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10">
-          <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-            {tunedCover != null && (
-              <img
-                key={`still-${tuned.id}`}
-                src={studioFrameUrl(tuned, tunedCover)}
-                alt=""
-                className="sensitive animate-fade-in absolute inset-0 size-full object-cover"
-              />
-            )}
-            {previews && tunedCover != null && <PreviewClip key={`clip-${tuned.id}`} itemId={tunedCover} />}
-            <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: SCANLINES }} />
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.6)_100%)]" />
-
-            <span className="absolute left-4 top-4 flex items-center gap-1.5 rounded-sm bg-red-600 px-2 py-0.5 text-[11px] font-black uppercase tracking-widest text-white">
-              <span className="size-1.5 animate-pulse rounded-full bg-white" />
-              Live
-            </span>
-            <span className="absolute right-4 top-4 font-mono text-sm font-bold tracking-widest text-white/80">
-              {channelNumber(tunedIndex)}
-            </span>
-
-            <div
-              key={`caption-${tuned.id}`}
-              className="animate-fade-in absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-gradient-to-t from-black/85 to-transparent p-5 md:p-6"
-            >
-              <div>
-                <p className="text-3xl font-black uppercase tracking-tight text-white md:text-5xl">
-                  {tuned.name}
-                </p>
-                <p className="mt-1 text-sm text-white/70">
-                  {tuned.videoCount} {tuned.videoCount === 1 ? "video" : "videos"}
-                </p>
-              </div>
+      {/* The cards. Room above for a lifted one. */}
+      <ul
+        ref={row}
+        onScroll={measure}
+        onMouseLeave={() => setHovered(null)}
+        className="mt-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-4 pt-3 [scrollbar-width:none] md:mt-12 md:scroll-px-14 md:gap-5 md:px-14"
+      >
+        {studios.map((studio) => {
+          const cover = coverOf(studio);
+          const lit = hovered === studio.id;
+          return (
+            <li key={studio.id} className="w-[82vw] shrink-0 snap-start sm:w-[60vw] md:w-[44vw] lg:w-[34vw] 2xl:w-[28vw]">
               <Link
                 to="/studio/$studioId"
-                params={{ studioId: String(tuned.id) }}
-                className="flex items-center gap-2 rounded-full bg-white px-5 py-2 text-sm font-bold text-black transition-transform hover:scale-[1.04]"
+                params={{ studioId: String(studio.id) }}
+                onMouseEnter={() => setHovered(studio.id)}
+                onFocus={() => setHovered(studio.id)}
+                onBlur={() => setHovered(null)}
+                className={cn(
+                  "group relative block aspect-video overflow-hidden rounded-2xl bg-secondary shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] ring-1 transition-[transform,box-shadow] duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none",
+                  lit ? "-translate-y-1.5 shadow-[0_35px_60px_-20px_rgba(0,0,0,0.95)] ring-white/30" : "ring-white/10",
+                )}
               >
-                Open studio
-                <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* The wall of channels: two columns rolling in opposite directions,
-            left down and right up, inside a window exactly the monitor's
-            height. Each column is drawn twice, so moving by half its height
-            loops without a seam. Hovering a column holds that column still. */}
-        <div className="relative h-[420px] overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_8%,black_92%,transparent)] lg:h-auto">
-          <div
-            className={cn(
-              "grid grid-cols-2 gap-3",
-              rolling ? "absolute inset-0" : "h-full overflow-y-auto scrollbar-hide",
-            )}
-          >
-            {[0, 1].map((column) => {
-              const list = channels
-                .map((studio, index) => ({ studio, index }))
-                .filter((_, position) => position % 2 === column);
-              const track = (copy: number) =>
-                list.map(({ studio, index }) => (
-                  <ChannelTile
-                    key={`${copy}:${studio.id}`}
-                    studio={studio}
-                    cover={coverOf(studio)}
-                    number={channelNumber(index)}
-                    active={studio.id === tuned.id}
-                    copy={copy > 0}
-                    onTune={() => setTunedId(studio.id)}
+                {cover != null && (
+                  <img
+                    src={studioFrameUrl(studio, cover)}
+                    alt=""
+                    loading="lazy"
+                    className="sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
                   />
-                ));
-              return (
-                <div key={column} className="min-w-0">
-                  <div
-                    className={cn(rolling && (column === 0 ? "animate-roll-down" : "animate-roll-up"))}
-                    style={{ "--roll-duration": `${list.length * 5}s` } as React.CSSProperties}
-                  >
-                    {track(0)}
-                    {rolling && track(1)}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+                )}
+                {previews && lit && cover != null && <PreviewClip itemId={cover} />}
+                <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 md:p-6">
+                  <span className="min-w-0">
+                    <span className="sensitive block truncate text-3xl font-black uppercase leading-none tracking-tight text-white md:text-5xl">
+                      {studio.name}
+                    </span>
+                    <span className="mt-2 block text-sm tabular-nums text-white/70">
+                      {studio.videoCount.toLocaleString()} {studio.videoCount === 1 ? "video" : "videos"}
+                    </span>
+                  </span>
+                  {studio.isFollowed && (
+                    <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-primary-foreground">
+                      Following
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
-  );
-}
-
-/**
- * One screen on the control room's wall: a still with scanlines, its name and
- * channel number. Spacing is padding below each tile rather than a gap, so a
- * column drawn twice is exactly twice as tall and its loop has no seam.
- */
-function ChannelTile({
-  studio,
-  cover,
-  number,
-  active,
-  copy,
-  onTune,
-}: {
-  studio: StudioSummary;
-  cover: number | null;
-  number: string;
-  active: boolean;
-  copy: boolean;
-  onTune: () => void;
-}) {
-  return (
-    <div className="pb-3" aria-hidden={copy || undefined}>
-      <Link
-        to="/studio/$studioId"
-        params={{ studioId: String(studio.id) }}
-        tabIndex={copy ? -1 : undefined}
-        onMouseEnter={onTune}
-        onFocus={onTune}
-        className={cn(
-          "group block rounded-lg bg-[#0b0b0d] p-1.5 ring-1 transition-all duration-200",
-          active ? "ring-primary" : "ring-white/10 hover:ring-white/30",
-        )}
-      >
-        <span className="relative block aspect-video overflow-hidden rounded-md bg-black">
-          {cover != null && (
-            <img
-              src={studioFrameUrl(studio, cover)}
-              alt=""
-              loading="lazy"
-              className={cn(
-                "sensitive size-full object-cover transition-all duration-300",
-                active ? "brightness-100" : "brightness-50 saturate-50 group-hover:brightness-90",
-              )}
-            />
-          )}
-          <span className="pointer-events-none absolute inset-0" style={{ backgroundImage: SCANLINES }} />
-          {active && (
-            <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500 shadow-[0_0_6px_#ef4444]" />
-          )}
-        </span>
-        <span className="flex items-baseline justify-between gap-2 px-1 pb-0.5 pt-1.5">
-          <span
-            className={cn(
-              "truncate text-xs font-bold uppercase tracking-wide",
-              active ? "text-primary" : "text-foreground/70",
-            )}
-          >
-            {studio.name}
-          </span>
-          <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{number}</span>
-        </span>
-      </Link>
-    </div>
   );
 }

@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { ClearContinueWatching } from "@/components/ClearContinueWatching";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
-import { StudiosScene } from "@/components/home/LibraryScenes";
+import { CastScene } from "@/components/home/LibraryScenes";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { PageScope } from "@/lib/appearance";
@@ -95,7 +95,7 @@ export function HomePage() {
             onOpen={openItem}
             resumeAction={<ClearContinueWatching />}
           />
-          <StudiosScene />
+          <CastScene onOpen={openItem} />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">
             <EndCard

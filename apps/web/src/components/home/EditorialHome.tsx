@@ -77,8 +77,10 @@ export function EditorialHome({
 
   const [lead] = take(featured.length ? featured : dailyPick ? [dailyPick] : justAdded, 1);
   const resume = take(continueWatching, 6);
-  const fresh = take(newForYou, 5);
-  const credits = take(justAdded, 7);
+  // What's new: the newest in the whole library, whoever is in it. Ones from
+  // who you follow are only marked, not given the row.
+  const fresh = take(justAdded, NEW_ARRIVALS);
+  const followedIds = new Set(newForYou.map((item) => item.id));
   // What "Because you watched" builds on: a video you have played, finished or not.
   // Any of them, picked at random once per visit: always the newest made the
   // row the same every time. The seed is fixed for the visit, so the pick
@@ -131,17 +133,17 @@ export function EditorialHome({
       )}
       {fresh.length > 0 && (
         <Reveal>
-          <NewArrivals items={fresh} preview={previews} onOpen={onOpen} />
+          <NewArrivals
+            items={fresh}
+            followedIds={followedIds}
+            preview={previews}
+            onOpen={onOpen}
+          />
         </Reveal>
       )}
       <Reveal>
-        <MoodPicker tags={tags} onOpen={onOpen} preview={previews} />
+        <MoodPicker tags={tags} onOpen={onOpen} />
       </Reveal>
-      {credits.length > 0 && (
-        <Reveal>
-          <Credits items={credits} onOpen={onOpen} preview={previews} />
-        </Reveal>
-      )}
     </div>
   );
 }
@@ -748,170 +750,176 @@ function KeepWatching({
   );
 }
 
-/** Where each still in the fanned hand sits, from the back to the front. */
-const FAN = [
-  "left-[2%] top-[18%] w-[46%] -rotate-[7deg]",
-  "left-[16%] top-[4%] w-[48%] -rotate-[2deg]",
-  "left-[34%] top-[14%] w-[50%] rotate-[3deg]",
-  "left-[50%] top-[2%] w-[46%] rotate-[8deg]",
-  "left-[24%] top-[34%] w-[52%] rotate-0",
-];
+/** How many videos New arrivals ranks. */
+const NEW_ARRIVALS = 10;
 
-/** Scene three: what's new, as a hand of stills fanned out beside huge outlined type. */
+/**
+ * Scene three: what's new — the newest in the whole library — as a top-ten
+ * chart: equal stills in one row you swipe along, newest first, each with a huge outlined
+ * number over its corner and its title underneath. Nothing overlaps another
+ * video, and the order reads at a glance.
+ */
 function NewArrivals({
   items,
+  followedIds,
   preview,
   onOpen,
 }: {
   items: MediaCardItem[];
+  /** Of `items`, the ones from who you follow: marked under their title. */
+  followedIds: Set<number>;
   preview: boolean;
   onOpen: Open;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const touch = useMediaQuery("(hover: none)");
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const row = useRef<HTMLOListElement>(null);
+  // Whether there's more to either side, for the arrows.
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const measure = () => {
+    const el = row.current;
+    if (!el) return;
+    setEnds({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [items.length]);
+  // A page at a time: most of what's on screen, so one still stays in view
+  // to keep your place.
+  const page = (direction: 1 | -1) => {
+    const el = row.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduced ? "auto" : "smooth" });
+  };
   return (
-    <section className="relative overflow-hidden pt-16 pb-6 md:pt-24 md:pb-8">
+    <section className="relative overflow-hidden pt-16 pb-10 md:pt-24 md:pb-14">
       {/* The word itself, enormous and hollow, behind everything. */}
       <p
         aria-hidden
-        className="touch-hidden pointer-events-none absolute -left-4 top-6 select-none text-[22vw] font-black uppercase leading-none tracking-tighter opacity-20 md:text-[16vw]"
+        className="touch-hidden pointer-events-none absolute left-4 top-6 md:left-8 select-none text-[22vw] font-black uppercase leading-none tracking-tighter opacity-20 md:text-[16vw]"
         style={{ WebkitTextStroke: "2px var(--foreground)", color: "transparent" }}
       >
         New
       </p>
 
-      <div className="relative grid grid-cols-[minmax(0,1fr)] items-center gap-12 px-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:px-14">
-        <div className="space-y-4">
-          <Chapter label="Just in" />
-          <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
-            New from <span className="text-primary">who you follow</span>
-          </h2>
-          <p className="max-w-sm text-muted-foreground">
-            {hovered !== null ? (
-              <span className="sensitive font-semibold text-foreground">{items[hovered].title}</span>
-            ) : (
-              <>
-                <span className="hidden md:inline">Hover a still to see what it is. Click to open it.</span>
-                <span className="md:hidden">Tap a still to open it.</span>
-              </>
-            )}
-          </p>
-          <Link
-            to="/feed"
-            className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
-          >
-            Open the feed
-            <ArrowRight className="size-4" />
-          </Link>
-        </div>
-
-        <div className="relative aspect-[2/1]">
-          {items.map((item, index) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onOpen(item.id, false)}
-              onMouseEnter={() => setHovered(index)}
-              onMouseLeave={() => setHovered(null)}
-              className={cn(
-                "absolute aspect-video overflow-hidden rounded-sm shadow-[0_30px_60px_-15px_rgba(0,0,0,0.85)] transition-all duration-500 ease-out",
-                FAN[index % FAN.length],
-                hovered === index ? "z-20 !rotate-0 scale-110" : "z-0",
-                hovered !== null && hovered !== index && "opacity-50",
-              )}
-              style={{ zIndex: hovered === index ? 20 : index }}
+      <div className="relative px-6 md:px-14">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-4">
+            <Chapter label="Just in" />
+            <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
+              New in <span className="text-primary">your library</span>
+            </h2>
+          </div>
+          <div className="flex items-center gap-5">
+            <Link
+              to="/browse"
+              search={{}}
+              className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
             >
-              <Backdrop item={item} />
-              {preview && hovered === index && <PreviewClip itemId={item.id} />}
-            </button>
-          ))}
+              See everything new
+              <ArrowRight className="size-4" />
+            </Link>
+            {/* For a mouse; a trackpad or a finger just swipes. */}
+            <div className="hidden items-center gap-1 md:flex">
+              <button
+                type="button"
+                onClick={() => page(-1)}
+                disabled={ends.start}
+                aria-label="Previous"
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => page(1)}
+                disabled={ends.end}
+                aria-label="Next"
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+              >
+                <ChevronRight className="size-5" />
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
-  );
-}
 
-/** Scene five: just added, rolled like closing credits; a hovered title's clip plays behind. */
-function Credits({ items, onOpen, preview }: { items: MediaCardItem[]; onOpen: Open; preview: boolean }) {
-  // The title under the pointer: its clip plays behind the credits.
-  const [hovered, setHovered] = useState<MediaCardItem | null>(null);
-  return (
-    <section className="relative overflow-hidden pt-14 pb-20 md:pt-16 md:pb-28">
-      {/* Where this scene begins: a hairline of the accent, fading out at both ends. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute left-1/2 top-0 z-10 h-px w-2/3 -translate-x-1/2 bg-gradient-to-r from-transparent via-primary/60 to-transparent"
-      />
-      {/* Keyed by the hovered video, so moving between titles fades one
-          clip out and the next one in rather than swapping in place. */}
-      {hovered && (
-        <div key={hovered.id} className="animate-fade-in pointer-events-none absolute inset-0 opacity-50">
-          <Backdrop item={hovered} size="large" />
-          {preview && <PreviewClip itemId={hovered.id} />}
-        </div>
-      )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background via-background/60 to-background" />
-      {/* The word itself, enormous and hollow, barely there behind the list. */}
-      <p
-        aria-hidden
-        className={cn(
-          "touch-hidden pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap text-[15vw] font-black uppercase leading-none tracking-tighter transition-opacity duration-500 md:text-[12vw]",
-          // Out of the way while a hovered title plays behind the credits.
-          hovered ? "opacity-0" : "opacity-[0.18]",
-        )}
-        style={{ WebkitTextStroke: "2px var(--primary)", color: "transparent" }}
-      >
-        Just added
-      </p>
-
-      <div className="relative mx-auto max-w-2xl px-6 text-center">
-        <CreditList items={items} onOpen={onOpen} onHover={setHovered} />
-      </div>
-    </section>
-  );
-}
-
-/** The credits themselves. */
-function CreditList({
-  items,
-  onOpen,
-  onHover,
-}: {
-  items: MediaCardItem[];
-  onOpen: Open;
-  onHover: React.Dispatch<React.SetStateAction<MediaCardItem | null>>;
-}) {
-  return (
-    <ol>
-      {items.map((item, index) => (
-        <li
-          key={item.id}
-          className="pb-7"
-          onMouseEnter={() => onHover(item)}
-          onMouseLeave={() => onHover((current) => (current?.id === item.id ? null : current))}
+        {/* The chart: one row, swiped along, snapping to each still. */}
+        <ol
+          ref={row}
+          onScroll={measure}
+          className="-mx-6 mt-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 pt-2 scrollbar-hide md:-mx-14 md:mt-12 md:scroll-px-14 md:gap-5 md:px-14"
+          onMouseLeave={() => setHovered(null)}
         >
-          {/* A small ornament between entries, as on a credits roll. */}
-          {index > 0 && (
-            <span aria-hidden className="mb-7 block text-xs text-primary/60">
-              ✦
-            </span>
-          )}
-          <button type="button" onClick={() => onOpen(item.id, false)} className="group w-full">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.3em] text-primary/90">
-              {item.studio ?? item.releaseDate?.slice(0, 4) ?? "\u00a0"}
-            </span>
-            <span className="sensitive mt-1 block text-2xl font-bold tracking-tight transition-colors group-hover:text-primary md:text-3xl">
-              {item.title}
-            </span>
-          </button>
-          {item.performers && item.performers.length > 0 && (
-            <p className="sensitive mt-1 text-sm italic text-foreground/85">
-              <span className="text-muted-foreground">starring</span>{" "}
-              <PerformerLinks performers={item.performers} max={3} />
-            </p>
-          )}
-        </li>
-      ))}
-    </ol>
+          {items.map((item, index) => {
+            const lit = hovered === index;
+            const meta = [item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join(" · ");
+            return (
+              <li key={item.id} className="w-[82vw] shrink-0 snap-start pl-7 sm:w-[55vw] md:w-[38vw] md:pl-8 lg:w-[29vw] 2xl:w-[24vw]">
+                <button
+                  type="button"
+                  onClick={() => onOpen(item.id, false)}
+                  onMouseEnter={() => setHovered(index)}
+                  onFocus={() => setHovered(index)}
+                  onBlur={() => setHovered(null)}
+                  aria-label={`${index + 1}. ${item.title}`}
+                  className="group block w-full text-left focus-visible:outline-none"
+                >
+                  <span className="relative block">
+                    {/* The place in the chart, hollow and quiet, half over the left edge. */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "pointer-events-none absolute -left-7 top-1/2 z-10 -translate-y-1/2 select-none font-black leading-none tracking-tighter transition-colors duration-300 md:-left-8",
+                        // Two digits take a size down, so "10" doesn't swallow its still.
+                        index >= 9 ? "text-[3.75rem] tracking-[-0.08em] md:text-[4.5rem]" : "text-[4.5rem] md:text-[5.5rem]",
+                        // Lit: still hollow, just outlined in the accent.
+                        lit ? "text-transparent" : "text-background/50",
+                      )}
+                      style={{
+                        WebkitTextStroke: lit ? "2px var(--primary)" : "1.5px color-mix(in oklch, var(--foreground) 40%, transparent)",
+                      }}
+                    >
+                      {index + 1}
+                    </span>
+                    <span
+                      className={cn(
+                        "relative block aspect-video overflow-hidden rounded-sm bg-secondary shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] transition-[transform,opacity] duration-500 ease-out group-focus-visible:ring-2 group-focus-visible:ring-primary",
+                        lit && "-translate-y-1",
+                        hovered !== null && !lit && "opacity-60",
+                      )}
+                    >
+                      <Backdrop
+                        item={item}
+                        className="transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
+                      />
+                      {preview && lit && !touch && <PreviewClip itemId={item.id} />}
+                    </span>
+                  </span>
+                  <span className="mt-4 block space-y-0.5 pl-6 md:pl-7">
+                    <span
+                      className={cn(
+                        "sensitive line-clamp-2 block text-sm font-bold leading-snug transition-colors md:text-base",
+                        lit ? "text-foreground" : "text-foreground/80",
+                      )}
+                    >
+                      {item.title}
+                    </span>
+                    {(meta || followedIds.has(item.id)) && (
+                      <span className="sensitive block truncate text-xs text-muted-foreground">
+                        {[followedIds.has(item.id) && "Who you follow", meta].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -928,17 +936,28 @@ function StillWall({ items }: { items: MediaCardItem[] }) {
     return true;
   });
   if (stills.length < 4) return null;
-  // Enough to fill the wall, repeating the few there are if need be.
-  const wall = Array.from({ length: 18 }, (_, i) => stills[i % stills.length]);
+  // Four rows of eight, each taking the next stills in turn, repeating the
+  // few there are if need be.
+  const rows = [0, 1, 2, 3].map((row) => Array.from({ length: 8 }, (_, i) => stills[(row * 8 + i) % stills.length]));
   return (
     <div
       aria-hidden
       className="touch-hidden pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_80%_at_50%_50%,black_20%,transparent_75%)]"
     >
-      <div className="absolute -inset-x-[10%] -inset-y-1/2 grid -rotate-6 grid-cols-6 gap-3 opacity-30 blur-[2px]">
-        {wall.map((item, index) => (
-          <div key={index} className="relative aspect-video overflow-hidden rounded-sm">
-            <Backdrop item={item} />
+      {/* The wall, tilted; each row slides one way, the next the other. */}
+      <div className="absolute -inset-x-[10%] top-1/2 flex -translate-y-1/2 -rotate-6 flex-col gap-3 opacity-30 blur-[2px]">
+        {rows.map((row, rowIndex) => (
+          <div
+            key={rowIndex}
+            className={cn("flex w-max gap-3", rowIndex % 2 === 0 ? "animate-strip-left" : "animate-strip-right")}
+            style={{ "--strip-duration": `${80 + rowIndex * 15}s` } as React.CSSProperties}
+          >
+            {/* Twice over, for a seamless loop. */}
+            {[...row, ...row].map((item, index) => (
+              <div key={index} className="relative aspect-video w-[clamp(180px,17vw,340px)] shrink-0 overflow-hidden rounded-sm">
+                <Backdrop item={item} />
+              </div>
+            ))}
           </div>
         ))}
       </div>
