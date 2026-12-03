@@ -42,6 +42,8 @@ beforeEach(async () => {
   await signInOtherProfile(`${SECRET} Housemate`);
   const created = await call(owner, "POST", "/api/collections", { name: `${SECRET} Collection`, type: "manual" });
   expect(created.statusCode).toBe(201);
+  const category = await call(owner, "POST", "/api/categories", { label: `${SECRET} Category` });
+  expect(category.statusCode).toBe(200);
 });
 
 function call(cookie: string | null, method: string, url: string, payload?: unknown) {
@@ -171,7 +173,8 @@ describe("signing in with the decoy", () => {
       // A locked vault answers 403 for every profile, decoy or not.
       const expected = route.url === "/api/vault/items" ? 403 : 200;
       if (res.statusCode !== expected) broken.push(`${route.url} -> ${res.statusCode}`);
-      if (res.body.includes(SECRET)) leaks.push(`${route.url}: ${res.body.slice(0, 200)}`);
+      // Lowercased too: category slugs carry the name that way.
+      if (res.body.toLowerCase().includes(SECRET.toLowerCase())) leaks.push(`${route.url}: ${res.body.slice(0, 200)}`);
     }
     for (const url of ["/api/tiers/performer", "/api/tiers/video", "/api/search/suggestions?q=Zqx", "/api/media-items?search=Zqx"]) {
       const res = await call(cookie, "GET", url);

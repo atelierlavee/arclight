@@ -265,6 +265,10 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   "GET /api/studios": { studios: [] },
   "GET /api/tags": { tags: [] },
   "GET /api/collections": { collections: [] },
+  // Both list every category (label or slug), even ones with no visible
+  // video, so a decoy would see the owner's categories on the home page.
+  "GET /api/categories": { categories: [] },
+  "GET /api/kinds": { kinds: [] },
   // "Switch profile" in the menu: a no-op, so it neither errors (which would
   // look odd) nor reaches the real picker. The app simply stays put.
   "POST /api/profiles/deselect": { ok: true },
