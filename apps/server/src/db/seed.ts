@@ -45,14 +45,15 @@ export async function seed(): Promise<void> {
 }
 
 /**
- * The three categories the app ships with. Seeded rather than hardcoded so
- * they can be edited or removed later; only inserted when absent, so renaming
- * "Videos" doesn't get undone on the next boot.
+ * The categories the app ships with. Seeded rather than hardcoded so they can
+ * be edited or removed later; only inserted when absent, so renaming one
+ * doesn't get undone on the next boot. The first is where videos go when
+ * their studio names no category (library/studioCategory.ts).
  *
  * Seeding only ever runs on an empty table. `onConflictDoNothing` guards the
- * slug alone, which wasn't enough: creating a category named "Movies" picks
- * the slug `movies`, the seeded `movie` doesn't collide with it, and the next
- * boot re-added a second tile with the identical label. Once any category
+ * slug alone, which wasn't enough: back when "Movies" was seeded as `movie`,
+ * creating a category named "Movies" picked the slug `movies`, which didn't
+ * collide, and the next boot re-added a second tile with the identical label. Once any category
  * exists the set is the user's to manage, and re-asserting defaults into it
  * can only fight them.
  *
@@ -75,9 +76,12 @@ export async function seedCategories(): Promise<void> {
   }
 
   await db.insert(categories).values([
-    { slug: "video", label: "Videos", position: 0 },
-    { slug: "movie", label: "Movies", position: 1 },
-    { slug: "series", label: "Series", position: 2 },
+    { slug: "glamour", label: "Glamour", position: 0 },
+    { slug: "cinematic", label: "Cinematic", position: 1 },
+    { slug: "hardcore", label: "Hardcore", position: 2 },
+    { slug: "raw", label: "Raw", position: 3 },
+    { slug: "amateur", label: "Amateur", position: 4 },
+    { slug: "classics", label: "Classics", position: 5 },
   ]);
   await markSeeded();
 }

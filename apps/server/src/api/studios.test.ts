@@ -217,26 +217,28 @@ describe("a studio's default category", () => {
     app.inject({ method: "PATCH", url: `/api/studios/${id}`, headers: { cookie }, payload: body });
   const kindOf = async (id: number) =>
     (await db.select({ kind: mediaItems.kind }).from(mediaItems).where(eq(mediaItems.id, id)))[0].kind;
-  const makeCategory = async (slug: string, position: number) =>
-    (await db.insert(categories).values({ slug, label: slug, position }).returning())[0].id;
+  // Seeded ones, but not the first: that is where unfiled videos already go,
+  // so filing into it would prove nothing.
+  const categoryId = async (slug: string) =>
+    (await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, slug)))[0].id;
 
   it("files the studio's videos there, but not one filed by hand", async () => {
-    const glamour = await makeCategory("glamour", 50);
+    const cinematic = await categoryId("cinematic");
     const studio = await makeStudio("X-Art");
     const auto = await makeItem(libraryId, { title: "Auto", studioId: studio });
     const byHand = await makeItem(libraryId, { title: "Mine", studioId: studio });
-    await db.update(mediaItems).set({ kind: "movie", kindSource: "user" }).where(eq(mediaItems.id, byHand));
+    await db.update(mediaItems).set({ kind: "raw", kindSource: "user" }).where(eq(mediaItems.id, byHand));
 
-    const res = await patch(studio, { defaultCategoryId: glamour });
+    const res = await patch(studio, { defaultCategoryId: cinematic });
     expect(res.statusCode).toBe(200);
     expect(res.json().refiled).toBe(1);
-    expect(await kindOf(auto)).toBe("glamour");
-    expect(await kindOf(byHand)).toBe("movie");
-    expect((await get(`/api/studios/${studio}`)).json().defaultCategoryId).toBe(glamour);
+    expect(await kindOf(auto)).toBe("cinematic");
+    expect(await kindOf(byHand)).toBe("raw");
+    expect((await get(`/api/studios/${studio}`)).json().defaultCategoryId).toBe(cinematic);
   });
 
   it("lets a site without one take its network's", async () => {
-    const hardcore = await makeCategory("hardcore", 50);
+    const hardcore = await categoryId("hardcore");
     const network = await makeStudio("Vixen Media");
     const site = await makeStudio("Blacked");
     await patch(site, { parentId: network });
@@ -253,9 +255,9 @@ describe("a studio's default category", () => {
   });
 
   it("files an item into its new studio's category when you change the studio", async () => {
-    const glamour = await makeCategory("glamour", 50);
+    const cinematic = await categoryId("cinematic");
     const studio = await makeStudio("X-Art");
-    await patch(studio, { defaultCategoryId: glamour });
+    await patch(studio, { defaultCategoryId: cinematic });
     const item = await makeItem(libraryId, { title: "Loose" });
 
     const res = await app.inject({
@@ -265,6 +267,6 @@ describe("a studio's default category", () => {
       payload: { studio: "X-Art" },
     });
     expect(res.statusCode).toBe(200);
-    expect(await kindOf(item)).toBe("glamour");
+    expect(await kindOf(item)).toBe("cinematic");
   });
 });

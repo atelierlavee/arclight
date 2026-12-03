@@ -312,19 +312,22 @@ describe("tags", () => {
 });
 
 describe("categories", () => {
-  it("ships with the three defaults", async () => {
+  it("ships with the defaults", async () => {
     const body = (await get("/api/categories")).json();
     expect(body.categories.map((c: { slug: string }) => c.slug)).toEqual([
-      "video",
-      "movie",
-      "series",
+      "glamour",
+      "cinematic",
+      "hardcore",
+      "raw",
+      "amateur",
+      "classics",
     ]);
   });
 
   it("refuses a duplicate name regardless of case", async () => {
-    // "Movies" already exists as a default, and differing only by case is
+    // "Cinematic" already exists as a default, and differing only by case is
     // exactly how a second, identical-looking tile appeared before this check.
-    expect((await send("POST", "/api/categories", { label: "movies" })).statusCode).toBe(409);
+    expect((await send("POST", "/api/categories", { label: "CINEMATIC" })).statusCode).toBe(409);
 
     expect((await send("POST", "/api/categories", { label: "Shorts" })).statusCode).toBe(200);
     expect((await send("POST", "/api/categories", { label: "sHoRtS" })).statusCode).toBe(409);
@@ -334,27 +337,29 @@ describe("categories", () => {
     // `kind` defaults to "video" and nothing ever changes it for a photo, so
     // counting by kind alone reported every still in the library as a video —
     // 970 of them against 15 real videos.
-    await makeItem(libraryId, { title: "A real video", kind: "video" });
-    await makePhoto(libraryId, "a still");
+    await makeItem(libraryId, { title: "A real video", kind: "glamour" });
+    // Give the still the same kind, as the column default once did by accident.
+    const still = await makePhoto(libraryId, "a still");
+    await db.update(mediaItems).set({ kind: "glamour" }).where(eq(mediaItems.id, still));
 
-    const video = (await get("/api/categories")).json().categories.find(
-      (c: { slug: string }) => c.slug === "video"
+    const glamour = (await get("/api/categories")).json().categories.find(
+      (c: { slug: string }) => c.slug === "glamour"
     );
-    expect(video.total).toBe(1);
+    expect(glamour.total).toBe(1);
   });
 
   it("moves items to another category rather than deleting them", async () => {
-    const item = await makeItem(libraryId, { title: "X", kind: "movie" });
-    const movie = (await get("/api/categories")).json().categories.find(
-      (c: { slug: string }) => c.slug === "movie"
+    const item = await makeItem(libraryId, { title: "X", kind: "cinematic" });
+    const cinematic = (await get("/api/categories")).json().categories.find(
+      (c: { slug: string }) => c.slug === "cinematic"
     );
-    const res = await send("DELETE", `/api/categories/${movie.id}`);
+    const res = await send("DELETE", `/api/categories/${cinematic.id}`);
     expect(res.json().movedCount).toBe(1);
     expect((await get(`/api/media-items/${item}`)).statusCode).toBe(200);
   });
 
   it("lets you delete every category, leaving items where they were", async () => {
-    const item = await makeItem(libraryId, { title: "X", kind: "movie" });
+    const item = await makeItem(libraryId, { title: "X", kind: "cinematic" });
     const all = (await get("/api/categories")).json().categories as { id: number }[];
     for (const category of all) {
       expect((await send("DELETE", `/api/categories/${category.id}`)).statusCode).toBe(200);
@@ -368,7 +373,7 @@ describe("categories", () => {
     await db.delete(categories);
     await db.delete(appSettings).where(eq(appSettings.key, "categories_seeded"));
     await seedCategories(); // first run: nothing exists and nothing was ever seeded
-    expect((await get("/api/categories")).json().categories).toHaveLength(3);
+    expect((await get("/api/categories")).json().categories).toHaveLength(6);
 
     await db.delete(categories);
     await seedCategories(); // a later boot: empty because you emptied it

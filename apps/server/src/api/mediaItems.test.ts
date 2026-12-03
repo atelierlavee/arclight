@@ -338,7 +338,7 @@ describe("PATCH /api/media-items/:id", () => {
 
   it("accepts a category that does exist", async () => {
     const id = await makeItem(libraryId);
-    expect((await patch(id, { kind: "movie" })).statusCode).toBe(200);
+    expect((await patch(id, { kind: "cinematic" })).statusCode).toBe(200);
   });
 
   it("refuses to make an item its own parent", async () => {
