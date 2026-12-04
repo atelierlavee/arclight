@@ -152,3 +152,29 @@ export async function moveBackToInbox(itemId: number): Promise<void> {
   });
   if (!res.ok) throw await failure(res, "Could not move it back to the Inbox");
 }
+
+/** A studio on StashDB, to link one of ours to. */
+export type StashDbStudio = {
+  id: string;
+  name: string;
+  /** Its network, to tell apart studios with similar names. */
+  parent: string | null;
+  image: string | null;
+  url: string | null;
+};
+
+export async function searchStashDbStudios(term: string): Promise<StashDbStudio[]> {
+  const res = await fetch(`/api/stashdb/studios?q=${encodeURIComponent(term)}`);
+  if (!res.ok) throw await failure(res, "StashDB lookup failed");
+  return (await res.json()).studios;
+}
+
+/** Links a studio to its StashDB entry, or unlinks it with null. */
+export async function linkStashDbStudio(studioId: number, stashdbId: string | null): Promise<void> {
+  const res = await fetch(`/api/studios/${studioId}/stashdb`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stashdbId }),
+  });
+  if (!res.ok) throw await failure(res, "Could not link the studio");
+}

@@ -64,6 +64,8 @@ export type StudioDetail = {
   origin: "scanner" | "user";
   /** The home tile its videos are filed under; null defers to its network. */
   defaultCategoryId: number | null;
+  /** The StashDB studio it is linked to, or null. */
+  stashdbId: string | null;
   parent: StudioRef | null;
   /** Its direct sites. */
   sites: StudioRef[];

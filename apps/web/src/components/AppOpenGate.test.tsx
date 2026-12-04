@@ -87,20 +87,34 @@ describe("panic key and auto-lock", () => {
   }
   const esc = () => fireEvent.keyDown(window, { key: "Escape" });
 
-  it("locks on Escape twice, with a neutral tab and the server told", async () => {
+  it("covers the app on Escape twice, with the server told, until its icon is held down", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notes: null, city: null }) }));
     await unlockedGate();
-    document.title = "Main Event · Arc Light";
     esc();
     expect(screen.getByText("Private library")).toBeInTheDocument();
     esc();
-    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    // The cover app (a notebook, with no disguise chosen), not a lock screen.
+    expect(await screen.findByText("Groceries")).toBeInTheDocument();
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
     expect(document.title).toBe("Notes");
     expect(lockPrivacy).toHaveBeenCalled();
 
+    // A tap on the icon does nothing; holding it for three seconds reveals.
+    const icon = document.querySelector("header img")!;
+    fireEvent.pointerDown(icon);
+    fireEvent.pointerUp(icon);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.pointerDown(icon);
+    act(() => vi.advanceTimersByTime(2900));
+    expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(200));
+    vi.useRealTimers();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
     await screen.findByText("Private library");
-    expect(document.title).toBe("Main Event · Arc Light");
+    expect(document.title).toBe("Arc Light");
+    vi.unstubAllGlobals();
   });
 
   it("signs out on the panic key when there is nothing to lock behind", async () => {

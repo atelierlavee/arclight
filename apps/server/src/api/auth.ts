@@ -13,6 +13,19 @@ import { accountPasswordOk, proveIdentity } from "../auth/profileProof.js";
 import { serialized } from "../auth/serialize.js";
 import { clearResetCode, consumeResetCode, issueResetCode } from "../auth/resetCode.js";
 import { generateTotpSecret, totpUri, verifyTotp } from "../auth/totp.js";
+import { getDisguise } from "../library/disguise.js";
+
+/** The disguise as the status carries it, or nothing at all when there is none. */
+async function tabLook(): Promise<{ tab?: { kind: string; name?: string } }> {
+  const disguise = await getDisguise();
+  if (disguise.kind === "none") return {};
+  return {
+    tab: {
+      kind: disguise.kind,
+      ...(disguise.kind === "custom" ? { name: disguise.customName } : {}),
+    },
+  };
+}
 import {
   autoSelectProfile,
   createSession,
@@ -151,6 +164,15 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       profile,
       recovery,
       privateViewing: request.user?.privateViewing ?? false,
+      // A decoy session (auth/decoy.ts) is shown the device's cover app, if
+      // it has a disguise, instead of an empty library. Only ever present on
+      // a decoy session, so a real one's answer is unchanged.
+      ...(request.profile?.isDecoy ? { cover: true } : {}),
+      // How the tab and the sign-in, lock and cover screens present the app
+      // (library/disguise.ts). Here because every screen asks for this,
+      // before sign-in too, and a new device has to be disguised from its
+      // first page.
+      ...(await tabLook()),
     };
   });
 

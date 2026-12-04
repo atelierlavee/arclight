@@ -463,6 +463,20 @@
       "when": 1796121686820,
       "tag": "0065_stashdb_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796307776404,
+      "tag": "0066_stashdb_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796309956162,
+      "tag": "0067_stashdb_cast",
+      "breakpoints": true
     }
   ]
 }

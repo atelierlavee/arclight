@@ -185,6 +185,8 @@ function Launcher({
       { key: "tags", label: "Tags", group: "Library", keywords: "categories", link: { to: "/tags" } },
       { key: "performers", label: "Performers", group: "Library", keywords: "people cast", link: { to: "/performers" } },
       { key: "studios", label: "Studios", group: "Library", keywords: "networks sites", link: { to: "/studios" } },
+      { key: "releases", label: "Release calendar", group: "Library", keywords: "upcoming new stashdb scenes calendar", link: { to: "/releases" } },
+      { key: "wanted", label: "Wanted", group: "Library", keywords: "missing stashdb scenes don't have collect", link: { to: "/wanted" } },
       { key: "favourites", label: "Favourites", group: "Library", keywords: "favorites liked hearts", link: { to: "/browse", search: { favorite: "true" } } },
       { key: "unwatched", label: "Unwatched", group: "Library", keywords: "not seen new", link: { to: "/browse", search: { watched: "false" } } },
 
@@ -234,6 +236,7 @@ function Launcher({
       { key: "help", label: "Help & shortcuts", group: "Do", keywords: "keyboard keys", link: { to: "/help" } },
 
       { key: "settings-personal", label: "Personal", group: "Settings", keywords: "account profile password", link: { to: "/settings", search: { tab: "personal" } } },
+      { key: "settings-disguise", label: "Disguise", group: "Settings", keywords: "decoy panic hide lock cover fake", link: { to: "/settings", search: { tab: "disguise" } } },
       isOwner && { key: "settings-library", label: "Library settings", group: "Settings", keywords: "folders health", link: { to: "/settings", search: { tab: "library" } } },
       isOwner && { key: "settings-backup", label: "Backup & data", group: "Settings", keywords: "restore export", link: { to: "/settings", search: { tab: "backup" } } },
       isOwner && { key: "settings-network", label: "Network", group: "Settings", keywords: "lan remote", link: { to: "/settings", search: { tab: "network" } } },

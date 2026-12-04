@@ -30,6 +30,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
 import { AlbumRow } from "@/components/AlbumRow";
+import { PerformerWanted } from "@/components/PerformerWanted";
 import { PerformerCareer } from "@/components/PerformerCareer";
 import { PerformerSeries } from "@/components/PerformerSeries";
 import { fetchSeries } from "@/lib/seriesApi";
@@ -1280,6 +1281,8 @@ export function PerformerPage() {
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
+
+            <PerformerWanted performerId={performer.id} />
 
             <AlbumRow performer={performer.name} />
           </div>

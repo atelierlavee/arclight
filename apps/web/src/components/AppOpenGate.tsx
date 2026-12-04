@@ -13,8 +13,30 @@ import { logout } from "@/lib/authApi";
 import { pauseEverything, useLockTriggers, useNeutralTab } from "@/lib/autoLock";
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
+import { DEFAULT_COVER, useDisguise } from "@/lib/disguise";
+import { useProfile } from "@/lib/profile";
+import { CoverApp } from "./cover/CoverApp";
 
 const UNLOCK_KEY = "media-server:app-open-unlocked";
+/** Set by the panic key: the cover app is up, until its icon is held down. */
+const COVERED_KEY = "media-server:app-covered";
+
+function readCovered(): boolean {
+  try {
+    return window.sessionStorage.getItem(pkey(COVERED_KEY)) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeCovered(on: boolean): void {
+  try {
+    if (on) window.sessionStorage.setItem(pkey(COVERED_KEY), "true");
+    else window.sessionStorage.removeItem(pkey(COVERED_KEY));
+  } catch {
+    // Without storage the cover still holds until the tab reloads.
+  }
+}
 
 function readUnlocked(): boolean {
   try {
@@ -34,6 +56,11 @@ export function clearAppOpenUnlock(): void {
 
 export function AppOpenGate({ children }: { children: React.ReactNode }) {
   const [unlocked, setUnlocked] = useState(readUnlocked);
+  const [covered, setCovered] = useState(readCovered);
+  const { profile } = useProfile();
+  // With a disguise set, the lock screen wears it: its name and icon, no logo.
+  const disguise = useDisguise();
+  const disguised = disguise.id !== "none";
   const privacy = useQuery({ queryKey: qk.privacy, queryFn: fetchPrivacyStatus });
   const passkeys = useOwnPasskeys();
   const guarded = Boolean(privacy.data?.hasPassword) || (passkeys.data?.length ?? 0) > 0;
@@ -56,6 +83,12 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
       }
       clearAppOpenUnlock();
       setUnlocked(false);
+      // The panic key puts up the cover app, not a screen that says "Unlock":
+      // what's on screen should be the disguise, not a door.
+      if (panic) {
+        writeCovered(true);
+        setCovered(true);
+      }
       void lockPrivacy();
     },
     [guarded],
@@ -101,22 +134,43 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
 
   if (showing) return <>{children}</>;
 
+  if (covered) {
+    return (
+      <CoverApp
+        disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
+        person={{ name: profile?.name ?? "", color: profile?.color ?? "#71717a" }}
+        onReveal={() => {
+          writeCovered(false);
+          setCovered(false);
+        }}
+        onSignOut={() => {
+          writeCovered(false);
+          void logout()
+            .catch(() => {})
+            .finally(() => window.location.assign("/"));
+        }}
+      />
+    );
+  }
+
   return (
     <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6">
-      <AuthBackdrop />
+      {!disguised && <AuthBackdrop />}
       <div className="relative w-full max-w-sm animate-fade-in space-y-6 rounded-2xl border border-white/10 bg-white/[0.035] p-7 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:p-8">
-        <span
-          aria-hidden
-          className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ff2d95]/70 to-transparent"
-        />
-        <BrandLogo size="md" />
+        {!disguised && (
+          <span
+            aria-hidden
+            className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ff2d95]/70 to-transparent"
+          />
+        )}
+        {disguised ? <img src={disguise.icon} alt="" className="size-12" /> : <BrandLogo size="md" />}
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Lock className="size-5 text-[#ff2d95]" />
-            Unlock Arc Light
+            <Lock className={disguised ? "size-5 text-muted-foreground" : "size-5 text-[#ff2d95]"} />
+            Unlock {disguise.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Use your fingerprint or privacy password to open the app.
+            Use your fingerprint or password to open the app.
           </p>
         </div>
         <PrivacyUnlockForm

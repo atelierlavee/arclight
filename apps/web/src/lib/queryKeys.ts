@@ -104,6 +104,11 @@ export const qk = {
   /** The bell's count of new videos from who this profile follows. */
   followingSummary: ["following-summary"] as const,
   heroItems: ["hero-items"] as const,
+  /** The settings page's editor for the home banner: the picked videos' titles, and its search. */
+  homeBanner: {
+    picked: ["home-banner", "picked"] as const,
+    search: (term: string) => ["home-banner", "search", term] as const,
+  },
   onThisDay: ["on-this-day"] as const,
   forgottenGems: ["forgotten-gems"] as const,
   dailyPick: {
@@ -214,6 +219,19 @@ export const qk = {
   stashDbSceneAll: ["stashdb-scene"] as const,
   bestBits: ["best-bits"] as const,
   releases: ["stashdb-releases"] as const,
+  /** StashDB scenes you don't have: the whole library's, and one performer's under it. */
+  wanted: {
+    all: ["stashdb-wanted"] as const,
+    library: ["stashdb-wanted", "library"] as const,
+    performers: ["stashdb-wanted", "performer"] as const,
+    performer: (id: Id) => ["stashdb-wanted", "performer", id] as const,
+    summary: ["stashdb-wanted", "summary"] as const,
+    suggestions: ["stashdb-wanted", "suggestions"] as const,
+  },
+  releaseCalendar: ["stashdb-calendar"] as const,
+  /** The cover app's notes and city (components/cover). */
+  cover: ["cover"] as const,
+  stashDbStudios: (term: string) => ["stashdb-studios", term] as const,
 
   authStatus: ["auth-status"] as const,
   authenticator: ["authenticator"] as const,

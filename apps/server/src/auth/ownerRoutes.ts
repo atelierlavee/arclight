@@ -67,6 +67,11 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/performers/:id/stashdb",
   "POST /api/media-items/:id/sync",
   "POST /api/stashdb/releases/check",
+  "POST /api/stashdb/missing/refresh",
+  "POST /api/stashdb/performers/:stashdbId/follow",
+  "GET /api/stashdb/studios",
+  "POST /api/studios/:id/stashdb",
+  "PUT /api/disguise",
 
   // Metadata and artwork.
   "PUT /api/media-items/:id/performers",
@@ -161,6 +166,7 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/media-items/:id/o": "per-profile O-counter",
   "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
   "PUT /api/stashdb/releases/:sceneId/dismiss": "dismisses a new release from this profile's own feed",
+  "PUT /api/cover": "the cover app's notes, which the decoy and the panic key show; holds nothing of the library",
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
   "PATCH /api/media-items/:id":
     "mixed: isFavorite/rating are per profile; every metadata field is refused for non-owners in the handler (OWNER_FIELDS)",
@@ -249,6 +255,13 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/following/upcoming",
   "GET /api/best-bits",
   "GET /api/stashdb/releases",
+  "GET /api/stashdb/missing",
+  "GET /api/stashdb/missing/summary",
+  "GET /api/stashdb/calendar",
+  "GET /api/stashdb/suggested-performers",
+  // The cover app: what the decoy opens instead of an empty library.
+  "GET /api/cover",
+  "PUT /api/cover",
 ]);
 
 /**
@@ -260,6 +273,11 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // A decoy has no favourites and no history; an empty reel, not a 404.
   "GET /api/best-bits": { clips: [] },
   "GET /api/stashdb/releases": { configured: false, checkedAt: null, releases: [], unlinked: [] },
+  // Names the owner's performers; a decoy has none.
+  "GET /api/stashdb/missing": { configured: false, checkedAt: null, total: 0, performers: [] },
+  "GET /api/stashdb/missing/summary": { count: 0, newest: null },
+  "GET /api/stashdb/calendar": { configured: false, following: false, scenes: [] },
+  "GET /api/stashdb/suggested-performers": { performers: [] },
   // Each lists every name, including those with no visible video.
   "GET /api/performers": { performers: [] },
   "GET /api/studios": { studios: [] },

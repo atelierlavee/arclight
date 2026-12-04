@@ -43,6 +43,17 @@ describe("appearance settings", () => {
     expect(await load()).toMatchObject({ heroHeight: 90, bannerHeight: 40 });
   });
 
+  it("keeps the accent colour, wrapping it onto the colour wheel, and clears it", async () => {
+    await save({ accentHue: 330 });
+    expect(await load()).toMatchObject({ accentHue: 330 });
+    await save({ accentHue: 370 });
+    expect(await load()).toMatchObject({ accentHue: 10 });
+    await save({ accentHue: null });
+    expect(await load()).toMatchObject({ accentHue: null });
+    await save({ accentHue: "pink" });
+    expect(await load()).toMatchObject({ accentHue: null });
+  });
+
   it("stores the preview-on-open preference", async () => {
     await save({ modalPreview: false });
     expect(await load()).toMatchObject({ modalPreview: false });

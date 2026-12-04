@@ -127,6 +127,9 @@ describe("signing in with the decoy", () => {
     expect(status.user.username).toBe("tester");
     expect(status.profile.name).toBe("tester");
     expect(JSON.stringify(status)).not.toMatch(/decoy/i);
+    // Shown the device's cover app, when it has a disguise; a real session never is.
+    expect(status.cover).toBe(true);
+    expect((await call(owner, "GET", "/api/auth/status")).json()).not.toHaveProperty("cover");
     const listed = (await call(cookie, "GET", "/api/profiles")).json().profiles as { id: number }[];
     expect(listed).toEqual([expect.objectContaining({ id: status.profile.id, name: "tester" })]);
   });

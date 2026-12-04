@@ -905,6 +905,9 @@ export const profileChapterFavorites = pgTable(
  * by every profile: which ones a profile sees depends on what it follows,
  * worked out when the feed asks, by the StashDB ids kept here.
  */
+/** One person in a StashDB scene, as kept with the scene. */
+export type StashDbCastMember = { id: string; name: string; gender: string | null };
+
 export const stashdbReleases = pgTable(
   "stashdb_releases",
   {
@@ -916,10 +919,43 @@ export const stashdbReleases = pgTable(
     studioStashdbId: text("studio_stashdb_id"),
     performerNames: jsonb("performer_names").$type<string[]>().notNull().default([]),
     performerStashdbIds: jsonb("performer_stashdb_ids").$type<string[]>().notNull().default([]),
+    // Everyone in the scene, with their StashDB id: performer_names keeps only
+    // those listed (see isListedPerformer), so the two can't be zipped.
+    cast: jsonb("cast").$type<StashDbCastMember[]>().notNull().default([]),
     foundAt: timestamp("found_at").defaultNow().notNull(),
   },
   (table) => [index("stashdb_releases_date_idx").on(table.date)],
 );
+
+/**
+ * Every scene of a linked performer on StashDB, kept so "what you don't have"
+ * (library/missingScenes.ts) can be answered without asking StashDB each
+ * time. Separate from stashdb_releases, which only keeps recent scenes and
+ * prunes the rest. Shared by every profile, like the releases.
+ */
+export const stashdbScenes = pgTable(
+  "stashdb_scenes",
+  {
+    sceneId: text("scene_id").primaryKey(),
+    title: text("title"),
+    date: date("date"),
+    image: text("image"),
+    studioName: text("studio_name"),
+    studioStashdbId: text("studio_stashdb_id"),
+    performerNames: jsonb("performer_names").$type<string[]>().notNull().default([]),
+    performerStashdbIds: jsonb("performer_stashdb_ids").$type<string[]>().notNull().default([]),
+    cast: jsonb("cast").$type<StashDbCastMember[]>().notNull().default([]),
+    fetchedAt: timestamp("fetched_at").defaultNow().notNull(),
+  },
+  (table) => [index("stashdb_scenes_performers_idx").using("gin", table.performerStashdbIds)],
+);
+
+/** When each linked performer's StashDB catalogue was last fetched, and how big it was. */
+export const stashdbCatalogueChecks = pgTable("stashdb_catalogue_checks", {
+  performerStashdbId: text("performer_stashdb_id").primaryKey(),
+  checkedAt: timestamp("checked_at").defaultNow().notNull(),
+  total: integer("total").notNull().default(0),
+});
 
 /** Releases a profile has dismissed from its feed. */
 export const profileReleaseDismissals = pgTable(

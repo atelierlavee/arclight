@@ -52,7 +52,7 @@ export function DecoyPasswordSettingsSection() {
   return (
     <SettingsSection
       title="Decoy password"
-      description="A second password for when someone makes you open Arc Light. It signs in to an empty library with your name on it, as if nothing had been added yet."
+      description="A second password for when someone makes you open Arc Light. It opens the disguise's working app (a notebook when the disguise is off), with your name on its account menu, and nothing of the library."
     >
       <p
         className={
@@ -63,7 +63,7 @@ export function DecoyPasswordSettingsSection() {
       >
         {enabled ? <EyeOff className="size-4 shrink-0" /> : <KeyRound className="size-4 shrink-0" />}
         {enabled
-          ? "On. Signing in with the decoy shows no videos, people, folders or other profiles. Decoy sign-ins are marked in Activity."
+          ? "On. Signing in with the decoy opens the disguise's app; no videos, people, folders or other profiles can be reached from it. Decoy sign-ins are marked in Activity."
           : "Not set. Your password is the only way in."}
       </p>
 

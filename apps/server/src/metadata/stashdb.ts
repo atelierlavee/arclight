@@ -415,6 +415,7 @@ export async function fetchStashDbScene(apiKey: string, sceneId: string): Promis
 
 const RECENT_SCENES = `query ($input: SceneQueryInput!) {
   queryScenes(input: $input) {
+    count
     scenes {
       id title date
       images { url width height }
@@ -444,22 +445,12 @@ export type StashDbRelease = {
   performerIds: string[];
   /** The names shown: only those listed, as in the search (see isListedPerformer). */
   performerNames: string[];
+  /** Everyone in it, with their ids. */
+  cast: { id: string; name: string; gender: string | null }[];
 };
 
-/** A performer's or a studio's latest scenes on StashDB, newest first. */
-export async function fetchRecentScenes(
-  apiKey: string,
-  by: { performer: string } | { studio: string },
-  perPage = 10,
-): Promise<StashDbRelease[]> {
-  const filter =
-    "performer" in by
-      ? { performers: { value: [by.performer], modifier: "INCLUDES" } }
-      : { studios: { value: [by.studio], modifier: "INCLUDES" } };
-  const data = await stashDbQuery<{ queryScenes?: { scenes: RawRecentScene[] } }>(apiKey, RECENT_SCENES, {
-    input: { ...filter, sort: "DATE", direction: "DESC", per_page: perPage, page: 1 },
-  });
-  return (data.queryScenes?.scenes ?? []).map((raw) => ({
+function mapRelease(raw: RawRecentScene): StashDbRelease {
+  return {
     id: raw.id,
     title: raw.title,
     date: raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null,
@@ -467,5 +458,102 @@ export async function fetchRecentScenes(
     studio: raw.studio ? { id: raw.studio.id, name: raw.studio.name } : null,
     performerIds: raw.performers.map((p) => p.performer.id),
     performerNames: raw.performers.filter((p) => isListedPerformer(p.performer.gender)).map((p) => p.performer.name),
+    cast: raw.performers.map((p) => ({ id: p.performer.id, name: p.performer.name, gender: p.performer.gender })),
+  };
+}
+
+async function queryScenePage(
+  apiKey: string,
+  by: { performer: string } | { studio: string },
+  perPage: number,
+  page: number,
+): Promise<{ count: number; scenes: StashDbRelease[] }> {
+  const filter =
+    "performer" in by
+      ? { performers: { value: [by.performer], modifier: "INCLUDES" } }
+      : { studios: { value: [by.studio], modifier: "INCLUDES" } };
+  const data = await stashDbQuery<{ queryScenes?: { count?: number; scenes: RawRecentScene[] } }>(apiKey, RECENT_SCENES, {
+    input: { ...filter, sort: "DATE", direction: "DESC", per_page: perPage, page },
+  });
+  const scenes = (data.queryScenes?.scenes ?? []).map(mapRelease);
+  return { count: data.queryScenes?.count ?? scenes.length, scenes };
+}
+
+/** A performer's or a studio's latest scenes on StashDB, newest first. */
+export async function fetchRecentScenes(
+  apiKey: string,
+  by: { performer: string } | { studio: string },
+  perPage = 10,
+): Promise<StashDbRelease[]> {
+  return (await queryScenePage(apiKey, by, perPage, 1)).scenes;
+}
+
+/** A page of the catalogue: as many as StashDB allows in one request. */
+const CATALOGUE_PAGE = 100;
+/** Enough for any performer's real catalogue, and a bound on the work. */
+export const CATALOGUE_LIMIT = 1000;
+
+/**
+ * Every scene of a performer on StashDB, newest first, a page at a time with
+ * a pause between pages. Stops at CATALOGUE_LIMIT; `total` is StashDB's own
+ * count, which may be more.
+ */
+export async function fetchPerformerCatalogue(
+  apiKey: string,
+  performerId: string,
+  pauseMs = 300,
+): Promise<{ total: number; scenes: StashDbRelease[] }> {
+  const scenes: StashDbRelease[] = [];
+  let total = 0;
+  for (let page = 1; scenes.length < CATALOGUE_LIMIT; page++) {
+    if (page > 1 && pauseMs > 0) await new Promise((r) => setTimeout(r, pauseMs));
+    const result = await queryScenePage(apiKey, { performer: performerId }, CATALOGUE_PAGE, page);
+    total = result.count;
+    scenes.push(...result.scenes);
+    if (result.scenes.length < CATALOGUE_PAGE || scenes.length >= total) break;
+  }
+  return { total, scenes: scenes.slice(0, CATALOGUE_LIMIT) };
+}
+
+const QUERY_STUDIOS = `query ($input: StudioQueryInput!) {
+  queryStudios(input: $input) {
+    studios {
+      id name
+      parent { name }
+      images { url width height }
+      urls { url }
+    }
+  }
+}`;
+
+export type StashDbStudio = {
+  id: string;
+  name: string;
+  /** The network it belongs to, to tell apart studios with similar names. */
+  parent: string | null;
+  image: string | null;
+  url: string | null;
+};
+
+type RawStudio = {
+  id: string;
+  name: string;
+  parent: { name: string } | null;
+  images?: RawImage[];
+  urls?: { url: string }[];
+};
+
+/** Studios on StashDB whose name matches, for linking one of ours. */
+export async function searchStashDbStudios(apiKey: string, term: string, limit = 12): Promise<StashDbStudio[]> {
+  const data = await stashDbQuery<{ queryStudios?: { studios: RawStudio[] } }>(apiKey, QUERY_STUDIOS, {
+    input: { name: term, per_page: limit, page: 1, sort: "NAME", direction: "ASC" },
+  });
+  if (!data.queryStudios) throw new StashDbError("StashDB sent an answer this app could not read.", 502);
+  return data.queryStudios.studios.map((raw) => ({
+    id: raw.id,
+    name: raw.name,
+    parent: raw.parent?.name ?? null,
+    image: pickLargest(raw.images),
+    url: raw.urls?.[0]?.url ?? null,
   }));
 }

@@ -5,7 +5,10 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FollowButton } from "@/components/FollowButton";
 import { getRouteApi } from "@tanstack/react-router";
-import { Building2 } from "lucide-react";
+import { Building2, Link2 } from "lucide-react";
+import { StashDbStudioDialog } from "@/components/StashDbStudioDialog";
+import { fetchStashDbStatus } from "@/lib/stashdbApi";
+import { useIsOwner } from "@/lib/profile";
 import { AppShell } from "@/components/AppShell";
 import { AlbumRow } from "@/components/AlbumRow";
 import { MediaGrid } from "@/components/MediaGrid";
@@ -88,6 +91,10 @@ export function StudioPage() {
     queryFn: () => fetchStudio(id),
   });
   const queryClient = useQueryClient();
+  const isOwner = useIsOwner();
+  // Linking needs a StashDB key; only the owner is ever asked.
+  const { data: stashDb } = useQuery({ queryKey: qk.stashDbStatus, queryFn: fetchStashDbStatus, enabled: isOwner });
+  const [linking, setLinking] = useState(false);
 
   if (isError) {
     return (
@@ -148,6 +155,20 @@ export function StudioPage() {
                   }}
                 />
               )}
+              {studio && isOwner && stashDb?.configured && (
+                <button
+                  type="button"
+                  onClick={() => setLinking(true)}
+                  aria-label={studio.stashdbId ? "Linked to StashDB" : "Link to StashDB"}
+                  title={studio.stashdbId ? "Linked to StashDB" : "Link to StashDB"}
+                  className={
+                    "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 " +
+                    (studio.stashdbId ? "text-primary" : "text-white/70 hover:text-white")
+                  }
+                >
+                  <Link2 className="size-5" />
+                </button>
+              )}
             </div>
             {studio && <StudioStats studio={studio} />}
             {studio && (
@@ -167,6 +188,7 @@ export function StudioPage() {
           </div>
         </div>
       </section>
+      {linking && studio && <StashDbStudioDialog studio={studio} onClose={() => setLinking(false)} />}
 
       {studio && (
         <div className="px-4 pt-5 md:px-6">

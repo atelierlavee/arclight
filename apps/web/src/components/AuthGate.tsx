@@ -9,9 +9,11 @@ import {
   LanBlockedError,
   fetchAuthStatus,
   login,
+  logout,
   recoverPassword,
   requestServerResetCode,
   setupAccount,
+  type AuthStatus,
 } from "@/lib/authApi";
 import { loginWithPasskey } from "@/lib/webauthnApi";
 import { AppOpenGate, clearAppOpenUnlock } from "./AppOpenGate";
@@ -20,6 +22,8 @@ import { ProfileProvider } from "./ProfileProvider";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 import { CinemaPanel } from "./AuthBackdrop";
+import { DEFAULT_COVER, fromTabLook, syncDisguise, useDisguise } from "@/lib/disguise";
+import { CoverApp } from "./cover/CoverApp";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -31,6 +35,7 @@ const MIN_PASSWORD_LENGTH = 8;
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
+  const disguise = useDisguise();
   const { data: status, isLoading, error } = useQuery({
     queryKey: qk.authStatus,
     queryFn: fetchAuthStatus,
@@ -40,6 +45,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // Retrying a refusal just delays the explanation by a few seconds.
     retry: (count, cause) => !(cause instanceof LanBlockedError) && count < 3,
   });
+
+  // The server's disguise is this browser's, from the first answer on.
+  const tab = status?.tab;
+  useEffect(() => {
+    if (status) syncDisguise(fromTabLook(tab));
+    // Compared by value: the status object is new on every refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(status), tab?.kind, tab?.name]);
 
   useEffect(() => {
     if (status && !status.user) clearAppOpenUnlock();
@@ -62,6 +75,35 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // Signed in but nobody picked yet. `undefined` (no field at all) is a
     // server without profiles, which carries on single-user.
     if (status.profile === null) return <ProfilePicker />;
+    // The decoy: the working app the disguise claims to be (a notebook when
+    // there is none), instead of an empty library (components/cover).
+    if (status.cover) {
+      return (
+        <CoverApp
+          // With no disguise chosen, a notebook: an empty Arc Light would
+          // say what this is.
+          disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
+          person={{ name: status.profile?.name ?? status.user.username, color: status.profile?.color ?? "#71717a" }}
+          onSignOut={() => {
+            void logout()
+              .then(async () => {
+                // As the account menu does (UserMenu.tsx): drop everything
+                // but the auth status, then mark it signed out. Clearing the
+                // whole cache detached this gate from the auth status, so it
+                // never saw the sign-out and the cover stayed up.
+                await queryClient.cancelQueries();
+                queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== qk.authStatus[0] });
+                queryClient.setQueryData<AuthStatus>(qk.authStatus, (current) => ({
+                  needsSetup: false,
+                  user: null,
+                  ...(current?.tab ? { tab: current.tab } : {}),
+                }));
+              })
+              .catch(() => void queryClient.invalidateQueries({ queryKey: qk.authStatus }));
+          }}
+        />
+      );
+    }
     return (
       <ProfileProvider profile={status.profile}>
         {/* Keyed on the profile so a switch remounts the whole app: the
@@ -108,6 +150,7 @@ function AuthForm({
   authenticator: boolean;
   onSuccess: () => void;
 }) {
+  const disguise = useDisguise();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -151,14 +194,23 @@ function AuthForm({
   return (
     <div className="grid min-h-dvh bg-background lg:grid-cols-[1.25fr_1fr]">
       {/* The poster: a short banner on a phone, the whole left side on a wide screen. */}
-      <CinemaPanel>
-        <div className="relative px-6 pb-12 pt-28 sm:px-10 lg:px-16 lg:pb-20">
-          <BrandLogo size="hero" />
-          <p className="mt-6 hidden max-w-md text-base leading-relaxed text-white/60 lg:block">
-            Your private collection, on your own server. Nobody else holds the key.
-          </p>
+      {disguise.id === "none" ? (
+        <CinemaPanel>
+          <div className="relative px-6 pb-12 pt-28 sm:px-10 lg:px-16 lg:pb-20">
+            <BrandLogo size="hero" />
+            <p className="mt-6 hidden max-w-md text-base leading-relaxed text-white/60 lg:block">
+              Your private collection, on your own server. Nobody else holds the key.
+            </p>
+          </div>
+        </CinemaPanel>
+      ) : (
+        // Disguised (lib/disguise.ts): a plain panel with that app's name and
+        // icon, and nothing that says what this really is.
+        <div className="flex items-end gap-4 bg-secondary/30 px-6 pb-10 pt-24 sm:px-10 lg:items-center lg:px-16 lg:pb-0 lg:pt-0">
+          <img src={disguise.icon} alt="" className="size-14 lg:size-20" />
+          <span className="text-4xl font-semibold tracking-tight lg:text-6xl">{disguise.name}</span>
         </div>
-      </CinemaPanel>
+      )}
 
       {/* The form: a plain, solid panel, so the poster does the talking. */}
       <main className="flex flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">

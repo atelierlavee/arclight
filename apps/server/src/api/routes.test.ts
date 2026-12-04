@@ -199,6 +199,23 @@ describe("settings", () => {
     expect(body.hero).toEqual({ source: "manual", itemIds: [item] });
   });
 
+  it("puts one of the hand-picked videos first, only ever from the picks", async () => {
+    const a = await makeItem(libraryId, { title: "Pick A" });
+    const b = await makeItem(libraryId, { title: "Pick B" });
+    await makeItem(libraryId, { title: "Not Picked" });
+    await send("PATCH", "/api/settings", { hero: { source: "manual", itemIds: [a, b] } });
+    const titles = (await get("/api/hero-items")).json().items.map((i: { title: string }) => i.title);
+    expect(titles.sort()).toEqual(["Pick A", "Pick B"]);
+  });
+
+  it("puts a video on the hero at random when asked to", async () => {
+    await makeItem(libraryId, { title: "Only One" });
+    await send("PATCH", "/api/settings", { hero: { source: "random", itemIds: [] } });
+    expect((await get("/api/settings")).json().hero.source).toBe("random");
+    const titles = (await get("/api/hero-items")).json().items.map((i: { title: string }) => i.title);
+    expect(titles).toEqual(["Only One"]);
+  });
+
   it("falls back to the default for an interval not on the allow-list", async () => {
     // Coerced rather than rejected: the UI only offers valid values, so a
     // stray one is a hand-edited request, and a sane default beats a 500 on

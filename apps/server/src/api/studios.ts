@@ -156,6 +156,7 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
         parentId: studios.parentId,
         origin: studios.origin,
         defaultCategoryId: studios.defaultCategoryId,
+        stashdbId: studios.stashdbId,
       })
       .from(studios)
       .where(eq(studios.id, id));
@@ -290,6 +291,8 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
       name: studio.name,
       origin: studio.origin,
       defaultCategoryId: studio.defaultCategoryId,
+      // The StashDB studio it is linked to, or null.
+      stashdbId: studio.stashdbId,
       parent: parent ?? null,
       sites,
       videoCount: totals?.videoCount ?? 0,

@@ -14,6 +14,7 @@ import { QueueProvider } from "@/lib/queue";
 import { ToastProvider } from "@/lib/toast";
 import "./index.css";
 import { router } from "./router";
+import { installTabDisguise } from "./lib/disguise";
 
 const queryClient = new QueryClient();
 
@@ -23,6 +24,8 @@ installFetchGuard(queryClient);
 // Copies pins, searches and recents to the server as they change, so they
 // are backed up — see lib/browserState.ts.
 installBrowserStateSync();
+// Another tab changing the disguise changes this one's too.
+installTabDisguise();
 
 /**
  * Tears down the old service worker.

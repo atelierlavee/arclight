@@ -75,10 +75,12 @@ export function UserMenu() {
       // Before the auth change unmounts the app, so nothing still mounted
       // writes the queue back after it has been cleared.
       clearUserLocalData();
-      queryClient.setQueryData<AuthStatus>(qk.authStatus, {
+      // The disguise stays: signing out doesn't change what the app looks like.
+      queryClient.setQueryData<AuthStatus>(qk.authStatus, (current) => ({
         needsSetup: false,
         user: null,
-      });
+        ...(current?.tab ? { tab: current.tab } : {}),
+      }));
       notePrivateViewing(false);
       setOpen(false);
     },

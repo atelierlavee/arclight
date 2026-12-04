@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-export type HeroSource = "recent" | "favorites" | "manual";
+export type HeroSource = "recent" | "favorites" | "random" | "manual";
 export type HeroSettings = { source: HeroSource; itemIds: number[] };
 export type ScanSettings = { intervalMinutes: number };
 
@@ -38,7 +38,8 @@ export async function saveScanInterval(intervalMinutes: number): Promise<void> {
   if (!res.ok) throw new Error(`Failed to save scan interval: ${res.status}`);
 }
 
-export async function saveHeroSettings(hero: HeroSettings): Promise<AppSettings> {
+/** Answers with only the hero part, not the whole settings. */
+export async function saveHeroSettings(hero: HeroSettings): Promise<{ hero: HeroSettings }> {
   const res = await fetch("/api/settings", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

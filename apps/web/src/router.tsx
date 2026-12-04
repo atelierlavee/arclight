@@ -20,6 +20,8 @@ import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
 import { VaultPage } from "@/pages/VaultPage";
 import { MissingPage } from "@/pages/MissingPage";
+import { WantedPage } from "@/pages/WantedPage";
+import { ReleasesPage } from "@/pages/ReleasesPage";
 import { PerformerPage } from "@/pages/PerformerPage";
 import { PerformersPage } from "@/pages/PerformersPage";
 import { StudioPage } from "@/pages/StudioPage";
@@ -241,6 +243,20 @@ const missingRoute = createRoute({
   component: MissingPage,
 });
 
+// StashDB scenes of your performers that you don't have.
+const wantedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/wanted",
+  component: WantedPage,
+});
+
+// The release calendar: StashDB releases from who you follow, by day.
+const releasesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/releases",
+  component: ReleasesPage,
+});
+
 const helpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/help",
@@ -333,6 +349,8 @@ const routeTree = rootRoute.addChildren([
   inboxRoute,
   vaultRoute,
   missingRoute,
+  wantedRoute,
+  releasesRoute,
   helpRoute,
   settingsRoute,
   accountRoute,

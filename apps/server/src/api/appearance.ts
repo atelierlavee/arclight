@@ -102,6 +102,13 @@ function clean(input: unknown): Record<string, unknown> {
     }
   }
 
+  // The accent's hue on the colour wheel, or null for the monochrome default.
+  // Wrapped rather than clamped: 370 is the same colour as 10.
+  if (body.accentHue === null) out.accentHue = null;
+  else if (typeof body.accentHue === "number" && Number.isFinite(body.accentHue)) {
+    out.accentHue = ((Math.round(body.accentHue) % 360) + 360) % 360;
+  }
+
   for (const [key, allowed] of Object.entries(ENUM_KEYS)) {
     const value = body[key];
     if (typeof value === "string" && allowed.includes(value)) out[key] = value;

@@ -1,0 +1,93 @@
+// Copyright 2026 atelierlavee
+// SPDX-License-Identifier: Apache-2.0
+
+import type { Release } from "./releasesApi";
+
+/** A StashDB scene of one of your performers that isn't in the library. Same shape as a new release. */
+export type WantedScene = Release;
+
+export type PerformerWanted = {
+  configured: boolean;
+  /** False until the performer is linked to StashDB; nothing can be checked before that. */
+  linked: boolean;
+  checkedAt: string | null;
+  /** Every scene StashDB lists for them, had or not. */
+  total: number;
+  missing: WantedScene[];
+};
+
+export type LibraryWanted = {
+  configured: boolean;
+  checkedAt: string | null;
+  /** Scenes missing across everyone, each counted once. */
+  total: number;
+  /** Performers with something missing, the most missing first: `count` in all, the newest few in `missing`. */
+  performers: { performer: { id: number; name: string }; count: number; missing: WantedScene[] }[];
+};
+
+export async function fetchPerformerWanted(performerId: number): Promise<PerformerWanted> {
+  const res = await fetch(`/api/performers/${performerId}/missing-scenes`);
+  if (!res.ok) throw new Error(`Could not load scenes you don't have: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchLibraryWanted(): Promise<LibraryWanted> {
+  const res = await fetch("/api/stashdb/missing");
+  if (!res.ok) throw new Error(`Could not load scenes you don't have: ${res.status}`);
+  return res.json();
+}
+
+export async function refreshWanted(): Promise<{ checked: number }> {
+  const res = await fetch("/api/stashdb/missing/refresh", { method: "POST" });
+  if (!res.ok) throw new Error(`Could not check StashDB: ${res.status}`);
+  return res.json();
+}
+
+/** For the notification bell: Wanted scenes out in the last two weeks. */
+export type WantedSummary = { count: number; newest: string | null };
+
+export async function fetchWantedSummary(): Promise<WantedSummary> {
+  const res = await fetch("/api/stashdb/missing/summary");
+  if (!res.ok) throw new Error(`Could not load new scenes: ${res.status}`);
+  return res.json();
+}
+
+/** A release from who this profile follows, on the calendar. */
+export type CalendarScene = WantedScene & { date: string; owned: boolean };
+
+export type Calendar = {
+  configured: boolean;
+  /** False when this profile follows no one linked to StashDB. */
+  following: boolean;
+  scenes: CalendarScene[];
+};
+
+export async function fetchCalendar(): Promise<Calendar> {
+  const res = await fetch("/api/stashdb/calendar");
+  if (!res.ok) throw new Error(`Could not load the release calendar: ${res.status}`);
+  return res.json();
+}
+
+export type SuggestedPerformer = {
+  stashdbId: string;
+  name: string;
+  /** Scenes with someone you follow, at studios you collect. */
+  scenes: number;
+  /** Who of yours they appear with most. */
+  with: string[];
+  /** Their performer here, if they have one. */
+  local: { id: number; hasImage: boolean } | null;
+};
+
+export async function fetchSuggestedPerformers(): Promise<SuggestedPerformer[]> {
+  const res = await fetch("/api/stashdb/suggested-performers");
+  if (!res.ok) throw new Error(`Could not load suggestions: ${res.status}`);
+  return (await res.json()).performers;
+}
+
+/** Follows someone from StashDB, adding them to the library first if they aren't in it (owner only). */
+export async function followFromStashDb(stashdbId: string): Promise<{ performerId: number }> {
+  const res = await fetch(`/api/stashdb/performers/${encodeURIComponent(stashdbId)}/follow`, { method: "POST" });
+  if (!res.ok) throw new Error(`Could not follow: ${res.status}`);
+  return res.json();
+}

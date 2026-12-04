@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { pkey } from "./profileStorage";
+import { applyToTab, readDisguise } from "./disguise";
 
 /**
  * Locking the app without being asked: the panic key and auto-lock.
@@ -136,32 +137,32 @@ const NEUTRAL_ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="26" rx="3" fill="#9ca3af"/><path d="M10 11h12M10 16h12M10 21h8" stroke="#f3f4f6" stroke-width="2" stroke-linecap="round"/></svg>',
   );
 
-/** While `on`, the tab is titled "Notes" with a plain icon; both come back after. */
+/**
+ * While `on`, the tab is titled "Notes" with a plain icon, or wears the
+ * app's disguise if one is set (lib/disguise.ts); both come back after.
+ */
 export function useNeutralTab(on: boolean): void {
   useEffect(() => {
     if (!on) return;
+    const disguise = readDisguise();
+    const neutralTitle = disguise.id === "none" ? NEUTRAL_TITLE : disguise.name;
+    const neutralIcon = disguise.id === "none" ? NEUTRAL_ICON : disguise.icon;
     const icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
-    const title = document.title;
-    const href = icon?.getAttribute("href") ?? null;
-    const type = icon?.getAttribute("type") ?? null;
-    document.title = NEUTRAL_TITLE;
+    document.title = neutralTitle;
     if (icon) {
-      icon.setAttribute("href", NEUTRAL_ICON);
+      icon.setAttribute("href", neutralIcon);
       icon.setAttribute("type", "image/svg+xml");
     }
     // Pages set their own titles as they render; hold this one while locked.
     const observer = new MutationObserver(() => {
-      if (document.title !== NEUTRAL_TITLE) document.title = NEUTRAL_TITLE;
+      if (document.title !== neutralTitle) document.title = neutralTitle;
     });
     const titleEl = document.querySelector("title");
     if (titleEl) observer.observe(titleEl, { childList: true, characterData: true, subtree: true });
     return () => {
       observer.disconnect();
-      document.title = title;
-      if (icon && href !== null) {
-        icon.setAttribute("href", href);
-        if (type) icon.setAttribute("type", type);
-      }
+      // Back to whatever the disguise says now.
+      applyToTab();
     };
   }, [on]);
 }

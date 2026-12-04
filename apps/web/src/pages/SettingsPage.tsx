@@ -9,6 +9,9 @@ import {
   CheckCircle2,
   CornerDownLeft,
   Library,
+  House,
+  Palette,
+  VenetianMask,
   Search,
   Server,
   DatabaseBackup,
@@ -32,6 +35,9 @@ import { AccountSettingsSection, PersonalSummary } from "@/components/AccountSet
 import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettingsSection";
 import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
 import { AppLockSettingsSection } from "@/components/AppLockSettingsSection";
+import { AccentColorSection } from "@/components/AccentColorSection";
+import { DisguiseSection } from "@/components/DisguiseSection";
+import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -55,6 +61,27 @@ const TABS = [
     icon: Lock,
     group: "you",
     description: "Who you are, how you sign in, what keeps discreet mode locked, and who else uses Arc Light on this server.",
+  },
+  {
+    id: "disguise",
+    label: "Disguise",
+    icon: VenetianMask,
+    group: "you",
+    description: "Hiding what this app is: what the tab and the sign-in screen call it, the panic key, and the decoy password with the working app it opens.",
+  },
+  {
+    id: "look",
+    label: "Look",
+    icon: Palette,
+    group: "you",
+    description: "How Arc Light looks for you.",
+  },
+  {
+    id: "home",
+    label: "Home",
+    icon: House,
+    group: "server",
+    description: "What opens the home page.",
   },
   {
     id: "library",
@@ -129,16 +156,23 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     ownerOnly: true,
   },
   {
-    tab: "personal",
+    tab: "disguise",
+    title: "Disguise",
+    anchor: settingsAnchor("Disguise"),
+    words: "disguise hide tab title name icon favicon notes calculator fake camouflage stealth privacy decoy panic cover",
+    ownerOnly: true,
+  },
+  {
+    tab: "disguise",
     title: "App lock",
     anchor: settingsAnchor("App lock"),
     words: "panic key escape lock auto idle timeout away tab hidden",
   },
   {
-    tab: "personal",
+    tab: "disguise",
     title: "Decoy password",
     anchor: settingsAnchor("Decoy password"),
-    words: "fake second password empty library panic duress hide coerced forced",
+    words: "fake second password cover notes app panic duress hide coerced forced",
     ownerOnly: true,
   },
   {
@@ -170,6 +204,19 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     title: "Left over from removed folders",
     anchor: settingsAnchor("Left over from removed folders"),
     words: "cleanup orphaned old data delete danger",
+  },
+  {
+    tab: "look",
+    title: "Accent colour",
+    anchor: settingsAnchor("Accent colour"),
+    words: "accent color colour theme hue pink tint highlight appearance",
+  },
+  {
+    tab: "home",
+    title: "Home banner",
+    anchor: settingsAnchor("Home banner"),
+    words: "home banner hero featured homepage opening picture random favourite",
+    ownerOnly: true,
   },
   { tab: "backup", title: "Backup", anchor: settingsAnchor("Backup"), words: "restore export database save" },
   {
@@ -520,10 +567,27 @@ function Chapter({
           <PersonalSummary />
           <AccountSettingsSection />
           <PrivacySettingsSection />
-          <AppLockSettingsSection />
           {isOwner && <AuthenticatorSettingsSection />}
-          {isOwner && <DecoyPasswordSettingsSection />}
           <ProfilesSettingsSection />
+        </SettingsGroup>
+      )}
+      {id === "disguise" && (
+        <SettingsGroup>
+          {/* In the order you'd set them up: what it's called, how to hide
+              it in a hurry, then what to give someone who makes you open it. */}
+          <DisguiseSection />
+          <AppLockSettingsSection />
+          {isOwner && <DecoyPasswordSettingsSection />}
+        </SettingsGroup>
+      )}
+      {id === "look" && (
+        <SettingsGroup>
+          <AccentColorSection />
+        </SettingsGroup>
+      )}
+      {id === "home" && (
+        <SettingsGroup>
+          <HomeBannerSection />
         </SettingsGroup>
       )}
       {id === "library" && (

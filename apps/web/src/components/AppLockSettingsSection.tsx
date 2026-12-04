@@ -36,13 +36,13 @@ export function AppLockSettingsSection() {
   return (
     <SettingsSection
       title="App lock"
-      description={`Press ${PANIC_SHORTCUT} from any page to lock Arc Light at once: playback stops and the tab turns into a plain "Notes" tab until you unlock it.`}
+      description={`Press ${PANIC_SHORTCUT} from any page to hide Arc Light at once: playback stops and the disguise's app takes over the screen (a notebook when the disguise is off). Hold its icon, top left, for three seconds to get to the lock screen. Idle and tab-switch locks go straight to the lock screen.`}
     >
       {!guarded && (
         <p className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-[13px] text-amber-300/90">
           <Lock className="mt-0.5 size-4 shrink-0" />
-          Set a privacy password or Touch ID above to lock behind. Until then, {PANIC_SHORTCUT} signs you out instead,
-          and auto-lock is off.
+          Set a privacy password or Touch ID (Personal, under Privacy) to lock behind. Until then, {PANIC_SHORTCUT} signs
+          you out instead, and auto-lock is off.
         </p>
       )}
 

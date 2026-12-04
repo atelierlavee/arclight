@@ -16,6 +16,7 @@ import {
   fetchStashDbScene,
   getStashDbKey,
   searchStashDbPerformers,
+  searchStashDbStudios,
   searchStashDbScenes,
   StashDbError,
 } from "../metadata/stashdb.js";
@@ -125,6 +126,50 @@ export async function stashDbRoutes(app: FastifyInstance): Promise<void> {
       throw err;
     }
   });
+
+  app.get<{ Querystring: { q?: string } }>("/api/stashdb/studios", async (request, reply) => {
+    const term = request.query.q?.trim();
+    if (!term || term.length > 200) {
+      reply.code(400);
+      return { error: "Give a name to look up." };
+    }
+    return withStashDb(reply, async (apiKey) => ({ studios: await searchStashDbStudios(apiKey, term) }));
+  });
+
+  /**
+   * Links a studio to its StashDB entry, or unlinks it with stashdbId null.
+   * Until now only a video sync linked a studio; this makes the studio
+   * filters on Wanted and the calendar exact rather than by name.
+   */
+  app.post<{ Params: { id: string }; Body: { stashdbId?: unknown } | undefined }>(
+    "/api/studios/:id/stashdb",
+    async (request, reply) => {
+      const id = Number(request.params.id);
+      const [studio] = await db.select({ id: studios.id, name: studios.name }).from(studios).where(eq(studios.id, id));
+      if (!studio) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const stashdbId = request.body?.stashdbId;
+      if (stashdbId !== null && (typeof stashdbId !== "string" || !STASHDB_ID.test(stashdbId))) {
+        reply.code(400);
+        return { error: "stashdbId must be a StashDB studio id, or null to unlink" };
+      }
+      if (stashdbId !== null) {
+        const [taken] = await db
+          .select({ id: studios.id, name: studios.name })
+          .from(studios)
+          .where(eq(studios.stashdbId, stashdbId));
+        if (taken && taken.id !== id) {
+          reply.code(409);
+          return { error: `That StashDB studio is already linked to ${taken.name}.` };
+        }
+      }
+      await db.update(studios).set({ stashdbId }).where(eq(studios.id, id));
+      await logActivity("metadata", stashdbId ? `Linked "${studio.name}" to StashDB` : `Unlinked "${studio.name}" from StashDB`);
+      return { ok: true, stashdbId };
+    },
+  );
 
   app.get<{ Querystring: { q?: string } }>("/api/stashdb/scenes", async (request, reply) => {
     const term = request.query.q?.trim();

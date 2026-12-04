@@ -4,6 +4,7 @@
 import { pkey } from "@/lib/profileStorage";
 import {
   Bell,
+  Telescope,
   UserCheck,
   CheckCircle2,
   Copy,
@@ -17,6 +18,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLibraryStats } from "@/lib/statsApi";
 import { qk } from "@/lib/queryKeys";
+import { fetchWantedSummary } from "@/lib/missingScenesApi";
 
 type FollowingSummary = { newCount: number; newestAt: string | null; days: number };
 
@@ -62,6 +64,30 @@ export function NotificationCenter() {
     // late on the bell is fine.
     staleTime: 5 * 60 * 1000,
   });
+
+  // StashDB scenes you don't have, out in the last two weeks, from who you
+  // follow at studios you collect (see the Wanted page).
+  const { data: wanted } = useQuery({
+    queryKey: qk.wanted.summary,
+    queryFn: fetchWantedSummary,
+    // Found by a daily check on the server; an hour late is fine.
+    staleTime: 60 * 60 * 1000,
+  });
+  // Keyed on the newest scene's date and the count, so a dismissed notice
+  // comes back when another arrives.
+  const wantedNotifications =
+    wanted && wanted.count > 0
+      ? [
+          {
+            id: `wanted:${wanted.newest}:${wanted.count}`,
+            label: `${wanted.count} new scene${wanted.count === 1 ? "" : "s"} you don't have`,
+            icon: Telescope,
+            href: "/wanted" as const,
+            search: {},
+            tone: "text-primary",
+          },
+        ]
+      : [];
 
   // Keyed on the newest arrival, so a dismissed notice comes back when there
   // is something newer — not when the count merely drops.
@@ -127,10 +153,10 @@ export function NotificationCenter() {
     id: string;
     label: string;
     icon: typeof Bell;
-    href: "/settings" | "/feed";
+    href: "/settings" | "/feed" | "/wanted";
     search?: Record<string, string>;
     tone?: string;
-  }[] = [...followingNotifications, ...libraryNotifications];
+  }[] = [...followingNotifications, ...wantedNotifications, ...libraryNotifications];
   const visibleNotifications = notifications.filter(
     (notification) => !dismissed.has(notification.id),
   );

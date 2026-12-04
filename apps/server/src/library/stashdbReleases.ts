@@ -11,8 +11,10 @@ import {
   profileReleaseDismissals,
   profileStudioState,
   stashdbReleases,
+  stashdbScenes,
   studios,
 } from "../db/schema.js";
+import { refreshAllCatalogues } from "./missingScenes.js";
 import { fetchRecentScenes, getStashDbKey, type StashDbRelease } from "../metadata/stashdb.js";
 
 /**
@@ -90,11 +92,18 @@ async function runCheck(): Promise<{ checked: number; found: number }> {
       studioStashdbId: scene.studio?.id ?? null,
       performerNames: scene.performerNames,
       performerStashdbIds: scene.performerIds,
+      cast: scene.cast,
     };
     await db
       .insert(stashdbReleases)
       .values({ sceneId: scene.id, ...values })
       .onConflictDoUpdate({ target: stashdbReleases.sceneId, set: values });
+    // Into the catalogues too, so a new scene reaches Wanted the day it is
+    // found rather than at the performer's next weekly refresh.
+    await db
+      .insert(stashdbScenes)
+      .values({ sceneId: scene.id, ...values })
+      .onConflictDoUpdate({ target: stashdbScenes.sceneId, set: { ...values, fetchedAt: new Date() } });
   }
   await db.delete(stashdbReleases).where(lt(stashdbReleases.date, daysAgo(KEEP_DAYS)));
   await db
@@ -173,11 +182,20 @@ export async function dismissRelease(profileId: number, sceneId: string): Promis
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** Once a day, starting a minute after boot. Does nothing without a StashDB key. */
+/**
+ * Once a day, starting a minute after boot: new releases, then any
+ * performer catalogue older than a week (library/missingScenes.ts). Does
+ * nothing without a StashDB key.
+ */
 export function startReleaseSchedule(): void {
   if (timer) return;
   const run = () => {
-    if (getStashDbKey()) void checkReleases().catch(() => {});
+    if (!getStashDbKey()) return;
+    // One after the other, so StashDB sees one polite client, not two.
+    void checkReleases()
+      .catch(() => {})
+      .then(() => refreshAllCatalogues())
+      .catch(() => {});
   };
   setTimeout(run, 60_000).unref?.();
   timer = setInterval(run, 24 * 60 * 60_000);

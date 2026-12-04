@@ -52,9 +52,12 @@ export async function discoveryRoutes(app: FastifyInstance): Promise<void> {
           inArray(mediaItems.id, hero.itemIds)
         )
       );
-      // Preserve the order you arranged them in, which SQL wouldn't.
-      const byId = new Map(found.map((r) => [r.id, r]));
-      rows = hero.itemIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+      // Shuffled each time: the home page opens on the first, so every
+      // visit gets one of your picks rather than always the same one.
+      rows = found
+        .map((row) => ({ row, key: Math.random() }))
+        .sort((a, b) => a.key - b.key)
+        .map(({ row }) => row);
     } else if (hero.source === "favorites") {
       rows = await base
         .where(
@@ -65,6 +68,12 @@ export async function discoveryRoutes(app: FastifyInstance): Promise<void> {
           )
         )
         .orderBy(desc(mediaItems.createdAt))
+        .limit(HERO_LIMIT);
+    } else if (hero.source === "random") {
+      // A different one each visit: the homepage asks again on every load.
+      rows = await base
+        .where(and(eq(mediaItemTypes.name, "video"), visibleItems(profile)))
+        .orderBy(sql`random()`)
         .limit(HERO_LIMIT);
     } else {
       rows = await base
