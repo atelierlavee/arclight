@@ -19,7 +19,6 @@ export function MediaRow({
   loading = false,
   onSelectItem,
   onPlayItem,
-  onOpenFolder,
 }: {
   title: string;
   /** Passed straight through to ScrollRow; see the note there. */
@@ -47,7 +46,6 @@ export function MediaRow({
   loading?: boolean;
   onSelectItem: (id: number) => void;
   onPlayItem?: (id: number) => void;
-  onOpenFolder: (id: number, title: string) => void;
 }) {
   const { tileSizePercent, tileInfo, viewMode, tileShape, density } =
     useAppearance();
@@ -65,7 +63,6 @@ export function MediaRow({
   // wherever it is drawn. Rows had none at all, which is why setting a tile's
   // shape only worked on one page.
   const { menu, setMenu, openMenu } = useTileMenu({
-    onOpenFolder,
     onEdit: onSelectItem,
   });
   // About what a wide row shows at the default tile size — enough to read as a
@@ -128,11 +125,7 @@ export function MediaRow({
                 // The slot above is already this tile's shape, so the card
                 // must not narrow itself again inside it.
                 shapeSizedByContainer
-                onClick={() =>
-                  item.itemType === "folder"
-                    ? onOpenFolder(item.id, item.title)
-                    : onSelectItem(item.id)
-                }
+                onClick={() => onSelectItem(item.id)}
                 onPlay={onPlayItem ? () => onPlayItem(item.id) : undefined}
                 onContextMenu={(event) => openMenu(event, item)}
               />

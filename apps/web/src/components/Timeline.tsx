@@ -91,8 +91,8 @@ export function Timeline({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         className={cn(
-          "flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs transition-colors hover:bg-accent",
-          year !== undefined && "border-foreground/30",
+          "flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground",
+          year !== undefined && "text-primary hover:text-primary",
         )}
       >
         <CalendarRange className="size-3.5" />

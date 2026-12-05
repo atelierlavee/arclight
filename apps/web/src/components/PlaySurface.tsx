@@ -49,7 +49,6 @@ async function fetchPage(source: GridSource, page: number): Promise<Response> {
   if (source.studio) params.set("studio", source.studio);
   if (source.kind) params.set("kind", source.kind);
   if (source.q) params.set("q", source.q);
-  if (source.parentId !== null) params.set("parentId", String(source.parentId));
   const response = await fetch(`/api/media-items?${params}`);
   if (!response.ok) throw new Error(`Failed to load media: ${response.status}`);
   return response.json();

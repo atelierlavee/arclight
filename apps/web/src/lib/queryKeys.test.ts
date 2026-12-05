@@ -32,10 +32,10 @@ describe("qk — wire format", () => {
   it("keeps every grid filter in the library grid key", () => {
     expect(
       qk.mediaItems.grid({
-        tag: "t", performer: "p", studio: "s", kind: "k", q: "q", parentId: 9,
-        sort: "random", year: 2020, filters: "a=1", month: 5, seed: 42,
+        tag: "t", performer: "p", studio: "s", kind: "k", q: "q",
+        sort: "random", year: 2020, filters: "a=1", month: 5, seed: 42, page: 3,
       }),
-    ).toEqual(["media-items", "t", "p", "s", "k", "q", 9, "random", 2020, "a=1", 5, 42]);
+    ).toEqual(["media-items", "t", "p", "s", "k", "q", "random", 2020, "a=1", 5, 42, 3]);
   });
 });
 
@@ -44,7 +44,7 @@ describe("qk — prefixes", () => {
     ["item detail", qk.mediaItem.all, qk.mediaItem.detail(1)],
     ["grid", qk.mediaItems.all, qk.mediaItems.grid({
       tag: undefined, performer: undefined, studio: undefined, kind: undefined, q: undefined,
-      parentId: undefined, sort: "title", year: null, filters: "", month: null, seed: null,
+      sort: "title", year: null, filters: "", month: null, seed: null,
     })],
     ["home rows", qk.mediaItems.all, qk.mediaItems.recent],
     ["random picks", qk.mediaItems.all, qk.mediaItems.randomPicks(1)],

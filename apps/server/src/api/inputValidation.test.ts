@@ -30,43 +30,6 @@ const inject = (
 ) => app.inject({ method, url, headers: { cookie }, payload: payload as object });
 
 describe("PATCH /api/media-items/:id — structure fields", () => {
-  it("moves an item into a folder", async () => {
-    const folder = await makeFolder(libraryId);
-    const item = await makeItem(libraryId);
-    const res = await inject("PATCH", `/api/media-items/${item}`, { parentId: folder });
-    expect(res.statusCode).toBe(200);
-    const [row] = await db.select().from(mediaItems).where(eq(mediaItems.id, item));
-    expect(row.parentId).toBe(folder);
-  });
-
-  it("rejects a move that would put a folder inside its own descendant", async () => {
-    const outer = await makeFolder(libraryId, "Outer");
-    const middle = await makeFolder(libraryId, "Middle");
-    const inner = await makeFolder(libraryId, "Inner");
-    expect((await inject("PATCH", `/api/media-items/${middle}`, { parentId: outer })).statusCode).toBe(200);
-    expect((await inject("PATCH", `/api/media-items/${inner}`, { parentId: middle })).statusCode).toBe(200);
-
-    const res = await inject("PATCH", `/api/media-items/${outer}`, { parentId: inner });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatch(/descendant/);
-    const [row] = await db.select().from(mediaItems).where(eq(mediaItems.id, outer));
-    expect(row.parentId).toBeNull();
-  });
-
-  it("rejects self-parenting, unknown parents and malformed parent ids", async () => {
-    const item = await makeItem(libraryId);
-    expect((await inject("PATCH", `/api/media-items/${item}`, { parentId: item })).statusCode).toBe(400);
-    expect((await inject("PATCH", `/api/media-items/${item}`, { parentId: 999999 })).statusCode).toBe(400);
-    expect((await inject("PATCH", `/api/media-items/${item}`, { parentId: "1" })).statusCode).toBe(400);
-    expect((await inject("PATCH", `/api/media-items/${item}`, { parentId: 1.5 })).statusCode).toBe(400);
-  });
-
-  it("accepts null to move back to the root", async () => {
-    const folder = await makeFolder(libraryId);
-    const item = await makeItem(libraryId, { parentId: folder });
-    expect((await inject("PATCH", `/api/media-items/${item}`, { parentId: null })).statusCode).toBe(200);
-  });
-
   it("validates series, season and episode, and marks them user-owned", async () => {
     const item = await makeItem(libraryId);
     const [show] = await db.insert(series).values({ libraryId, name: "Show" }).returning();
@@ -140,7 +103,6 @@ describe("GET /api/kinds/:kind/cover", () => {
 describe("query-string validation", () => {
   it("rejects malformed ids and pages on /api/media-items", async () => {
     expect((await inject("GET", "/api/media-items?libraryId=abc")).statusCode).toBe(400);
-    expect((await inject("GET", "/api/media-items?parentId=abc")).statusCode).toBe(400);
     expect((await inject("GET", "/api/media-items?page=abc")).statusCode).toBe(400);
     expect((await inject("GET", `/api/media-items?libraryId=${libraryId}`)).statusCode).toBe(200);
   });

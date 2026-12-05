@@ -84,9 +84,12 @@ function Choice({
 export function FilterMenu({
   filters,
   onChange,
+  align = "right",
 }: {
   filters: Filters;
   onChange: (next: Filters) => void;
+  /** Which edge of the button the panel lines up with. */
+  align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
   const isOwner = useIsOwner();
@@ -144,15 +147,16 @@ export function FilterMenu({
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
+            aria-label={chips.length > 0 ? `Filters, ${chips.length} on` : "Filters"}
+            title="Filters"
             className={cn(
-              "flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs transition-colors hover:bg-accent",
-              chips.length > 0 && "border-foreground/30",
+              "relative flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground ring-1 ring-white/10 transition-colors hover:bg-foreground/[0.1] hover:text-foreground",
+              (open || chips.length > 0) && "text-primary ring-primary/50 hover:text-primary",
             )}
           >
-            <SlidersHorizontal className="size-3.5" />
-            Filters
+            <SlidersHorizontal className="size-4" />
             {chips.length > 0 && (
-              <span className="rounded-full bg-foreground px-1.5 text-[10px] font-semibold text-background">
+              <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground">
                 {chips.length}
               </span>
             )}
@@ -166,7 +170,10 @@ export function FilterMenu({
               // Anchored to its right edge: the button sits in the grid's
               // toolbar on the right of the page, and a 26rem panel opening
               // leftward from there would run off the screen.
-              className="animate-soft-pop absolute right-0 top-full z-30 mt-2 w-[26rem] max-w-[calc(100vw-3rem)] space-y-3.5 rounded-lg border border-border bg-card p-3.5 shadow-2xl"
+              className={cn(
+                "animate-soft-pop absolute top-full z-30 mt-2 w-[26rem] max-w-[calc(100vw-3rem)] space-y-3.5 rounded-lg border border-border bg-card p-3.5 shadow-2xl",
+                align === "left" ? "left-0" : "right-0",
+              )}
             >
               <Group label="Watched">
                 <Choice

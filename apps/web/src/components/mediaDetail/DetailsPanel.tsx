@@ -8,7 +8,6 @@ import { Link } from "@tanstack/react-router";
 import { PerformerEditor } from "../PerformerEditor";
 import { ClampedText } from "../ClampedText";
 import { DescriptionEditor } from "../DescriptionEditor";
-import { FolderPicker } from "../FolderPicker";
 import { GalleryStrip, useGalleryTotal } from "../GalleryStrip";
 import { StudioEditor } from "../StudioEditor";
 import { TagEditor } from "../TagEditor";
@@ -548,8 +547,6 @@ export function DetailsPanel({
                     </button>
                   )}
                 </div>
-
-                <FolderPicker itemId={item.id} parentId={item.parentId} />
               </div>
             )}
           </div>

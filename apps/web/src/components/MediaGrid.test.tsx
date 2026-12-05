@@ -76,9 +76,8 @@ function renderGrid() {
                 studio: null,
                 kind: null,
                 q: null,
-                parentId: null,
+                
               }}
-              onOpenFolder={() => {}}
             />
             </CardShortcutProvider>
           </QueueProvider>
@@ -206,9 +205,8 @@ describe("MediaGrid period filter", () => {
                     studio: null,
                     kind: null,
                     q: null,
-                    parentId: null,
+                    
                   }}
-                  onOpenFolder={() => {}}
                   {...props}
                 />
               </CardShortcutProvider>
@@ -254,11 +252,10 @@ describe("MediaGrid period filter", () => {
 
   // One period control, not two. A plain Year select used to sit in this
   // toolbar as well as the timeline on the browse page.
-  it("offers the timeline and no separate year select", async () => {
+  it("offers no period control of its own", async () => {
     render(gridWith({}));
-    expect(
-      await screen.findByRole("button", { name: /Timeline/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText("Sort")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Timeline/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Year")).not.toBeInTheDocument();
   });
 });

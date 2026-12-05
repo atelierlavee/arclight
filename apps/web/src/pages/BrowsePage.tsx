@@ -2,18 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { pkey } from "@/lib/profileStorage";
-import { useIsOwner } from "@/lib/profile";
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { FolderPlus, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MediaGrid, type GridSource } from "@/components/MediaGrid";
-import { PlaySurface } from "@/components/PlaySurface";
-import { cn } from "@/lib/utils";
 import { PageScope } from "@/lib/appearance";
-import { readSortPreference, writeSortPreference } from "@/lib/sortPreference";
-import { StudioChips } from "@/components/StudioChips";
+import { writeSortPreference } from "@/lib/sortPreference";
 import { FilterChips } from "@/components/FilterBar";
 import { SaveSearchButton } from "@/components/SaveSearchButton";
 import {
@@ -22,82 +17,47 @@ import {
   hasActiveFilters,
   type Filters,
 } from "@/lib/filters";
-import { qk } from "@/lib/queryKeys";
+import { PageRibbon } from "@/components/PageRibbon";
+import { PageBody } from "@/components/PageBody";
+import {
+  SidebarSeparator,
+  StudioSidebar,
+  TagSidebar,
+  WatchedSidebar,
+} from "@/components/browse/StudioSidebar";
 
 const routeApi = getRouteApi("/browse");
 
-type BreadcrumbEntry = { id: number; title: string };
-type Folder = { id: number; title: string; parentId: number | null };
-
-function BreadcrumbText({ value }: { value: string }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <span className="text-muted-foreground/50">/</span>
-      <span className="max-w-40 truncate">{value}</span>
-    </span>
-  );
-}
-
-async function createFolder(title: string, parentId: number | null) {
-  const res = await fetch("/api/folders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, parentId }),
-  });
-  if (!res.ok) throw new Error(`Failed to create folder: ${res.status}`);
-  return res.json();
-}
-
-function NewFolderButton({ parentId }: { parentId: number | null }) {
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState("");
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: (name: string) => createFolder(name, parentId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk.mediaItems.all });
-      queryClient.invalidateQueries({ queryKey: qk.folders });
-      queryClient.invalidateQueries({ queryKey: qk.libraryStats });
-      setTitle("");
-      setEditing(false);
-    },
-  });
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      >
-        <FolderPlus className="size-3.5" /> New Folder
-      </button>
-    );
-  }
-
+/**
+ * Search the library from the page itself. Enter runs it as a global search
+ * (the grid's `q`); clearing the box and pressing Enter drops it.
+ */
+function LibrarySearch({ initial }: { initial?: string }) {
+  const navigate = useNavigate();
+  const [value, setValue] = useState(initial ?? "");
+  useEffect(() => setValue(initial ?? ""), [initial]);
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (title.trim()) mutation.mutate(title.trim());
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = value.trim();
+        void navigate({
+          to: "/browse",
+          search: (current) => ({ ...current, q: next || undefined, page: undefined }),
+        });
       }}
-      className="flex items-center gap-2"
+      className="group flex w-full max-w-md items-center gap-2.5 rounded-full bg-foreground/[0.06] px-4 py-2.5 ring-1 ring-white/10 backdrop-blur transition focus-within:bg-foreground/[0.09] focus-within:ring-primary/60"
     >
+      <Search className="size-4 shrink-0 text-muted-foreground transition-colors group-focus-within:text-primary" />
       <input
-        autoFocus
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => !title && setEditing(false)}
-        placeholder="Folder name"
-        className="rounded border border-border bg-transparent px-2 py-1 text-xs outline-none"
+        type="search"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="Search titles, performers, studios, tags"
+        aria-label="Search the library"
+        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
       />
-      <button
-        type="submit"
-        className="text-xs text-muted-foreground hover:text-foreground"
-      >
-        Create
-      </button>
     </form>
   );
 }
@@ -126,15 +86,12 @@ function hashView(search: Record<string, unknown>): string {
 
 export function BrowsePage() {
   const search = routeApi.useSearch();
-  // Making folders is library management: the owner profile's.
-  const isOwner = useIsOwner();
   const {
     tag,
     performer,
     studio,
     kind,
     collectionId,
-    parentId,
     q,
     sort,
     year,
@@ -142,33 +99,6 @@ export function BrowsePage() {
   } = search;
   const filters = filtersFromSearch(search as Record<string, unknown>);
   const navigate = useNavigate();
-  const { data: folderData } = useQuery({
-    queryKey: qk.folders,
-    queryFn: async () => {
-      const response = await fetch("/api/folders");
-      if (!response.ok)
-        throw new Error(`Failed to load folders: ${response.status}`);
-      return response.json() as Promise<{ folders: Folder[] }>;
-    },
-  });
-  const folders = useMemo(() => folderData?.folders ?? [], [folderData]);
-  const breadcrumb = useMemo(() => {
-    const entries: BreadcrumbEntry[] = [];
-    const seen = new Set<number>();
-    let current =
-      parentId == null
-        ? undefined
-        : folders.find((folder) => folder.id === parentId);
-    while (current && !seen.has(current.id)) {
-      seen.add(current.id);
-      entries.unshift({ id: current.id, title: current.title });
-      current =
-        current.parentId == null
-          ? undefined
-          : folders.find((folder) => folder.id === current!.parentId);
-    }
-    return entries;
-  }, [folders, parentId]);
 
   // Keyed on every search param, not a hand-kept list of them: a list missed
   // the filter-bar filters, so two different filtered views shared one saved
@@ -198,7 +128,6 @@ export function BrowsePage() {
     };
   }, [scrollKey]);
 
-  const currentParentId = parentId ?? null;
 
   const source: GridSource =
     collectionId != null
@@ -210,7 +139,6 @@ export function BrowsePage() {
           studio: studio ?? null,
           kind: kind ?? null,
           q: q ?? null,
-          parentId: currentParentId,
           filters,
         };
 
@@ -221,14 +149,9 @@ export function BrowsePage() {
   /**
    * Writes a filter change back to the URL.
    *
-   * Merged over the current search rather than replacing it, so the folder
-   * and sort survive a filter change; the cleared entries come through as
-   * explicit `undefined`, which is what removes them from the href.
-   *
-   * `parentId` is dropped whenever a filter is applied. The filters are
-   * global lookups — the server stops scoping to a folder as soon as one is
-   * set — so leaving a folder in the URL would show a breadcrumb that no
-   * longer describes what is on screen.
+   * Merged over the current search rather than replacing it, so the sort
+   * survives a filter change; the cleared entries come through as explicit
+   * `undefined`, which is what removes them from the href.
    */
   function applyFilters(next: Filters) {
     void navigate({
@@ -236,7 +159,8 @@ export function BrowsePage() {
       search: (current) => ({
         ...current,
         ...filtersToSearch(next),
-        parentId: hasActiveFilters(next) ? undefined : current.parentId,
+        // A different set of results starts again at page 1.
+        page: undefined,
       }),
     });
   }
@@ -274,144 +198,148 @@ export function BrowsePage() {
             ? `Search: “${q}”`
             : null;
 
+  // The page's name: what you searched for or narrowed to, or the library.
+  const pageTitle =
+    collectionId != null
+        ? "Collection"
+        : q
+          ? `\u201c${q}\u201d`
+          : performer
+            ? performer
+            : studio
+              ? studio
+              : tag
+                ? tag
+                : kind
+                  ? kind.charAt(0).toUpperCase() + kind.slice(1) + "s"
+                  : "Library";
+
+  // Narrowed to one thing (a tag, studio, performer, kind or collection).
+  const inside = activeFilter || collectionId != null;
+  // The library itself, nothing narrowed: the banner instead of a heading.
+  const atRoot = !inside && !q && !hasActiveFilters(filters);
+
   return (
     // Outside AppShell, not inside it: AppShell reports the scope up to the
     // layout's appearance menu, and the menu has to read the same scope the
     // grid below it writes to or the panel would be editing a page it isn't on.
     <PageScope name={scope}>
-      <AppShell>
-        {/* Below the top bar on a phone, where it carries the menu and the page name. */}
-        <div className="space-y-5 px-4 pb-5 pt-[68px] md:px-6 md:py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm">
-            <div className="flex min-w-0 items-center gap-1 text-muted-foreground">
-              <button
-                type="button"
-                onClick={() => void navigate({ to: "/browse", search: {} })}
-                className="shrink-0 hover:text-foreground"
-              >
-                Library
-              </button>
-              {performer && (
-                <BreadcrumbText value={`Performer: ${performer}`} />
-              )}
-              {studio && <BreadcrumbText value={`Studio: ${studio}`} />}
-              {collectionId != null && <BreadcrumbText value="Collection" />}
-              {kind && <BreadcrumbText value={kind} />}
-              {q && <BreadcrumbText value={`Search: ${q}`} />}
-              {breadcrumb.map((crumb, i) => (
-                <span
-                  key={crumb.id}
-                  className="flex min-w-0 items-center gap-1"
-                >
-                  <span className="text-muted-foreground/50">/</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void navigate({
-                        to: "/browse",
-                        search: { parentId: crumb.id },
-                      })
-                    }
-                    className={cn(
-                      "max-w-40 truncate hover:text-foreground",
-                      i === breadcrumb.length - 1 && "text-foreground",
-                    )}
-                  >
-                    {crumb.title}
-                  </button>
-                </span>
-              ))}
-            </div>
-
-            {activeFilter && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs hover:bg-accent"
-              >
-                {activeFilter}
-                <X className="size-3" />
-              </button>
-            )}
-
-            {collectionId != null && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs hover:bg-accent"
-              >
-                Collection
-                <X className="size-3" />
-              </button>
-            )}
-          </div>
-
-          {source.type === "library" &&
-            !tag &&
-            !performer &&
-            !studio &&
-            !kind &&
-            !q && isOwner && <NewFolderButton parentId={currentParentId} />}
-        </div>
-
-        {/* Studios as a row of shortcuts, above the grid. Only on the plain
-            library view: inside a collection or a folder the row would offer
-            to navigate away from the thing you had just opened. */}
-        {source.type === "library" && !collectionId && currentParentId === null && (
-          <StudioChips
-            selected={studio ?? null}
-            onSelect={(next) =>
-              void navigate({
-                to: "/browse",
-                search: (current) => ({ ...current, studio: next ?? undefined }),
-              })
-            }
-          />
-        )}
-
-        {/* The chips get a row of their own, left-aligned and full width.
-            The control that adds filters lives in the grid's toolbar with the
-            other controls; this is the state it produces, and five chips
-            squeezed in beside Sort made both unreadable. Renders nothing at
-            all when nothing is filtered. */}
-        {source.type === "library" && (
-          <div className="flex flex-wrap items-start justify-between gap-3 empty:hidden">
-            <FilterChips
-              filters={filters}
-              onChange={applyFilters}
-              onClear={clearFilters}
-            />
-            {/* Only once there is something worth coming back to. */}
-            {(hasActiveFilters(filters) || q) && (
-              <SaveSearchButton
-                filters={filters}
-                query={q}
-                search={window.location.search.replace(/^\?/, "")}
-              />
-            )}
-          </div>
-        )}
-
-        {collectionId != null && (
-          <PlaySurface
-            source={{ type: "collection", id: collectionId }}
-            label="Collection playback"
-          />
-        )}
-        {/* A tag, a search or a filtered view is a set worth playing through;
-            the bare library, folder by folder, is not. */}
-        {collectionId == null &&
-          (tag || q || performer || studio || hasActiveFilters(filters)) && (
-            <PlaySurface source={source} label="Playback" />
-          )}
+      <AppShell title={pageTitle} ownHeading>
+        <div className="relative isolate">
+        <PageRibbon />
+        <PageBody className="space-y-10 pb-24 md:space-y-12 md:pt-[calc(60px+1rem)]">
+        {atRoot && <h1 className="sr-only">Library</h1>}
         <MediaGrid
           source={source}
+          toolbarStart={<LibrarySearch initial={q} />}
+          aside={
+            source.type === "library" ? (
+              <>
+                <WatchedSidebar
+                  value={filters.watched}
+                  onChange={(watched) => applyFilters({ ...filters, watched })}
+                />
+                <SidebarSeparator />
+                <div className="pt-6" />
+                <StudioSidebar
+                  selected={studio ?? null}
+                  onSelect={(next) =>
+                    void navigate({
+                      to: "/browse",
+                      search: (current) => ({ ...current, studio: next ?? undefined, page: undefined }),
+                    })
+                  }
+                />
+                <SidebarSeparator />
+                <TagSidebar
+                  selected={tag ?? null}
+                  onSelect={(next) =>
+                    void navigate({
+                      to: "/browse",
+                      search: (current) => ({ ...current, tag: next ?? undefined, page: undefined }),
+                    })
+                  }
+                />
+              </>
+            ) : undefined
+          }
+          header={({ total }) => (
+            // The library itself has no header: it opens straight on the
+            // sidebar and the grid. Its heading is the hidden one below.
+            atRoot ? null : (
+            <header className="space-y-5 pt-2 md:pt-6">
+              <nav className="flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-[0.3em] text-primary">
+                {inside ? (
+                  <button
+                    type="button"
+                    onClick={() => void navigate({ to: "/browse", search: {} })}
+                    className="uppercase tracking-[0.3em] transition-opacity hover:opacity-70"
+                  >
+                    Library
+                  </button>
+                ) : (
+                  <span>Library</span>
+                )}
+              </nav>
+
+              <h1 className="sensitive line-clamp-2 text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
+                {inside || q ? (
+                  pageTitle
+                ) : total !== undefined ? (
+                  <>
+                    <span className="tabular-nums text-primary">{total.toLocaleString()}</span>{" "}
+                    {total === 1 ? "video" : "videos"}
+                  </>
+                ) : (
+                  "Library"
+                )}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
+                {(inside || q) && total !== undefined && (
+                  <span className="tabular-nums">
+                    {total.toLocaleString()} {total === 1 ? "item" : "items"}
+                  </span>
+                )}
+                {(activeFilter || collectionId != null) && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="flex items-center gap-1.5 transition-colors hover:text-foreground"
+                  >
+                    {activeFilter ?? "Collection"}
+                    <X className="size-3.5" />
+                  </button>
+                )}
+                {(hasActiveFilters(filters) || q) && (
+                  <SaveSearchButton
+                    filters={filters}
+                    query={q}
+                    search={window.location.search.replace(/^\?/, "")}
+                  />
+                )}
+              </div>
+
+              {/* The filters in force, each removable. Renders nothing when
+                  nothing is filtered. */}
+              {source.type === "library" && (
+                <div className="empty:hidden">
+                  <FilterChips
+                    filters={filters}
+                    onChange={applyFilters}
+                    onClear={clearFilters}
+                  />
+                </div>
+              )}
+            </header>
+            )
+          )}
           // The URL wins when it names a sort — a shared or bookmarked link
           // has to open the order it describes. The remembered preference is
           // only the starting point when it does not.
+          pageSize={20}
           sort={
-            (sort ?? readSortPreference("library", "newest")) as Parameters<
+            (sort ?? "released") as Parameters<
               typeof MediaGrid
             >[0]["sort"]
           }
@@ -430,14 +358,22 @@ export function BrowsePage() {
                 // month would otherwise keep the old month and show one month
                 // of the new year instead of all of it.
                 month: state.month,
+                page: undefined,
               }),
             });
           }}
           onFiltersChange={applyFilters}
-          onOpenFolder={(id) =>
-            void navigate({ to: "/browse", search: { parentId: id } })
+          // The page lives in the URL, so going back from a video lands on
+          // the page you left and a page can be bookmarked or shared.
+          page={search.page ?? 1}
+          onPageChange={(next) =>
+            void navigate({
+              to: "/browse",
+              search: (current) => ({ ...current, page: next > 1 ? next : undefined }),
+            })
           }
         />
+        </PageBody>
         </div>
       </AppShell>
     </PageScope>

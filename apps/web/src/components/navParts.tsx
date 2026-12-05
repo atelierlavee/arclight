@@ -247,11 +247,7 @@ export function LibraryShortcuts({
               ) : (
                 <Link
                   to="/browse"
-                  search={
-                    pin.type === "collection"
-                      ? { collectionId: pin.collectionId }
-                      : { parentId: pin.folderId }
-                  }
+                  search={{ collectionId: pin.collectionId }}
                   className={cn(itemClass, "min-w-0 flex-1 truncate")}
                 >
                   <Pin className="size-4 shrink-0" /> <span className="truncate">{pin.label}</span>

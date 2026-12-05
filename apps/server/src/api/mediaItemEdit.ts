@@ -24,37 +24,12 @@ const isOptionalString = (value: unknown) =>
   value === undefined || value === null || typeof value === "string";
 
 /**
- * Whether making `parentId` the parent of `id` would close a loop.
- *
- * Walks up from the proposed parent: if `id` is anywhere among its
- * ancestors, the item would end up inside itself and every folder view and
- * breadcrumb that follows parent links would never terminate. UNION rather
- * than UNION ALL, so a loop that somehow already exists stops the walk
- * instead of spinning it forever.
- */
-async function wouldCreateCycle(id: number, parentId: number): Promise<boolean> {
-  if (id === parentId) return true;
-  const rows = await db.execute(sql`
-    with recursive ancestors(id, parent_id) as (
-      select id, parent_id from media_items where id = ${parentId}
-      union
-      select m.id, m.parent_id
-      from media_items m
-      join ancestors a on m.id = a.parent_id
-    )
-    select 1 from ancestors where id = ${id} limit 1
-  `);
-  return rows.rows.length > 0;
-}
-
-/**
  * The PATCH fields that are about the library rather than one person.
  * PATCH /api/media-items/:id is the one route that mixes both (see
  * auth/ownerRoutes.ts PROFILE_ROUTES), so a non-owner profile may send only
  * isFavorite and rating; any of these is 403 owner_only for them.
  */
 export const OWNER_FIELDS = [
-  "parentId",
   "title",
   "description",
   "releaseDate",
@@ -83,7 +58,6 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{
     Params: { id: string };
     Body: {
-      parentId?: number | null;
       title?: string;
       description?: string | null;
       /** `YYYY-MM-DD`, or null to clear. */
@@ -119,7 +93,6 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
       return { error: "Only the owner profile can edit item details", code: "owner_only" };
     }
     const {
-      parentId,
       title,
       description,
       releaseDate,
@@ -179,33 +152,11 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
       reply.code(400);
       return { error: "episodeNumber must be a whole number of 0 or more, or null" };
     }
-    if (parentId !== undefined && parentId !== null && !isId(parentId)) {
-      reply.code(400);
-      return { error: "parentId must be a positive whole number or null" };
-    }
     if (seriesId !== undefined && seriesId !== null && !isId(seriesId)) {
       reply.code(400);
       return { error: "seriesId must be a positive whole number or null" };
     }
 
-    if (parentId === id) {
-      reply.code(400);
-      return { error: "An item cannot be its own parent" };
-    }
-    if (parentId !== undefined && parentId !== null) {
-      const [parent] = await db
-        .select({ id: mediaItems.id })
-        .from(mediaItems)
-        .where(eq(mediaItems.id, parentId));
-      if (!parent) {
-        reply.code(400);
-        return { error: "Parent not found" };
-      }
-      if (await wouldCreateCycle(id, parentId)) {
-        reply.code(400);
-        return { error: "An item cannot be moved inside one of its own descendants" };
-      }
-    }
     if (seriesId !== undefined && seriesId !== null) {
       const [found] = await db
         .select({ id: series.id })
@@ -218,7 +169,6 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const patch: Partial<typeof mediaItems.$inferInsert> = { updatedAt: new Date() };
-    if (parentId !== undefined) patch.parentId = parentId;
     if (title !== undefined) {
       patch.title = title.trim();
       // From here on the scanner leaves this title alone, even across renames.

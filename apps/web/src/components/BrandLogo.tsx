@@ -20,6 +20,8 @@ const SIZES = {
 
 /** The pink-to-violet of "light". */
 const GRADIENT = "bg-gradient-to-r from-[#ff2d95] to-[#b026ff] bg-clip-text text-transparent";
+/** The same colours, alive: they flow through the word and it glows softly (index.css). */
+const GRADIENT_ANIMATED = "brand-flow bg-clip-text text-transparent";
 
 /**
  * The Arc Light logo, set in type rather than drawn: "arc" in white, "light"
@@ -32,17 +34,20 @@ export function BrandLogo({
   tagline = true,
   className,
   taglineClassName,
+  animated = false,
 }: {
   size?: keyof typeof SIZES;
   tagline?: boolean;
   className?: string;
   taglineClassName?: string;
+  /** Colours flowing through "light", for the top bar. */
+  animated?: boolean;
 }) {
   return (
     <span role="img" aria-label="Arc Light" className={cn("inline-flex select-none flex-col items-start", className)}>
       <span className={cn("font-black leading-none tracking-[-0.045em]", SIZES[size].word)}>
         <span className="text-white">arc</span>
-        <span className={GRADIENT}>light</span>
+        <span className={animated ? GRADIENT_ANIMATED : GRADIENT}>light</span>
       </span>
       {tagline && (
         <span
@@ -65,7 +70,7 @@ export function BrandLogo({
 }
 
 /** The collapsed sidebar's form, where only a square fits: "al" in the same style. */
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({ className, animated = false }: { className?: string; animated?: boolean }) {
   return (
     <span
       role="img"
@@ -73,7 +78,7 @@ export function BrandMark({ className }: { className?: string }) {
       className={cn("select-none text-3xl font-black leading-none tracking-[-0.06em]", className)}
     >
       <span className="text-white">a</span>
-      <span className={GRADIENT}>l</span>
+      <span className={animated ? GRADIENT_ANIMATED : GRADIENT}>l</span>
     </span>
   );
 }

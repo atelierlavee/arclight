@@ -60,7 +60,6 @@ async function hoverCard() {
                 title="Row"
                 items={[card]}
                 onSelectItem={() => {}}
-                onOpenFolder={() => {}}
               />
             </CardShortcutProvider>
           </QueueProvider>
@@ -184,7 +183,6 @@ describe("MediaCard state indicators", () => {
                 title="Row"
                 items={[{ ...card, isFavorite: true, watched: true }]}
                 onSelectItem={() => {}}
-                onOpenFolder={() => {}}
               />
             </QueueProvider>
           </AppearanceProvider>
@@ -209,7 +207,6 @@ describe("MediaCard state indicators", () => {
                 title="Row"
                 items={[card]}
                 onSelectItem={() => {}}
-                onOpenFolder={() => {}}
               />
             </QueueProvider>
           </AppearanceProvider>

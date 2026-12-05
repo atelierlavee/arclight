@@ -82,9 +82,6 @@ function StudioStats({ studio }: { studio: StudioDetail }) {
 export function StudioPage() {
   const { studioId } = routeApi.useParams();
   const id = Number(studioId);
-  const [folder, setFolder] = useState<{ id: number; title: string } | null>(
-    null,
-  );
 
   const { data: studio, isError } = useQuery({
     queryKey: qk.studio.detail(id),
@@ -180,7 +177,6 @@ export function StudioPage() {
                   performer: null,
                   kind: null,
                   q: null,
-                  parentId: null,
                 }}
                 label="Studio playback"
               />
@@ -228,11 +224,7 @@ export function StudioPage() {
                 performer: null,
                 kind: null,
                 q: null,
-                parentId: folder?.id ?? null,
               }}
-              onOpenFolder={(folderId, title) =>
-                setFolder({ id: folderId, title })
-              }
             />
           </section>
         </div>

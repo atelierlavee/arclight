@@ -5,8 +5,7 @@ import { pkey } from "./profileStorage";
 export type Pin =
   | { id: string; type: "performer"; label: string; performerId: number }
   | { id: string; type: "studio"; label: string; studioId: number }
-  | { id: string; type: "collection"; label: string; collectionId: number }
-  | { id: string; type: "folder"; label: string; folderId: number };
+  | { id: string; type: "collection"; label: string; collectionId: number };
 
 const STORAGE_KEY = "pinned-items";
 const CHANGE_EVENT = "media-server:pins-changed";
@@ -16,7 +15,10 @@ export function readPins(): Pin[] {
     const value = JSON.parse(
       localStorage.getItem(pkey(STORAGE_KEY)) ?? "[]",
     ) as unknown;
-    return Array.isArray(value) ? (value as Pin[]) : [];
+    // Folder pins are from before folders were removed: dropped, not shown.
+    return Array.isArray(value)
+      ? (value as { type?: string }[]).filter((pin) => pin?.type !== "folder") as Pin[]
+      : [];
   } catch {
     return [];
   }
@@ -46,15 +48,6 @@ export function togglePin(pin: Pin): void {
 
 export function removePin(id: string): void {
   writePins(readPins().filter((pin) => pin.id !== id));
-}
-
-/** Drops the pin for a folder that has gone away (hidden, or vaulted). */
-export function removeFolderPins(folderId: number): void {
-  const pins = readPins();
-  const kept = pins.filter(
-    (pin) => !(pin.type === "folder" && pin.folderId === folderId),
-  );
-  if (kept.length !== pins.length) writePins(kept);
 }
 
 /** All pins, for signing out. */

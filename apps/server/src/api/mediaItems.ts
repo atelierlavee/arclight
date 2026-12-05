@@ -66,9 +66,10 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
       following?: string;
       kind?: string;
       studio?: string;
-      parentId?: string;
       q?: string;
       page?: string;
+      /** Rows per page, 1–100; defaults to PAGE_SIZE. */
+      pageSize?: string;
       sort?: string;
       year?: string;
       noStudio?: string;
@@ -99,9 +100,9 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
       following,
       studio,
       kind,
-      parentId,
       q,
       page,
+      pageSize: pageSizeParam,
       sort,
       year,
       noStudio,
@@ -124,6 +125,12 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
     // library, and passing NaN through made Postgres fail with a 500. The
     // looser filters below (year, duration, …) keep ignoring junk, as a
     // filter that can't be read simply doesn't narrow anything.
+    // A numbered pager asks for its own page size, and needs the total on
+    // every page, not just the first, to draw the page links.
+    const explicitSize = pageSizeParam !== undefined;
+    const size = explicitSize
+      ? Math.min(100, Math.max(1, Math.trunc(Number(pageSizeParam)) || PAGE_SIZE))
+      : PAGE_SIZE;
     const pageNum = parsePage(page);
     if (pageNum === null) {
       reply.code(400);
@@ -133,11 +140,6 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
     if (libraryId && libraryIdNum === null) {
       reply.code(400);
       return { error: "libraryId must be a positive whole number" };
-    }
-    const parentIdNum = parentId ? parseId(parentId) : null;
-    if (parentId && parentIdNum === null) {
-      reply.code(400);
-      return { error: "parentId must be a positive whole number" };
     }
     const search = q?.trim();
     // The client sends a seed so a shuffled grid keeps one order across its
@@ -399,44 +401,6 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
         sql`${mediaItems.createdAt} >= now() - make_interval(days => ${Math.round(withinDays)})`
       );
     }
-    // With no global filter, default to the current folder level (root when
-    // parentId is omitted) so nested items don't leak into the top view. Tag,
-    // performer and search all deliberately ignore folder nesting — they're
-    // global lookups, you shouldn't have to drill into folders to hit them.
-    //
-    // Every filter has to be listed: one that is missed here silently gets
-    // scoped to the root folder, which reads as the filter matching almost
-    // nothing rather than as a folder default being applied.
-    const anyGlobalFilter =
-      Boolean(tag) ||
-      Boolean(performer) ||
-      Boolean(search) ||
-      favoritesOnly ||
-      watchLaterOnly ||
-      followingOnly ||
-      Boolean(studio) ||
-      Boolean(kind) ||
-      filterYear !== null ||
-      unsetStudio ||
-      unsetYear ||
-      inProgressOnly ||
-      csv(tagList).length > 0 ||
-      csv(performerList).length > 0 ||
-      watchedFilter !== null ||
-      (Number.isFinite(minSeconds) && minSeconds > 0) ||
-      (Number.isFinite(maxSeconds) && maxSeconds > 0) ||
-      Boolean(band) ||
-      Boolean(format) ||
-      organisedFilter !== null ||
-      (Number.isFinite(withinDays) && withinDays > 0);
-
-    if (!anyGlobalFilter) {
-      conditions.push(
-        parentIdNum !== null
-          ? eq(mediaItems.parentId, parentIdNum)
-          : isNull(mediaItems.parentId)
-      );
-    }
 
     const query = db
       .select({ ...itemColumnsFor(profile), ...playbackColumns })
@@ -453,11 +417,11 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
           ? searchOrder(search)
           : orderFor(sort, randomSeed, profile))
       )
-      .limit(PAGE_SIZE + 1)
-      .offset((pageNum - 1) * PAGE_SIZE);
+      .limit(size + 1)
+      .offset((pageNum - 1) * size);
 
-    const hasMore = rows.length > PAGE_SIZE;
-    const pageRows = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+    const hasMore = rows.length > size;
+    const pageRows = hasMore ? rows.slice(0, size) : rows;
 
     const related = await fetchRelated(pageRows.map((r) => r.id));
 
@@ -473,9 +437,9 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
      * the grid it describes and "about 140" invites you to check.
      */
     let total: number | undefined;
-    if (pageNum === 1) {
-      if (!hasMore) {
-        total = pageRows.length;
+    if (pageNum === 1 || explicitSize) {
+      if (!hasMore && (pageNum === 1 || pageRows.length > 0)) {
+        total = (pageNum - 1) * size + pageRows.length;
       } else {
         const counter = db
           .select({ total: sql<number>`count(*)::int` })
@@ -493,7 +457,7 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
     return {
       items: pageRows.map((r) => withPlayback(r, related)),
       page: pageNum,
-      pageSize: PAGE_SIZE,
+      pageSize: size,
       hasMore,
       total,
     };

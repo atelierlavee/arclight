@@ -891,3 +891,57 @@ video.custom-seek::-webkit-media-controls-timeline {
   color: transparent;
 }
 
+
+/* The banner title's key word: the accent, with a slow light running
+   through it, and a soft glow. Ends still under reduced motion. */
+@keyframes bl-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.bl-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    var(--primary) 0%,
+    var(--primary) 35%,
+    color-mix(in oklch, var(--primary) 30%, white) 50%,
+    var(--primary) 65%,
+    var(--primary) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 28px color-mix(in oklch, var(--primary) 45%, transparent));
+  animation: bl-shimmer 6s linear infinite;
+}
+
+
+/* Library banner: a slow pan and zoom on the still, out and back. */
+@keyframes bl-kenburns {
+  from { transform: scale(1.02) translate3d(1.5%, 1%, 0); }
+  to   { transform: scale(1.28) translate3d(-4%, -3%, 0); }
+}
+.bl-kenburns {
+  transform-origin: 60% 40%;
+  animation: bl-kenburns 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* The top bar's logo: pink and violet flowing slowly through "light", with a
+   soft glow that breathes. Stills under reduced motion (the global rule). */
+@keyframes brand-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@keyframes brand-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 14px rgb(255 45 149 / 0.45)); }
+}
+.brand-flow {
+  background-image: linear-gradient(90deg, #ff2d95, #b026ff, #ff2d95, #b026ff, #ff2d95);
+  background-size: 200% 100%;
+  animation:
+    brand-flow 6s linear infinite,
+    brand-glow 4s ease-in-out infinite;
+}
+

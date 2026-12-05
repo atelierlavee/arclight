@@ -160,27 +160,6 @@ describe("collections", () => {
   });
 });
 
-describe("folders", () => {
-  it("creates a folder and moves an item into it", async () => {
-    const folder = (
-      await send("POST", "/api/folders", { title: "Box" })
-    ).json();
-    const item = await makeItem(libraryId, { title: "X" });
-    await send("PATCH", `/api/media-items/${item}`, { parentId: folder.id });
-
-    const body = (await get(`/api/media-items?parentId=${folder.id}`)).json();
-    expect(body.items.map((i: { title: string }) => i.title)).toEqual(["X"]);
-  });
-
-  it("lists folders for the move picker", async () => {
-    await makeFolder(libraryId, "Existing");
-    const body = (await get("/api/folders")).json();
-    expect(body.folders.map((f: { title: string }) => f.title)).toContain(
-      "Existing",
-    );
-  });
-});
-
 describe("settings", () => {
   it("returns hero and scan settings with the allowed intervals", async () => {
     const body = (await get("/api/settings")).json();

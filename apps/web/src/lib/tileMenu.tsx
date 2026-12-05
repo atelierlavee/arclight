@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   EyeClosed,
-  FolderOpen,
   Clock,
   Heart,
   ListPlus,
@@ -28,7 +27,6 @@ import { useCardShortcuts } from "./cardShortcuts";
 import { useQueue, type QueueItem } from "./queue";
 import { playItem } from "./appEvents";
 import { forgetRecent, recordRecent } from "./recent";
-import { removeFolderPins } from "./pinned";
 import { invalidateItemEverywhere } from "./invalidate";
 import { useToast } from "./toast";
 import { useToggleWatchLater } from "./watchLater";
@@ -130,10 +128,8 @@ export function tileShapeEntries(
  * is harder to learn than one that offers the same ones everywhere.
  */
 export function useTileMenu({
-  onOpenFolder,
   onEdit,
 }: {
-  onOpenFolder?: (id: number, title: string) => void;
   onEdit?: (id: number) => void;
 }) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
@@ -165,7 +161,6 @@ export function useTileMenu({
       return;
     }
     forgetRecent(item.id);
-    removeFolderPins(item.id);
     removeFromQueue(item.id);
     invalidateItemEverywhere(queryClient, item.id);
   }
@@ -180,15 +175,6 @@ export function useTileMenu({
       x: event.clientX,
       y: event.clientY,
       entries: [
-        ...(isFolder && onOpenFolder
-          ? [
-              {
-                label: "Open folder",
-                icon: FolderOpen,
-                onSelect: () => onOpenFolder(item.id, item.title),
-              },
-            ]
-          : []),
         ...(isVideo
           ? [
               {

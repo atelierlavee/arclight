@@ -37,17 +37,18 @@ export function TopNav() {
     // layout, which moves them between its two shapes.
     <div className="contents">
       <Link to="/" aria-label="Home" data-flip className="masthead-logo flex shrink-0 items-center">
-        {/* Folded into the slim bar, the wordmark alone, a size up — grown
-            from its left edge so it stays clear of the bar's edge. */}
-        <span className="flex origin-left scale-110 transition-[scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[expanded]/bar:scale-100 motion-reduce:transition-none">
+        {/* Folded into the slim bar, the wordmark alone, scaled down from its
+            left edge so it has room above and below inside the 60px bar
+            rather than filling it edge to edge. */}
+        <span className="flex origin-left scale-[0.78] transition-[scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[expanded]/bar:scale-100 motion-reduce:transition-none">
           {/* The full wordmark where there's room for it beside the links:
               always as the masthead, from `lg` in the slim bar. */}
           <span className="flex lg:hidden group-data-[expanded]/bar:hidden">
-            <BrandMark />
+            <BrandMark animated />
           </span>
           <span className="hidden lg:flex group-data-[expanded]/bar:flex">
             {/* The tagline under the wordmark as the masthead only. */}
-            <BrandLogo size="masthead" taglineClassName="mb-2 hidden group-data-[expanded]/bar:block" />
+            <BrandLogo size="masthead" animated taglineClassName="mb-2 hidden group-data-[expanded]/bar:block" />
           </span>
         </span>
       </Link>

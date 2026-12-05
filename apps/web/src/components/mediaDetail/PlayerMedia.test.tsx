@@ -43,7 +43,6 @@ const item: MediaItemDetail = {
   studio: null,
   studioSource: "scanner",
   performersSource: "scanner",
-  parentId: null,
   durationSeconds: 30,
   playbackWarning: "This video's container cannot play in a browser.",
   tags: [],

@@ -160,6 +160,18 @@ export const mediaItems = pgTable("media_items", {
   index("media_items_series_id_idx").on(table.seriesId),
   index("media_items_studio_id_idx").on(table.studioId),
   index("media_items_parent_id_idx").on(table.parentId),
+  // The Browse sorts. Without these every page of a sorted view sorted the
+  // whole matching set before taking its 50 rows. The default view (newest
+  // first, at one folder level) gets its own composite so it reads straight
+  // off the index.
+  index("media_items_parent_created_idx").on(table.parentId, table.createdAt, table.id),
+  index("media_items_created_idx").on(table.createdAt, table.id),
+  index("media_items_release_date_idx").on(table.releaseDate, table.id),
+  index("media_items_duration_idx").on(table.durationSeconds, table.id),
+  index("media_items_title_lower_idx").on(sql`lower(${table.title})`, table.id),
+  // Search is ILIKE '%text%', which a b-tree cannot serve. A trigram index
+  // can, without changing what search matches (pg_trgm, migration 0068).
+  index("media_items_title_trgm_idx").using("gin", sql`${table.title} gin_trgm_ops`),
 ]);
 
 export const mediaFiles = pgTable("media_files", {

@@ -466,7 +466,6 @@ function queryVariants(s: Seeded): string[] {
     "/api/media-items?performer=Shared%20Performer",
     "/api/media-items?studio=Shared%20Studio",
     `/api/media-items?tag=shared-tag`,
-    `/api/media-items?parentId=${s.visibleId}`,
     "/api/search/suggestions?q=SENTINEL",
     "/api/search/suggestions?q=Shared",
     "/api/performers?archived=true",

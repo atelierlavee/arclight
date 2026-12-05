@@ -10,7 +10,6 @@ import {
   Film,
   Folder,
   Image as ImageIcon,
-  Pin,
 } from "lucide-react";
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { useAppearance } from "@/lib/appearance";
@@ -18,7 +17,6 @@ import { cardChrome, tileWidthFraction } from "@/lib/layout";
 import { worthExpanding } from "@/lib/hoverCard";
 import { cn } from "@/lib/utils";
 import { HoverPreviewCard } from "./HoverPreviewCard";
-import { isPinned, togglePin } from "@/lib/pinned";
 import { useCardShortcuts } from "@/lib/cardShortcuts";
 
 export type MediaCardItem = {
@@ -178,9 +176,6 @@ export function MediaCard({
       on,
     );
 
-  const [pinned, setPinned] = useState(
-    () => item.itemType === "folder" && isPinned(`folder:${item.id}`),
-  );
 
   const showImage = item.itemType !== "folder" && !thumbFailed;
   // Turned off in the Appearance panel, a tile stays a tile — it still opens,
@@ -437,35 +432,6 @@ export function MediaCard({
               ) : (
                 <Circle className="size-5 text-white/80" />
               )}
-            </span>
-          )}
-
-          {/* Desktop only. On a phone a corner control sits over the artwork
-              permanently — there is no hover to reveal it on — so every folder
-              tile carried a button it could never hide. */}
-          {item.itemType === "folder" && (
-            <span className="absolute left-1.5 top-1.5 z-10 hidden md:block">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  togglePin({
-                    id: `folder:${item.id}`,
-                    type: "folder",
-                    label: item.title,
-                    folderId: item.id,
-                  });
-                  setPinned((value) => !value);
-                }}
-                aria-pressed={pinned}
-                aria-label={
-                  pinned ? `Unpin ${item.title}` : `Pin ${item.title}`
-                }
-                title={pinned ? "Unpin folder" : "Pin folder"}
-                className="flex size-7 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/20"
-              >
-                <Pin className={cn("size-3.5", pinned && "fill-white")} />
-              </button>
             </span>
           )}
 

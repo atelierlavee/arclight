@@ -29,6 +29,9 @@ export const qk = {
   /** Lists of items: the library grid and every home row. */
   mediaItems: {
     all: ["media-items"] as const,
+    /** One reel of the Browse landing, by its list query string. Under
+        media-items so a favourite or watched toggle refreshes it too. */
+    browseReel: (query: string) => ["media-items", "browse-reel", query] as const,
     /** The library grid; every filter must be in here or results leak across filters. */
     grid: (f: {
       tag: unknown;
@@ -36,12 +39,13 @@ export const qk = {
       studio: unknown;
       kind: unknown;
       q: unknown;
-      parentId: unknown;
       sort: unknown;
       year: unknown;
       filters: string;
       month: unknown;
       seed: unknown;
+      /** The page, for a numbered pager; left out by an infinite grid. */
+      page?: unknown;
     }) =>
       [
         "media-items",
@@ -50,12 +54,12 @@ export const qk = {
         f.studio,
         f.kind,
         f.q,
-        f.parentId,
         f.sort,
         f.year,
         f.filters,
         f.month,
         f.seed,
+        f.page ?? null,
       ] as const,
     recent: ["media-items", "recent"] as const,
     favorites: ["media-items", "favorites"] as const,
@@ -195,7 +199,6 @@ export const qk = {
   },
   tags: ["tags"] as const,
   categories: ["categories"] as const,
-  folders: ["folders"] as const,
 
   /** The one cache key for `/api/stats` (footer, settings, stats page). */
   libraryStats: ["library-stats"] as const,

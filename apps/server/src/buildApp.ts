@@ -16,7 +16,6 @@ import { browserStateRoutes } from "./api/browserState.js";
 import { backupRoutes } from "./api/backups.js";
 import { categoryRoutes } from "./api/categories.js";
 import { collectionRoutes } from "./api/collections.js";
-import { folderRoutes } from "./api/folders.js";
 import { libraryRoutes } from "./api/library.js";
 import { mediaItemRoutes } from "./api/mediaItems.js";
 import { kindRoutes } from "./api/kinds.js";
@@ -239,7 +238,6 @@ export async function buildApp({
   await app.register(followingRoutes);
   await app.register(tierRoutes);
   await app.register(collectionRoutes);
-  await app.register(folderRoutes);
   await app.register(playbackRoutes);
   await app.register(statsRoutes);
   await app.register(missingRoutes);

@@ -435,9 +435,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <CardShortcutProvider>{children}</CardShortcutProvider>
           </main>
 
-          {/* Pinned to the bottom of the screen rather than waiting at the end
-              of the page; content scrolls underneath it. */}
-          <div className="cinema-hide focus-hide sticky bottom-0 z-20 mt-auto">
+          {/* At the end of the page, after the content, rather than pinned to
+              the bottom of the screen. */}
+          <div data-app-footer className="cinema-hide focus-hide mt-auto">
             <AppFooter
               nowPlayingId={nowPlayingId}
               onOpenNowPlaying={expandPlayer}

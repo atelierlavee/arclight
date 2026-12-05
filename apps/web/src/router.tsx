@@ -50,7 +50,7 @@ const browseRoute = createRoute({
   /**
    * Everything that makes this view what it is lives in the URL.
    *
-   * The composable filters (§7) join the sort and the folder here rather
+   * The composable filters (§7) join the sort here rather
    * than living in component state, so a filtered view survives a reload,
    * pastes as a link, and gets its own remembered scroll position — the
    * router keys those on the full href.
@@ -68,7 +68,6 @@ const browseRoute = createRoute({
     studio?: string;
     kind?: string;
     collectionId?: number;
-    parentId?: number;
     sort?: string;
     year?: number;
     q?: string;
@@ -86,6 +85,8 @@ const browseRoute = createRoute({
     addedWithin?: number;
     minRating?: number;
     month?: number;
+    /** The grid's page, 1-based; left out on page 1. */
+    page?: number;
   } => ({
     tag: typeof search.tag === "string" ? search.tag : undefined,
     performer:
@@ -94,7 +95,6 @@ const browseRoute = createRoute({
     kind: typeof search.kind === "string" ? search.kind : undefined,
     collectionId:
       search.collectionId != null ? Number(search.collectionId) : undefined,
-    parentId: search.parentId != null ? Number(search.parentId) : undefined,
     sort: typeof search.sort === "string" ? search.sort : undefined,
     year: search.year != null ? Number(search.year) : undefined,
     q: typeof search.q === "string" ? search.q : undefined,
@@ -119,6 +119,10 @@ const browseRoute = createRoute({
     minRating:
       search.minRating != null ? Number(search.minRating) : undefined,
     month: search.month != null ? Number(search.month) : undefined,
+    page:
+      search.page != null && Number(search.page) > 1
+        ? Math.trunc(Number(search.page))
+        : undefined,
   }),
   component: BrowsePage,
 });

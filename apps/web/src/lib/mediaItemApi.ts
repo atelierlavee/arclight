@@ -10,7 +10,6 @@ export type Performer = {
   /** How old they were when this item was released; null when either date is unknown. */
   ageAtRelease?: number | null;
 };
-export type Folder = { id: number; title: string; parentId: number | null };
 
 export type VideoMetadata = {
   width?: number;
@@ -53,7 +52,6 @@ export type MediaItemDetail = {
   studio: string | null;
   studioSource: "scanner" | "user";
   performersSource: "scanner" | "user";
-  parentId: number | null;
   durationSeconds: number | null;
   playbackWarning: string | null;
   tags: Tag[];
@@ -223,21 +221,6 @@ export async function updateItem(
     body: JSON.stringify(patch),
   });
   if (!res.ok) throw new Error(`Failed to update item: ${res.status}`);
-}
-
-export async function fetchFolders(): Promise<{ folders: Folder[] }> {
-  const res = await fetch("/api/folders");
-  if (!res.ok) throw new Error(`Failed to load folders: ${res.status}`);
-  return res.json();
-}
-
-export async function moveToFolder(id: number, parentId: number | null) {
-  const res = await fetch(`/api/media-items/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ parentId }),
-  });
-  if (!res.ok) throw new Error(`Failed to move item: ${res.status}`);
 }
 
 export async function savePerformers(

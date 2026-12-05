@@ -54,7 +54,6 @@ function renderRow() {
                 title="Recently Added"
                 items={items}
                 onSelectItem={() => {}}
-                onOpenFolder={() => {}}
               />
             </CardShortcutProvider>
           </QueueProvider>

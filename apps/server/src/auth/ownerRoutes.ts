@@ -82,7 +82,6 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "PATCH /api/studios/:id",
   "POST /api/media-items/:id/thumbnail",
   "DELETE /api/media-items/:id/thumbnail",
-  "POST /api/folders",
   "PATCH /api/albums/:id",
   "POST /api/series",
   "POST /api/series/:id/cover",

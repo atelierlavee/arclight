@@ -62,7 +62,6 @@ function VideoSection({
       loading={isLoading}
       onSelectItem={(id) => onSelect(id, false)}
       onPlayItem={(id) => onSelect(id, true)}
-      onOpenFolder={() => {}}
     />
   );
 }
@@ -185,13 +184,11 @@ export function PerformerVideos({
             studio: null,
             kind: null,
             q: null,
-            parentId: null,
           }}
           // Seeded from the control above, so the order carries across when
           // you switch grouping off. The grid's own toolbar can still change
           // it from there.
           sort={sort}
-          onOpenFolder={() => {}}
         />
       )}
     </div>

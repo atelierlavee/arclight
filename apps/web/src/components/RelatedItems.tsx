@@ -18,8 +18,6 @@ async function fetchRelated(id: number): Promise<{ items: MediaCardItem[] }> {
   return res.json();
 }
 
-function noopOpenFolder() {}
-
 /** What's known of the video playing, to say why each suggestion follows it. */
 export type RelatedSource = {
   performers: { id: number; name: string }[];
@@ -64,7 +62,6 @@ export function RelatedItems({
         items={items}
         loading={isLoading}
         onSelectItem={onSelect}
-        onOpenFolder={noopOpenFolder}
       />
     </div>
   );
