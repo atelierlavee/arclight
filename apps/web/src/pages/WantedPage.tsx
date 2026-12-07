@@ -9,6 +9,8 @@ import { PageBody } from "@/components/PageBody";
 import { PageRibbon } from "@/components/PageRibbon";
 import { StashDbSceneReel } from "@/components/StashDbSceneReel";
 import { SuggestedPerformers } from "@/components/SuggestedPerformers";
+import { HuntRing } from "@/components/HuntRing";
+import { WantedHunt } from "@/components/WantedHunt";
 import { fetchLibraryWanted, refreshWanted, type LibraryWanted } from "@/lib/missingScenesApi";
 import { dismissRelease, timeAgo } from "@/lib/releasesApi";
 import { useIsOwner } from "@/lib/profile";
@@ -94,6 +96,8 @@ export function WantedPage() {
             </div>
           </header>
 
+          {data?.configured && <WantedHunt data={data} />}
+
           {data && !data.configured && (
             <p className="max-w-xl text-muted-foreground">
               Set <code className="text-foreground">STASHDB_API_KEY</code> on the server to see the StashDB scenes
@@ -108,28 +112,21 @@ export function WantedPage() {
             </p>
           )}
 
-          {groups.map(({ performer, count, missing }) => (
+          {groups.map(({ performer, count, owned, missing }) => (
             <section key={performer.id} className="space-y-6">
               <Link
                 to="/performer/$performerId"
                 params={{ performerId: String(performer.id) }}
                 className="group flex items-end gap-4 md:gap-6"
               >
-                <img
-                  src={`/api/performers/${performer.id}/image?kind=avatar`}
-                  alt=""
-                  loading="lazy"
-                  onError={(event) => {
-                    event.currentTarget.style.display = "none";
-                  }}
-                  className="sensitive size-16 shrink-0 rounded-full bg-secondary object-cover md:size-20"
-                />
+                <HuntRing performerId={performer.id} owned={owned ?? 0} total={(owned ?? 0) + count} size={80} />
                 <span className="min-w-0">
                   <span className="sensitive block truncate text-3xl font-black tracking-tight transition-colors group-hover:text-primary md:text-5xl">
                     {performer.name}
                   </span>
                   <span className="text-xs font-semibold uppercase tracking-[0.25em] text-muted-foreground">
                     <span className="tabular-nums">{count.toLocaleString()}</span> missing
+                    {owned > 0 && <span className="normal-case tracking-normal"> · you have {owned.toLocaleString()}</span>}
                     {count > missing.length && <span className="normal-case tracking-normal"> · newest {missing.length}, all on their page</span>}
                   </span>
                 </span>

@@ -69,6 +69,12 @@ export function AppFooter({
               out they exist at all. Padded out to a usable tap target, and
               pulled back in by the same amount so the row keeps its height. */}
           <Link
+            to="/guide"
+            className="-my-1.5 py-1.5 transition-colors hover:text-foreground"
+          >
+            Guide
+          </Link>
+          <Link
             to="/help"
             className="-my-1.5 py-1.5 transition-colors hover:text-foreground"
           >

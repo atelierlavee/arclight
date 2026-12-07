@@ -13,9 +13,11 @@ import { AlbumPage } from "@/pages/AlbumPage";
 import { AlbumsPage } from "@/pages/AlbumsPage";
 import { BrowsePage } from "@/pages/BrowsePage";
 import { HelpPage } from "@/pages/HelpPage";
+import { GuidePage } from "@/pages/GuidePage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { FeedPage } from "./pages/FeedPage";
 import { TiersPage } from "./pages/TiersPage";
+import { TasteMapPage } from "./pages/TasteMapPage";
 import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
 import { VaultPage } from "@/pages/VaultPage";
@@ -267,6 +269,12 @@ const helpRoute = createRoute({
   component: HelpPage,
 });
 
+const guideRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/guide",
+  component: GuidePage,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings",
@@ -327,6 +335,12 @@ const tiersRoute = createRoute({
   component: TiersPage,
 });
 
+const tasteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/taste",
+  component: TasteMapPage,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
@@ -356,12 +370,14 @@ const routeTree = rootRoute.addChildren([
   wantedRoute,
   releasesRoute,
   helpRoute,
+  guideRoute,
   settingsRoute,
   accountRoute,
   followingRoute,
   feedRoute,
   diaryRoute,
   tiersRoute,
+  tasteRoute,
 ]);
 
 export const router = createRouter({

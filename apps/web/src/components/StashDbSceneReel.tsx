@@ -16,6 +16,7 @@ export function StashDbSceneReel({
   hideLabel = "Dismiss",
   size = "sm",
   bleed = false,
+  grid = false,
 }: {
   /** `owned` marks one already in the library (the calendar shows those too). */
   scenes: (Release & { owned?: boolean })[];
@@ -25,19 +26,28 @@ export function StashDbSceneReel({
   size?: "sm" | "lg";
   /** Run to the window's edges, for a full-bleed page. */
   bleed?: boolean;
+  /** Wrap into a grid instead of scrolling sideways. */
+  grid?: boolean;
 }) {
   return (
     <ol
       className={cn(
-        "scrollbar-hide flex snap-x overflow-x-auto",
-        size === "lg" ? "gap-5" : "gap-3",
-        bleed && "-mx-6 scroll-px-6 px-6 md:-mx-14 md:scroll-px-14 md:px-14",
+        grid
+          ? "grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 lg:grid-cols-4"
+          : cn(
+              "scrollbar-hide flex snap-x overflow-x-auto",
+              size === "lg" ? "gap-5" : "gap-3",
+              bleed && "-mx-6 scroll-px-6 px-6 md:-mx-14 md:scroll-px-14 md:px-14",
+            ),
       )}
     >
       {scenes.map((scene) => (
         <li
           key={scene.sceneId}
-          className={cn("group/release relative shrink-0 snap-start", size === "lg" ? "w-72 md:w-80" : "w-56")}
+          className={cn(
+            "group/release relative min-w-0",
+            !grid && cn("shrink-0 snap-start", size === "lg" ? "w-72 md:w-80" : "w-56"),
+          )}
         >
           <a href={scene.url} target="_blank" rel="noreferrer" className="block space-y-1.5">
             <span className="relative block aspect-video overflow-hidden rounded-lg bg-secondary">

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Building2, CheckCircle2, Clock, Heart, MoreHorizontal, Play } from "lucide-react";
+import { Building2, CheckCircle2, Clock, Heart, MoreHorizontal, Play, UserCheck, Volume2, VolumeX } from "lucide-react";
 import { PerformerAvatar } from "../PerformerAvatar";
 import { PreviewClip } from "../PreviewClip";
 import { useCardShortcuts } from "@/lib/cardShortcuts";
@@ -46,6 +46,9 @@ export function FeedPost({
   onOpen,
   onMenu,
   register,
+  sound,
+  onToggleSound,
+  onFilter,
 }: {
   item: FeedItem;
   /** Arrived since the last visit. */
@@ -60,6 +63,11 @@ export function FeedPost({
   onOpen: (autoPlay: boolean) => void;
   onMenu: (event: React.MouseEvent, item: FeedItem) => void;
   register: (id: number, handle: PostHandle | null) => void;
+  /** Sound is on for the playing post. */
+  sound: boolean;
+  onToggleSound: () => void;
+  /** Narrow the feed to one of the follows that brought this post in. */
+  onFilter: (target: { kind: "performer" | "studio"; id: number }) => void;
 }) {
   const { performers, studio } = item.because;
   const { toggleFavourite, toggleWatched } = useCardShortcuts();
@@ -89,6 +97,10 @@ export function FeedPost({
     };
   }, [item.id, onVisibility]);
   const showPreview = playing || (hoverPreview && hovering);
+  // The previews are cut without sound, so hearing a post means playing the
+  // video itself. One the browser can't play keeps its silent preview.
+  const [noSound, setNoSound] = useState(false);
+  const withSound = playing && sound && !noSound;
 
   function toggleLike() {
     setFavourite(!favourite);
@@ -244,6 +256,7 @@ export function FeedPost({
       </header>
 
       {/* The video */}
+      <div className="relative">
       <button
         type="button"
         ref={media}
@@ -261,7 +274,11 @@ export function FeedPost({
           loading="lazy"
           className="sensitive absolute inset-0 size-full object-cover"
         />
-        {showPreview && <PreviewClip itemId={item.id} />}
+        {withSound ? (
+          <SoundClip item={item} onFail={() => setNoSound(true)} />
+        ) : (
+          showPreview && <PreviewClip itemId={item.id} />
+        )}
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
           <span className="flex size-14 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm">
             <Play className="ml-0.5 size-6 fill-white text-white" />
@@ -278,6 +295,18 @@ export function FeedPost({
           </span>
         )}
       </button>
+      {playing && (
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-label={sound ? "Turn sound off" : "Turn sound on"}
+          title={noSound && sound ? "No sound for this one" : sound ? "Sound off" : "Sound on"}
+          className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
+        >
+          {withSound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+        </button>
+      )}
+      </div>
 
       {/* Actions */}
       <div className="flex items-center gap-1 px-1.5 pt-1.5">
@@ -309,6 +338,7 @@ export function FeedPost({
 
       {/* Caption */}
       <div className="space-y-0.5 px-3 pb-3.5 pt-1.5">
+        <Because performers={performers} studio={studio} onFilter={onFilter} />
         <button
           type="button"
           onClick={() => onOpen(false)}
@@ -322,6 +352,77 @@ export function FeedPost({
         <Note itemId={item.id} note={item.note} />
       </div>
     </article>
+  );
+}
+
+/**
+ * The video itself, with sound, from a fifth of the way in so it doesn't open
+ * on a studio card. Faded in once it is playing, like a preview.
+ */
+function SoundClip({ item, onFail }: { item: FeedItem; onFail: () => void }) {
+  const [ready, setReady] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const start = item.durationSeconds ? Math.floor(item.durationSeconds * 0.2) : 0;
+  // A browser that won't start sound without a fresh tap rejects play(); the
+  // silent preview is better than a frozen frame.
+  const fail = useRef(onFail);
+  fail.current = onFail;
+  useEffect(() => {
+    video.current?.play()?.catch((error: unknown) => {
+      // Scrolling away mid-start aborts the play; that's not a failure.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      fail.current();
+    });
+  }, []);
+  return (
+    <video
+      ref={video}
+      src={`/api/stream/${item.id}#t=${start}`}
+      loop
+      playsInline
+      onPlaying={() => setReady(true)}
+      onError={() => fail.current()}
+      className={cn(
+        "sensitive absolute inset-0 size-full object-cover transition-opacity duration-300",
+        ready ? "opacity-100" : "opacity-0",
+      )}
+    />
+  );
+}
+
+/** Who put this post in the feed, each a tap away from a feed of just them. */
+function Because({
+  performers,
+  studio,
+  onFilter,
+}: {
+  performers: { id: number; name: string }[];
+  studio: { id: number; name: string } | null;
+  onFilter: (target: { kind: "performer" | "studio"; id: number }) => void;
+}) {
+  const reasons = [
+    ...performers.map((p) => ({ kind: "performer" as const, id: p.id, name: p.name })),
+    ...(studio ? [{ kind: "studio" as const, id: studio.id, name: studio.name }] : []),
+  ];
+  if (reasons.length === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1 pb-1 text-xs text-muted-foreground">
+      <UserCheck className="mr-0.5 size-3.5" />
+      Because you follow
+      {reasons.map((reason, index) => (
+        <span key={`${reason.kind}-${reason.id}`}>
+          <button
+            type="button"
+            onClick={() => onFilter(reason)}
+            title={`Only ${reason.name}`}
+            className="sensitive font-semibold text-foreground/90 hover:text-primary hover:underline"
+          >
+            {reason.name}
+          </button>
+          {index < reasons.length - 2 ? "," : index === reasons.length - 2 ? " and" : ""}
+        </span>
+      ))}
+    </p>
   );
 }
 

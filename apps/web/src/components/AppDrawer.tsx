@@ -193,6 +193,7 @@ function Launcher({
       { key: "stats", label: "Your stats", group: "You", keywords: "statistics numbers wrapped", link: { to: "/stats" } },
       { key: "diary", label: "Sin Journal", group: "You", keywords: "diary activity history log", link: { to: "/diary" } },
       { key: "tiers", label: "Tier list", group: "You", keywords: "ranking", link: { to: "/tiers" } },
+      { key: "taste", label: "Taste map", group: "You", keywords: "map bubbles who what watch", link: { to: "/taste" } },
       { key: "vault", label: "Vault", group: "You", keywords: "hidden private", link: { to: "/vault" } },
 
       isOwner && {

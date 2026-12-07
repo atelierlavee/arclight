@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useAppearance } from "@/lib/appearance";
 import { PreviewClip } from "./PreviewClip";
 
-async function fetchCareer(id: number): Promise<{ birthdate: string | null; items: CareerItem[] }> {
+export async function fetchCareer(id: number): Promise<{ birthdate: string | null; items: CareerItem[] }> {
   const res = await fetch(`/api/performers/${id}/career`);
   if (!res.ok) throw new Error(`Failed to load the career: ${res.status}`);
   return res.json();

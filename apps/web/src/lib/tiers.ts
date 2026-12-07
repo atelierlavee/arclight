@@ -68,3 +68,11 @@ export function boardPayload(board: TierBoard): Record<Tier, number[]> {
     number[]
   >;
 }
+
+/** The whole board for one kind, as the tier list shows it. */
+export async function fetchBoard(kind: TierKind): Promise<TierBoard> {
+  const res = await fetch(`/api/tiers/${kind}`);
+  if (!res.ok) throw new Error(`Failed to load the tier list: ${res.status}`);
+  const body = (await res.json()) as { ranked: (TierEntry & { tier: Tier })[]; pool: TierEntry[] };
+  return boardFrom(body.ranked, body.pool);
+}

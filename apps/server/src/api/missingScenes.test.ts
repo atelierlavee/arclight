@@ -113,6 +113,8 @@ describe("scenes you don't have", () => {
     expect(body).toMatchObject({ configured: true, linked: true, total: 6 });
     expect(body.checkedAt).not.toBeNull();
     expect(titles(body.missing)).toEqual(["Truly Missing Scene"]);
+    // The three ownSome adds: by StashDB id, by date, by file name.
+    expect(body.owned).toBe(3);
     expect(body.missing[0]).toMatchObject({
       url: `https://stashdb.org/scenes/${sceneId(4)}`,
       studio: "Vixen",
@@ -154,6 +156,8 @@ describe("scenes you don't have", () => {
     expect(body.performers[0].performer).toEqual({ id: performer, name: "Little Caprice" });
     expect(body.performers[0].missing).toHaveLength(5);
     expect(body.performers[0].count).toBe(5);
+    expect(body.performers[0].owned).toBe(0);
+    expect(body.complete).toEqual([]);
     expect(body.total).toBe(5);
   });
 

@@ -11,9 +11,14 @@ const STASHDB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 /** StashDB scenes of your performers that you don't have (library/missingScenes.ts). */
 export async function missingSceneRoutes(app: FastifyInstance): Promise<void> {
-  app.get<{ Params: { id: string } }>("/api/performers/:id/missing-scenes", async (request, reply) => {
+  // ?studios=all lists every studio's scenes, not only those you collect.
+  app.get<{ Params: { id: string }; Querystring: { studios?: string } }>("/api/performers/:id/missing-scenes", async (request, reply) => {
     try {
-      return { configured: getStashDbKey() !== null, ...(await missingForPerformer(profileId(request), Number(request.params.id))) };
+      const allStudios = request.query.studios === "all";
+      return {
+        configured: getStashDbKey() !== null,
+        ...(await missingForPerformer(profileId(request), Number(request.params.id), { allStudios })),
+      };
     } catch (error) {
       // StashDB being down shouldn't break the performer page: say so, show nothing.
       if (error instanceof StashDbError) {

@@ -160,6 +160,11 @@ export const qk = {
     all: ["performer-career"] as const,
     detail: (id: Id) => ["performer-career", id] as const,
   },
+  /** This profile's watching of one performer: first, last, total, favourite. */
+  performerHistory: {
+    all: ["performer-history"] as const,
+    detail: (id: Id) => ["performer-history", id] as const,
+  },
   performerVideos: {
     all: ["performer-videos"] as const,
     list: (performer: unknown, params: unknown, sort: unknown) =>

@@ -23,7 +23,6 @@ import {
   SidebarSeparator,
   StudioSidebar,
   TagSidebar,
-  WatchedSidebar,
 } from "@/components/browse/StudioSidebar";
 
 const routeApi = getRouteApi("/browse");
@@ -235,12 +234,6 @@ export function BrowsePage() {
           aside={
             source.type === "library" ? (
               <>
-                <WatchedSidebar
-                  value={filters.watched}
-                  onChange={(watched) => applyFilters({ ...filters, watched })}
-                />
-                <SidebarSeparator />
-                <div className="pt-6" />
                 <StudioSidebar
                   selected={studio ?? null}
                   onSelect={(next) =>

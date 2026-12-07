@@ -20,7 +20,7 @@ import {
 import { affinityEdges } from "../library/affinity.js";
 import { logActivity } from "../activity/log.js";
 import { privacyLocked } from "../auth/privacyUnlock.js";
-import { visibleItems } from "../library/visibility.js";
+import { visibleItems, visibleItemsSql } from "../library/visibility.js";
 
 // The co-performer query joins media_item_performers and performers to
 // themselves — once for the performer whose page this is, once for everyone
@@ -1002,6 +1002,71 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
         ...withPlayback(row, related),
         ageAtRelease: ageOn(performer.birthdate, row.releaseDate),
       })),
+    };
+  });
+
+  /**
+   * This profile's history with a performer: when it first and last watched
+   * one of their videos, how long in all, how many times it finished one,
+   * and which of theirs it has spent the most time on. From the hourly watch
+   * log, so "first" is as far back as the log goes. Videos hidden from this
+   * profile, or no longer in the library, don't count.
+   */
+  app.get<{ Params: { id: string } }>("/api/performers/:id/history", async (request, reply) => {
+    const profile = profileId(request);
+    const id = Number(request.params.id);
+    const [performer] = Number.isInteger(id)
+      ? await db.select({ id: performers.id }).from(performers).where(eq(performers.id, id))
+      : [];
+    if (!performer) {
+      reply.code(404);
+      return { error: "Not found" };
+    }
+    const visible = visibleItemsSql("mi", profile);
+    const theirs = sql`mi.id in (select media_item_id from media_item_performers where performer_id = ${id})`;
+
+    const [totals] = (
+      await db.execute<{
+        firstWatchedAt: string | null;
+        lastWatchedAt: string | null;
+        seconds: number;
+        videosWatched: number;
+      }>(sql`
+        select min(wl.hour) as "firstWatchedAt", max(wl.hour) as "lastWatchedAt",
+          coalesce(sum(wl.seconds), 0)::int as "seconds",
+          count(distinct wl.media_item_id)::int as "videosWatched"
+        from watch_log wl
+        join media_items mi on mi.id = wl.media_item_id
+        where wl.profile_id = ${profile} and ${visible} and ${theirs}
+      `)
+    ).rows;
+    const [plays] = (
+      await db.execute<{ plays: number }>(sql`
+        select coalesce(sum(ps.play_count), 0)::int as "plays"
+        from playback_states ps
+        join media_items mi on mi.id = ps.media_item_id
+        where ps.profile_id = ${profile} and ${visible} and ${theirs}
+      `)
+    ).rows;
+    const [top] = (
+      await db.execute<{ id: number; title: string; thumbnailFile: string | null; seconds: number }>(sql`
+        select mi.id, mi.title, mi.thumbnail_file as "thumbnailFile", sum(wl.seconds)::int as "seconds"
+        from watch_log wl
+        join media_items mi on mi.id = wl.media_item_id
+        where wl.profile_id = ${profile} and ${visible} and ${theirs}
+        group by mi.id
+        order by sum(wl.seconds) desc, mi.id
+        limit 1
+      `)
+    ).rows;
+
+    return {
+      firstWatchedAt: totals?.firstWatchedAt ?? null,
+      lastWatchedAt: totals?.lastWatchedAt ?? null,
+      seconds: totals?.seconds ?? 0,
+      videosWatched: totals?.videosWatched ?? 0,
+      plays: plays?.plays ?? 0,
+      mostWatched: top ?? null,
     };
   });
 

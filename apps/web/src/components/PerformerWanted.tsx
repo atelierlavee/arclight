@@ -11,12 +11,15 @@ import { qk } from "@/lib/queryKeys";
 import { StashDbSceneReel } from "./StashDbSceneReel";
 
 /**
- * The performer's StashDB scenes that aren't in the library, at studios you
- * already have videos from, after their videos: what to look for next.
+ * The performer's StashDB scenes that aren't in the library, from every
+ * studio: what to look for next.
  * Nothing at all when StashDB isn't set up or every such scene is here; for
  * the owner, a line saying how to link someone who isn't linked yet.
+ *
+ * `bare` drops the section heading, for when it is a tab of the videos
+ * section that already says what it is.
  */
-export function PerformerWanted({ performerId }: { performerId: number }) {
+export function PerformerWanted({ performerId, bare = false }: { performerId: number; bare?: boolean }) {
   const queryClient = useQueryClient();
   const isOwner = useIsOwner();
   const key = qk.wanted.performer(performerId);
@@ -49,6 +52,29 @@ export function PerformerWanted({ performerId }: { performerId: number }) {
   if (data.missing.length === 0) return null;
 
   const count = data.missing.length;
+  const reel = (
+    <StashDbSceneReel
+      scenes={data.missing}
+      onHide={(sceneId) => hide.mutate(sceneId)}
+      hideLabel="Hide (have it, or not interested)"
+      bleed={!bare}
+      grid={bare}
+    />
+  );
+  if (bare) {
+    return (
+      <div className="space-y-6">
+        <p className="text-center text-sm text-muted-foreground">
+          <span className="font-semibold tabular-nums text-primary">{count.toLocaleString()}</span>{" "}
+          {count === 1 ? "scene" : "scenes"} on StashDB you don't have, from every studio.{" "}
+          <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
+            Everyone you're missing <ArrowRight className="size-3.5" />
+          </Link>
+        </p>
+        {reel}
+      </div>
+    );
+  }
   return (
     <section className="space-y-8">
       <div className="space-y-3 text-center">
@@ -62,18 +88,13 @@ export function PerformerWanted({ performerId }: { performerId: number }) {
           {count === 1 ? "scene" : "scenes"} you don't have
         </h2>
         <p className="text-sm text-muted-foreground">
-          At studios you collect.{" "}
+          From every studio.{" "}
           <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
             Everyone you're missing <ArrowRight className="size-3.5" />
           </Link>
         </p>
       </div>
-      <StashDbSceneReel
-        scenes={data.missing}
-        onHide={(sceneId) => hide.mutate(sceneId)}
-        hideLabel="Hide (have it, or not interested)"
-        bleed
-      />
+      {reel}
     </section>
   );
 }

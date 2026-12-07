@@ -21,6 +21,7 @@ import {
   Play,
   RefreshCw,
   Rows3,
+  Search,
   Sparkles,
   Trash2,
   X,
@@ -30,11 +31,14 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
 import { AlbumRow } from "@/components/AlbumRow";
-import { PerformerWanted } from "@/components/PerformerWanted";
 import { PerformerCareer } from "@/components/PerformerCareer";
 import { PerformerSeries } from "@/components/PerformerSeries";
 import { fetchSeries } from "@/lib/seriesApi";
+import { PerformerStats } from "@/components/PerformerStats";
+import { PerformerYouAndThem } from "@/components/PerformerYouAndThem";
 import { PerformerFacts } from "@/components/PerformerFacts";
+import { PerformerWanted } from "@/components/PerformerWanted";
+import { fetchPerformerWanted } from "@/lib/missingScenesApi";
 import { StashDbLookupDialog } from "@/components/StashDbLookupDialog";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { FollowButton } from "@/components/FollowButton";
@@ -447,7 +451,7 @@ function AllVideos({
 }
 
 /** Which way the videos section is laid out. Every visit opens By studio. */
-type VideoView = "all" | "grid" | "timeline" | "series";
+type VideoView = "all" | "grid" | "timeline" | "series" | "wanted";
 
 /**
  * Every video on one line down the middle of the page, newest first: each
@@ -603,7 +607,21 @@ function FeaturedWall({
     queryFn: () => fetchSeries(performer.id),
   });
   const hasSeries = (seriesData?.series.length ?? 0) > 0;
-  const view: VideoView = chosenView === "series" && !hasSeries ? "grid" : chosenView;
+  // Their StashDB scenes you don't have, for the Wanted tab — offered only
+  // when there are some. Same query the tab itself reads, so it loads once.
+  const { data: wantedData } = useQuery({
+    queryKey: qk.wanted.performer(performer.id),
+    queryFn: () => fetchPerformerWanted(performer.id),
+    staleTime: 10 * 60_000,
+  });
+  const wantedCount = wantedData?.configured && wantedData.linked ? wantedData.missing.length : 0;
+  // Every one of their scenes StashDB knows is here: the hunt is over.
+  const wantedComplete =
+    !!wantedData?.configured && wantedData.linked && wantedCount === 0 && (wantedData.owned ?? 0) > 0;
+  const view: VideoView =
+    (chosenView === "series" && !hasSeries) || (chosenView === "wanted" && wantedCount === 0)
+      ? "grid"
+      : chosenView;
   const [wall, setWallState] = useState(readWall);
   // Every visit opens on two columns; switching lasts for the visit.
   const [mode, setMode] = useState<VideoMode>("list");
@@ -671,7 +689,7 @@ function FeaturedWall({
               <Sparkles className="size-3.5" />
             </button>
           </div>
-          {view !== "timeline" && view !== "series" && (
+          {view !== "timeline" && view !== "series" && view !== "wanted" && (
             <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="View mode">
               {(
                 [
@@ -697,11 +715,46 @@ function FeaturedWall({
               ))}
             </div>
           )}
+          {/* Wanted on its own, at the end: not a way of laying out their
+              videos but the ones you don't have. */}
+          {wantedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setView(view === "wanted" ? "grid" : "wanted")}
+              aria-pressed={view === "wanted"}
+              aria-label={`Wanted: ${wantedCount} you don't have`}
+              title={`Wanted: ${wantedCount} you don't have`}
+              className={cn(
+                "relative flex size-8 items-center justify-center rounded-full transition-colors",
+                view === "wanted"
+                  ? "bg-primary text-white"
+                  : "bg-secondary text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Search className="size-3.5" />
+              <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 tabular-nums text-white ring-2 ring-background">
+                {wantedCount}
+              </span>
+            </button>
+          )}
+          {wantedComplete && (
+            <span
+              title={`Complete: you have all ${wantedData!.owned} of their scenes on StashDB`}
+              className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary"
+            >
+              <span className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <Check className="size-3" strokeWidth={3} />
+              </span>
+              Complete
+            </span>
+          )}
         </div>
       </div>
       <ModeContext.Provider value={mode}>
         <WallContext.Provider value={wall}>
-          {view === "series" ? (
+          {view === "wanted" ? (
+            <PerformerWanted performerId={performer.id} bare />
+          ) : view === "series" ? (
             <PerformerSeries performerId={performer.id} name={performer.name} bare />
           ) : view === "all" ? (
             <AllVideos performer={performer} onSelect={onSelect} />
@@ -1272,17 +1325,22 @@ export function PerformerPage() {
           {/* The wall: every video. Then, quietly, the rest. */}
           <div className="relative isolate space-y-20 px-6 md:px-14">
             <PageRibbon />
+            {/* The shape of their collection. */}
+            <div className="mx-auto max-w-5xl">
+              <PerformerStats performer={performer} />
+            </div>
+
+            <PerformerYouAndThem performerId={performer.id} name={performer.name} onSelect={openItem} />
+
+            {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
+
             <div className="mx-auto max-w-5xl">
               <PerformerCareer performerId={performer.id} onSelect={openItem} />
             </div>
 
-            {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
-
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
-
-            <PerformerWanted performerId={performer.id} />
 
             <AlbumRow performer={performer.name} />
           </div>

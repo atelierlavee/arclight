@@ -276,7 +276,18 @@ function isOwned(scene: SceneRow, synced: Set<string>, local: Map<string, LocalV
 }
 
 /** The missing scenes of these performers at studios you collect, for one profile, newest first, per performer. */
-async function missingByPerformer(profileId: number, stashdbIds: string[]): Promise<Map<string, MissingScene[]>> {
+async function missingByPerformer(
+  profileId: number,
+  stashdbIds: string[],
+  {
+    allStudios = false,
+    owned: ownedCounts,
+  }: {
+    allStudios?: boolean;
+    /** Filled, when given, with how many of each one's scenes there you have. */
+    owned?: Map<string, number>;
+  } = {},
+): Promise<Map<string, MissingScene[]>> {
   const result = new Map<string, MissingScene[]>(stashdbIds.map((id) => [id, []]));
   if (stashdbIds.length === 0) return result;
 
@@ -292,10 +303,18 @@ async function missingByPerformer(profileId: number, stashdbIds: string[]): Prom
     .orderBy(sql`${stashdbScenes.date} desc nulls last`, stashdbScenes.sceneId);
 
   const owned = await ownershipCheck(scenes);
-  const atCollectedStudio = await collectedStudios();
+  const atCollectedStudio = allStudios ? () => true : await collectedStudios();
 
   for (const scene of scenes) {
-    if (!atCollectedStudio(scene) || owned(scene)) continue;
+    if (!atCollectedStudio(scene)) continue;
+    if (owned(scene)) {
+      if (ownedCounts) {
+        for (const id of scene.performerStashdbIds) {
+          if (result.has(id)) ownedCounts.set(id, (ownedCounts.get(id) ?? 0) + 1);
+        }
+      }
+      continue;
+    }
     const entry: MissingScene = {
       sceneId: scene.sceneId,
       title: scene.title,
@@ -313,13 +332,18 @@ async function missingByPerformer(profileId: number, stashdbIds: string[]): Prom
 /**
  * One performer's missing scenes. Their catalogue is fetched first if it
  * never has been, so the section has something to show on a first visit.
+ * Only at studios with a video here, unless `allStudios`.
  */
-export async function missingForPerformer(profileId: number, performerId: number) {
+export async function missingForPerformer(
+  profileId: number,
+  performerId: number,
+  { allStudios = false }: { allStudios?: boolean } = {},
+) {
   const [performer] = await db
     .select({ stashdbId: performers.stashdbId })
     .from(performers)
     .where(eq(performers.id, performerId));
-  if (!performer?.stashdbId) return { linked: false, checkedAt: null, total: 0, missing: [] as MissingScene[] };
+  if (!performer?.stashdbId) return { linked: false, checkedAt: null, total: 0, owned: 0, missing: [] as MissingScene[] };
 
   let [check] = await db
     .select()
@@ -333,16 +357,33 @@ export async function missingForPerformer(profileId: number, performerId: number
       .where(eq(stashdbCatalogueChecks.performerStashdbId, performer.stashdbId));
   }
 
-  const missing = (await missingByPerformer(profileId, [performer.stashdbId])).get(performer.stashdbId) ?? [];
-  return { linked: true, checkedAt: check?.checkedAt.toISOString() ?? null, total: check?.total ?? 0, missing };
+  const ownedCounts = new Map<string, number>();
+  const missing =
+    (await missingByPerformer(profileId, [performer.stashdbId], { allStudios, owned: ownedCounts })).get(
+      performer.stashdbId,
+    ) ?? [];
+  return {
+    linked: true,
+    checkedAt: check?.checkedAt.toISOString() ?? null,
+    total: check?.total ?? 0,
+    owned: ownedCounts.get(performer.stashdbId) ?? 0,
+    missing,
+  };
 }
 
-/** Every performer this profile follows with something missing, the most missing first. From the cache only. */
+/**
+ * Every performer this profile follows with something missing, the most
+ * missing first, and how many of theirs you already have (the hunt's
+ * progress). Those with nothing missing but something owned are `complete`.
+ * From the cache only.
+ */
 export async function missingForLibrary(profileId: number) {
   const collected = await followedPerformers(profileId);
+  const ownedCounts = new Map<string, number>();
   const byId = await missingByPerformer(
     profileId,
     collected.map((p) => p.stashdbId!),
+    { owned: ownedCounts },
   );
   const [latest] = await db
     .select({ at: sql<Date | null>`max(${stashdbCatalogueChecks.checkedAt})` })
@@ -354,13 +395,23 @@ export async function missingForLibrary(profileId: number) {
       const missing = byId.get(p.stashdbId!) ?? [];
       // The newest few each: a catalogue can run to hundreds, and the
       // performer's own page has the rest.
-      return { performer: { id: p.id, name: p.name }, count: missing.length, missing: missing.slice(0, PER_PERFORMER) };
-    })
+      return {
+        performer: { id: p.id, name: p.name },
+        count: missing.length,
+        owned: ownedCounts.get(p.stashdbId!) ?? 0,
+        missing: missing.slice(0, PER_PERFORMER),
+      };
+    });
+  const complete = groups
+    .filter((group) => group.count === 0 && group.owned > 0)
+    .map(({ performer, owned }) => ({ performer, owned }))
+    .sort((a, b) => a.performer.name.localeCompare(b.performer.name));
+  const wanted = groups
     .filter((group) => group.count > 0)
     .sort((a, b) => b.count - a.count || a.performer.name.localeCompare(b.performer.name));
   // A scene with two of your performers is under each; counted once here.
   const total = new Set([...byId.values()].flatMap((scenes) => scenes.map((scene) => scene.sceneId))).size;
-  return { checkedAt, total, performers: groups };
+  return { checkedAt, total, performers: wanted, complete };
 }
 
 /** A scene released within this many days is "new" for the bell. */

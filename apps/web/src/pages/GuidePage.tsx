@@ -1,0 +1,479 @@
+// Copyright 2026 atelierlavee
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { AppShell } from "@/components/AppShell";
+import { PageBody } from "@/components/PageBody";
+import { DISCREET_SHORTCUT, SEARCH_SHORTCUT } from "@/lib/appearance";
+import { cn } from "@/lib/utils";
+
+type Section = { id: string; title: string; lead: string; body: React.ReactNode };
+
+/** An in-app link in the guide's text. */
+function To({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link to={to} className="font-semibold text-primary underline-offset-4 hover:underline">
+      {children}
+    </Link>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="rounded border border-border bg-secondary px-1.5 py-0.5 font-sans text-[11px] font-medium text-foreground/90">
+      {children}
+    </kbd>
+  );
+}
+
+/** A run of points: a bold name, then what it does. */
+function Points({ items }: { items: [string, React.ReactNode][] }) {
+  return (
+    <dl className="space-y-4">
+      {items.map(([name, text]) => (
+        <div key={name} className="grid gap-1 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
+          <dt className="font-semibold text-foreground">{name}</dt>
+          <dd className="text-muted-foreground">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Prose in a step, between its lead and its points. */
+function P({ children }: { children: React.ReactNode }) {
+  return <p className="text-muted-foreground">{children}</p>;
+}
+
+/** A small aside under a step's points. */
+function Tip({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="border-l-2 border-primary/60 pl-4 text-foreground/80">
+      <span className="mr-2 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary">Tip</span>
+      {children}
+    </p>
+  );
+}
+
+const SECTIONS: Section[] = [
+  {
+    id: "folders",
+    title: "Add your folders",
+    lead: "Create your account, then point Arc Light at where your videos already live.",
+    body: (
+      <>
+        <P>
+          Arc Light doesn't import or copy anything. It's a window onto folders you already have, on
+          this computer or on a drive it can reach. The first account you create is the owner: it
+          manages the library and the server, and can add profiles for anyone else in the house later.
+        </P>
+        <Points
+          items={[
+            ["Where", <>Open <To to="/settings">Settings</To> → Library and add each folder. Add more, or remove one, whenever you like. Removing a folder takes its videos out of the library; it never deletes a file.</>],
+            ["Untouched", "Your files stay exactly where they are. Arc Light never moves, renames, changes or uploads them. Everything you add, such as ratings, tags and notes, lives in Arc Light's own database, next to the files and never inside them."],
+            ["Self-hosted", "It runs in Docker on your own machine. Nothing leaves it unless you ask for a lookup, and even then only the scene being looked up is sent."],
+            ["Several drives", "Folders can be on different drives. If a drive is unplugged, its videos show as missing rather than being forgotten, and come back as they were when it returns."],
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "scan",
+    title: "Scan",
+    lead: "Arc Light reads every folder and finds your videos and photos.",
+    body: (
+      <>
+        <P>
+          A scan walks through each folder, recognises every video and image, and makes the stills,
+          previews and frames the rest of the app shows. The first scan of a large collection takes a
+          while; after that, only what's new or changed is looked at.
+        </P>
+        <Points
+          items={[
+            ["By contents", "Files are recognised by what's in them, not by their name or where they sit. Rename a file, or move it to another folder, and it keeps its ratings, tags, notes, history and everything else you've added."],
+            ["Artwork", "Each video gets a cover still, a hover preview, and the frame strip the seek bar uses. These are made once and kept, so browsing stays quick."],
+            ["Photos", "Images in a folder of their own become a photo album. Photos sitting next to a video become that video's gallery."],
+            ["Not yet in the library", <>New videos wait in the <To to="/inbox">Inbox</To>, not the library, until you've checked them. Nothing half-finished shows up while you browse.</>],
+          ]}
+        />
+        <Tip>
+          Settings → Library also shows what's missing or duplicated, and where the space on your drives goes.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "inbox",
+    title: "Inbox and Sync",
+    lead: "Where new videos wait, and where one click fills in everything about them.",
+    body: (
+      <>
+        <P>
+          A freshly scanned video knows almost nothing about itself. The Inbox is the place to give it
+          a proper title, date, cast and studio before it joins the library. Only the owner profile
+          can use it.
+        </P>
+        <Points
+          items={[
+            ["Sync", "Matches the video to its scene on StashDB and brings in the title, release date, description, cover and tags; the performers, with their photos and profiles; the studio, with its network; and the scene's chapters from ThePornDB."],
+            ["Check before saving", "The match is shown before anything is written, so a wrong scene can be skipped. You can also fill in or correct any detail by hand."],
+            ["Remembered", "Once a video is matched, the match is kept, so syncing it again later to pick up new details is one click."],
+            ["Approve", "Marking a video done moves it into the library. Done too early? Move it back to the Inbox from its menu."],
+            ["File names", "Details are never read from file names, so name files however you like. Hover the file name in the Inbox to see a tidy suggested name built from the synced details, and click to copy it if you want to rename the file yourself."],
+          ]}
+        />
+        <Tip>
+          Lookups use your own StashDB and ThePornDB API keys. Without them everything else still works;
+          you just fill in details by hand.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "library",
+    title: "Browse the library",
+    lead: "Every video you've approved, twenty to a page, with everything to narrow it down beside it.",
+    body: (
+      <>
+        <P>
+          Open it from <To to="/browse">Library</To> in the top bar. On a wide screen a panel stays beside
+          the grid as you scroll, holding search, filters, layout, your studios and your moods. On a
+          phone the same controls sit above the grid.
+        </P>
+        <Points
+          items={[
+            ["Search", "Searches titles, performers, studios and tags as you type."],
+            ["Filters", "The sliders icon opens them: watched or unwatched, organised or not, favourites, Watch Later, who you follow, a minimum star rating, length (under 10 minutes up to over an hour), resolution (SD to 4K), file format, when it was added (today, this week, month or year), and specific tags or performers. Filters combine, and each one shows as a chip you can remove on its own."],
+            ["Sort", "Newest release first by default. Also oldest release, recently added, oldest added, title A–Z or Z–A, longest or shortest, recently watched, most played, highest rated, saved for later, largest or smallest file, and random."],
+            ["Layout", "Grid shows big tiles. List shows two records a row, each with its year, length and the start of its description; rest the pointer on one for the whole description. Your choice is remembered."],
+            ["Studios and Moods", "Your busiest studios, each with how many videos it has, and your most-used tags. One click narrows the grid; click again to clear. Show all lists the rest."],
+            ["Pages", "Twenty videos a page, with numbered pages under the grid. The page is part of the address, so going back from a video lands you exactly where you were. Changing a search, filter or sort starts again from page one."],
+          ]}
+        />
+        <P>
+          Rest the pointer on a tile and its preview plays. Right-click it, or press <Kbd>C</Kbd>, for its
+          menu. Drag it onto a collection to add it there.
+        </P>
+        <Tip>
+          With nothing focused, <Kbd>]</Kbd> and <Kbd>[</Kbd> (or the arrow keys) turn pages, and{" "}
+          <Kbd>R</Kbd> opens something at random from what's on screen.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "watching",
+    title: "Watch",
+    lead: "A full-page player that remembers where you were.",
+    body: (
+      <>
+        <P>
+          Click any video to open its page: the player on top, and its cast, studio, tags, chapters and
+          related videos below. Leave halfway and it picks up from the same spot next time.
+        </P>
+        <Points
+          items={[
+            ["Plays anything", "Videos your browser can play stream directly. Anything else is converted on the fly as you watch, without touching the original and without waiting for a whole conversion first."],
+            ["Seek bar", "Frame previews as you scrub, and a faint curve showing the parts you come back to most."],
+            ["Chapters", "Scene chapters from ThePornDB appear as a row of frames that follows playback. [ and ] jump to the previous or next one."],
+            ["X-Ray", "Shows who's in the scene, with a link to each performer."],
+            ["Contact sheet", "The whole video laid out as a grid of frames; click one to play from there."],
+            ["Queue", "Line up what plays next from any tile's menu, or start Play From Here on any grid to carry on through it."],
+            ["Keeps playing", "Scroll down and the controls move into the top bar. Leave the page and a mini player carries on in the corner."],
+            ["On a phone", "Double-tap either side of the video to skip; each extra tap skips again."],
+            ["And more", "Subtitles, picture in picture, cinema mode, casting to Chromecast or AirPlay, and an optional ambient light that spills the picture's colours around the player."],
+            ["Best bits", "Your favourite chapters and most replayed moments, played back to back."],
+          ]}
+        />
+        <Tip>
+          <Kbd>Space</Kbd> plays and pauses, <Kbd>←</Kbd> <Kbd>→</Kbd> skip 10 seconds, <Kbd>0</Kbd>–<Kbd>9</Kbd>{" "}
+          jump to that tenth of the video, and <Kbd>Esc</Kbd> closes it with your place saved.
+        </Tip>
+      </>
+    ),
+  },
+  {
+    id: "organise",
+    title: "Make it yours",
+    lead: "Mark, group and annotate what you have, the way you think about it.",
+    body: (
+      <>
+        <P>
+          Everything here can be done from a tile's menu, from the video's page, or with a single key
+          while the pointer rests on a tile.
+        </P>
+        <Points
+          items={[
+            ["Favourites and ratings", <>Heart a video with <Kbd>F</Kbd>, or rate it one to five stars with <Kbd>1</Kbd>–<Kbd>5</Kbd>. <Kbd>0</Kbd> clears the rating, and every change offers an undo.</>],
+            ["Watched", <>Set automatically as you watch, or by hand with <Kbd>W</Kbd>.</>],
+            ["Watch Later", "Your own list of what to get to next. Each profile has its own."],
+            ["Tags", <>Tags can sit inside families, so a broad tag covers its narrower ones, and can have aliases, so two spellings count as one. Manage them on <To to="/tags">Tags</To>.</>],
+            ["Studios", <>Studios group into the networks they belong to. See them on <To to="/studios">Studios</To>.</>],
+            ["Categories", "Broad shelves, filed by studio: Glamour, Cinematic, Hardcore, Raw, Amateur and Classics come ready, and you can make your own."],
+            ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a performer, a rating) and let them keep themselves up to date as the library grows."],
+            ["Stories", <>Series of related scenes, in order, with covers. See <To to="/series">Stories</To>.</>],
+            ["Albums", <>Photo sets that came with your videos, with a slideshow and zoom. See <To to="/albums">Albums</To>.</>],
+            ["Notes and bookmarks", "Private notes on videos and performers, and bookmarks at moments in a video to jump straight back to."],
+            ["Missing videos", <>Files the library can no longer find on disk are listed on <To to="/missing">Missing</To>. Everything you added to them is kept, ready for when the file comes back.</>],
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "discover",
+    title: "Follow and discover",
+    lead: "Follow who you like, and see what's new from them, here and on StashDB.",
+    body: (
+      <>
+        <P>
+          Following a performer or studio does two things: it brings their videos forward in your own
+          library, and it tells Arc Light whose new releases to look for on StashDB.
+        </P>
+        <Points
+          items={[
+            ["Performers", <>Profiles, photos, a career timeline and everyone they've worked with. Find them on <To to="/performers">Performers</To>.</>],
+            ["Following", <>Follow performers and studios from their pages. <To to="/following">Following</To> lists them and suggests more from what you watch.</>],
+            ["Feed", <>New videos from who you follow, as one stream to scroll. See <To to="/feed">Feed</To>.</>],
+            ["Wanted", <>Scenes on StashDB from performers you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
+            ["Releases", <>A calendar of releases from who you follow, two months back and two ahead, with the ones you already have greyed out. See <To to="/releases">Releases</To>.</>],
+            ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
+          ]}
+        />
+        <Tip>StashDB's catalogues are fetched in the background and refreshed weekly, so Wanted and Releases open instantly.</Tip>
+      </>
+    ),
+  },
+  {
+    id: "you",
+    title: "Look back",
+    lead: "What you've watched, kept your way.",
+    body: (
+      <>
+        <P>
+          Every play is recorded for the profile watching it, unless you're in private viewing. Nothing
+          leaves the computer.
+        </P>
+        <Points
+          items={[
+            ["Stats", <>Your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/stats">Stats</To>.</>],
+            ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
+            ["Tier list", <>Rank performers or videos your own way, from S to D, by dragging them into rows. See <To to="/tiers">Tiers</To>.</>],
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "privacy",
+    title: "Keep it private",
+    lead: "Built for a collection you'd rather nobody else saw.",
+    body: (
+      <>
+        <P>
+          Each layer works on its own, so turn on as many as suit you. All of them are in Settings →
+          Personal and Disguise.
+        </P>
+        <Points
+          items={[
+            ["Profiles", "Separate profiles, each with its own PIN, history, lists and settings. One profile never sees another's activity."],
+            ["App lock", "Asks for your password, Touch ID or a passkey when the app opens. It can also lock itself after it's been left alone for a while."],
+            ["Panic key", <>Press <Kbd>Esc</Kbd> twice to lock at once.</>],
+            ["Discreet mode", <><Kbd>{DISCREET_SHORTCUT}</Kbd> blurs every image and preview instantly. Turning it off again can ask for your password.</>],
+            ["Vault", <>Videos kept out of every other page, per profile, opened with your password or PIN. See <To to="/vault">Vault</To>.</>],
+            ["Private viewing", "Watch without anything being recorded: no history, no stats, no saved position."],
+            ["Disguise", "Change what the browser tab and the sign-in screen call the app, and its icon, to something harmless."],
+            ["Decoy", "An optional second password signs in to a working cover app, such as notes or a calculator, instead of your library."],
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "settings",
+    title: "Settings and backups",
+    lead: "How it looks, where it reaches, and keeping it safe.",
+    body: (
+      <>
+        <P>
+          <To to="/settings">Settings</To> is in two halves: <strong className="text-foreground">You</strong>,
+          which each profile sets for itself, and <strong className="text-foreground">Library & server</strong>,
+          which only the owner manages.
+        </P>
+        <Points
+          items={[
+            ["Personal", "Your name, how you sign in, what keeps discreet mode locked, and the other profiles on this server."],
+            ["Look", "Accent colour, interface size, how much animates, and per-page layout."],
+            ["Home", "What the Home page opens on."],
+            ["Library", "The folders it scans, scanning, and what's missing or duplicated."],
+            ["Network", "Turn on local network access to use Arc Light from a phone or TV on your wifi. It shows the address to open and a QR code to scan."],
+            ["Backup & data", "Save the database and your uploaded images as one file, and restore from any backup. Restoring takes a snapshot of the current library first and changes nothing if it fails. Your videos aren't in backups, since they're already safe in your folders."],
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "keys",
+    title: "Keyboard",
+    lead: "Almost everything has a key.",
+    body: (
+      <>
+        <P>
+          <Kbd>{SEARCH_SHORTCUT}</Kbd> searches from anywhere, <Kbd>{DISCREET_SHORTCUT}</Kbd> blurs the
+          screen, and <Kbd>Esc</Kbd> closes whatever is open.
+        </P>
+        <Points
+          items={[
+            ["In a grid", <><Kbd>J</Kbd> <Kbd>K</Kbd> or the arrows move between tiles, <Kbd>Enter</Kbd> opens, <Kbd>Space</Kbd> peeks, <Kbd>P</Kbd> plays, <Kbd>Q</Kbd> queues and <Kbd>E</Kbd> edits.</>],
+            ["In the player", <><Kbd>M</Kbd> mutes, <Kbd>F</Kbd> goes fullscreen, and <Kbd>↑</Kbd> <Kbd>↓</Kbd> change the volume, which is remembered.</>],
+            ["In photos", <><Kbd>←</Kbd> <Kbd>→</Kbd> move between photos, <Kbd>+</Kbd> <Kbd>-</Kbd> zoom, and <Kbd>T</Kbd> shows the thumbnail strip.</>],
+          ]}
+        />
+        <P>
+          Every shortcut, in grids, the player, photos and the feed, is on{" "}
+          <To to="/help">Keyboard shortcuts</To>.
+        </P>
+      </>
+    ),
+  },
+];
+
+/** What Arc Light is, in a few words each, above the journey. */
+const FACTS: [string, string][] = [
+  ["Self-hosted", "Runs on your own computer"],
+  ["Read-only", "Never touches your files"],
+  ["Anywhere at home", "Phone or TV over your wifi"],
+  ["Optional lookups", "StashDB and ThePornDB, with your keys"],
+];
+
+const STEP_IDS = SECTIONS.map((section) => section.id);
+
+/**
+ * The step whose top has passed the upper part of the screen, so its node
+ * lights up and every step before it shows as passed.
+ */
+function useActiveStep(ids: string[]) {
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const update = () => {
+      const line = window.innerHeight * 0.4;
+      let current = 0;
+      ids.forEach((id, index) => {
+        const node = document.getElementById(id);
+        if (node && node.getBoundingClientRect().top <= line) current = index;
+      });
+      setActive(current);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [ids]);
+  return active;
+}
+
+/**
+ * How Arc Light works, told as the life of a video: add the folders, scan,
+ * check it in the Inbox, find it in the library, watch it, and keep it all
+ * private. Each step is a node on one accent line down the page; the node
+ * being read lights up and the line fills down to it.
+ */
+export function GuidePage() {
+  const active = useActiveStep(STEP_IDS);
+  const progress = SECTIONS.length > 1 ? active / (SECTIONS.length - 1) : 1;
+
+  return (
+    <AppShell title="How Arc Light works" ownHeading>
+      <PageBody className="pb-32 md:pt-[calc(60px+1rem)]">
+        <header className="mx-auto max-w-4xl space-y-6 pb-16 text-center md:pb-24">
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Guide</p>
+          <h1 className="text-5xl font-black leading-[0.9] tracking-tighter md:text-7xl">
+            The life of
+            <br />
+            <span className="text-primary">a video.</span>
+          </h1>
+          <p className="mx-auto max-w-2xl text-base text-muted-foreground md:text-lg">
+            A private library and player for your own collection. Follow one video from the folder
+            it sits in to the moment you press play, and everything Arc Light does along the way.
+          </p>
+          <dl className="mx-auto grid max-w-3xl grid-cols-2 gap-x-8 gap-y-5 pt-4 md:grid-cols-4">
+            {FACTS.map(([name, text]) => (
+              <div key={name} className="space-y-1">
+                <dt className="text-sm font-bold text-foreground">{name}</dt>
+                <dd className="text-xs text-muted-foreground">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </header>
+
+        <ol className="relative mx-auto max-w-4xl">
+          {/* The journey's line: a faint track, with the accent filling it
+              down to the step being read. */}
+          <li
+            aria-hidden
+            className="pointer-events-none absolute bottom-8 left-6 top-6 w-px -translate-x-1/2 bg-foreground/10 md:left-8"
+          >
+            <div
+              className="w-full bg-gradient-to-b from-primary via-primary to-primary/40 shadow-[0_0_12px_var(--color-primary)] transition-[height] duration-500 ease-out"
+              style={{ height: `${progress * 100}%` }}
+            />
+          </li>
+
+          {SECTIONS.map((section, index) => {
+            const passed = index < active;
+            const current = index === active;
+            const last = index === SECTIONS.length - 1;
+            return (
+              <li
+                key={section.id}
+                id={section.id}
+                className={cn(
+                  "relative grid scroll-mt-28 grid-cols-[3rem_minmax(0,1fr)] gap-x-5 md:grid-cols-[4rem_minmax(0,1fr)] md:gap-x-10",
+                  !last && "pb-20 md:pb-28",
+                )}
+              >
+                <a
+                  href={`#${section.id}`}
+                  aria-label={`Step ${index + 1}: ${section.title}`}
+                  className={cn(
+                    "relative z-10 flex size-12 items-center justify-center rounded-full text-sm font-black tabular-nums transition-all duration-500 md:size-16 md:text-lg",
+                    current
+                      ? "scale-110 bg-primary text-primary-foreground shadow-[0_0_40px_-6px_var(--color-primary)]"
+                      : passed
+                        ? "bg-background text-primary ring-2 ring-primary"
+                        : "bg-background text-muted-foreground ring-1 ring-foreground/15",
+                  )}
+                >
+                  {String(index + 1).padStart(2, "0")}
+                </a>
+
+                <section className="min-w-0 space-y-6 pt-1.5 md:pt-3">
+                  <div className="space-y-3">
+                    <h2
+                      className={cn(
+                        "text-3xl font-black tracking-tight transition-colors duration-500 md:text-5xl",
+                        current ? "text-foreground" : "text-foreground/70",
+                      )}
+                    >
+                      {section.title}
+                    </h2>
+                    <p className="max-w-2xl text-base text-foreground/80 md:text-xl">{section.lead}</p>
+                  </div>
+                  <div className="max-w-3xl space-y-5 text-sm leading-relaxed md:text-[15px]">
+                    {section.body}
+                  </div>
+                </section>
+              </li>
+            );
+          })}
+        </ol>
+      </PageBody>
+    </AppShell>
+  );
+}

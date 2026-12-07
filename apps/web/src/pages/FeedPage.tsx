@@ -1,21 +1,22 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, Loader2, Rss, UserMinus } from "lucide-react";
+import { ArrowDownUp, CheckCheck, Loader2, Rss, UserMinus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageHint } from "@/components/PageHint";
 import { ManageFollowingPanel } from "@/components/feed/FollowingManager";
 import { ContextMenu } from "@/components/ContextMenu";
 import { FeedSidebar } from "@/components/FeedSidebar";
+import { FeedBulkPost } from "@/components/feed/FeedBulkPost";
 import { FeedPost, PostSkeleton, type PostHandle } from "@/components/feed/FeedPost";
 import { FeedStories } from "@/components/feed/FeedStories";
 import { NewOnStashDb } from "@/components/feed/NewOnStashDb";
 import { useAppearance } from "@/lib/appearance";
 import { isTypingTarget, openDetails, openWatchPage } from "@/lib/appEvents";
-import { arrivedSince } from "@/lib/feed";
+import { arrivedSince, foldBulkUploads } from "@/lib/feed";
 import { fetchFeed, fetchFollowing, type FeedFilter, type FeedItem } from "@/lib/followingApi";
 import { pkey } from "@/lib/profileStorage";
 import { qk } from "@/lib/queryKeys";
@@ -84,6 +85,57 @@ export function FeedPage() {
   });
   const items = useMemo(() => feed.data?.pages.flatMap((page) => page.items) ?? [], [feed.data]);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+
+  // A studio's bulk upload folds into one post, except in a feed already
+  // narrowed to one performer or studio, where every video is the point.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const narrowed = performerId !== undefined || studioId !== undefined;
+  const entries = useMemo(
+    () =>
+      narrowed
+        ? items.map((item) => ({ kind: "post" as const, key: `post-${item.id}`, item }))
+        : foldBulkUploads(items, expanded),
+    [items, expanded, narrowed],
+  );
+  /** The id J and K know each entry by: a post's own, a bulk post's first video's. */
+  const entryIds = useMemo(
+    () => entries.map((entry) => (entry.kind === "post" ? entry.item.id : entry.items[0].id)),
+    [entries],
+  );
+  const entryIsNew = (entry: (typeof entries)[number]) =>
+    entry.kind === "post"
+      ? arrivedSince(entry.item.createdAt, lastSeen)
+      : entry.items.some((item) => arrivedSince(item.createdAt, lastSeen));
+
+  // "You're all caught up" goes under the last new post, once nothing new
+  // can still be further down: always in arrival order, and in release order
+  // only once every page is loaded.
+  const lastNewIndex = entries.findLastIndex(entryIsNew);
+  const caughtUpAfter =
+    lastNewIndex !== -1 &&
+    lastNewIndex < entries.length - 1 &&
+    (filter.order === "added" || !hasNextPage)
+      ? lastNewIndex
+      : -1;
+
+  // Sound for the post that's playing. Off on every visit; once on, it
+  // stays on as you scroll from post to post.
+  const [sound, setSound] = useState(false);
+
+  const filterTo = useCallback(
+    (target: { kind: "performer" | "studio"; id: number }) => {
+      void navigate({
+        to: "/feed",
+        search: {
+          order,
+          performerId: target.kind === "performer" ? target.id : undefined,
+          studioId: target.kind === "studio" ? target.id : undefined,
+        },
+      });
+      window.scrollTo({ top: 0 });
+    },
+    [navigate, order],
+  );
 
   const { data: following } = useQuery({ queryKey: qk.following.list, queryFn: fetchFollowing });
   const followsNobody = following && following.performers.length === 0 && following.studios.length === 0;
@@ -158,16 +210,16 @@ export function FeedPage() {
       if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
       const key = event.key.toLowerCase();
       if (key !== "j" && key !== "k" && key !== "l" && key !== "enter") return;
-      const index = items.findIndex((item) => item.id === selectedId);
+      const index = entryIds.indexOf(selectedId ?? -1);
       if (key === "j" || key === "k") {
         event.preventDefault();
         const next =
-          index === -1 ? 0 : Math.max(0, Math.min(items.length - 1, index + (key === "j" ? 1 : -1)));
-        const target = items[next];
-        if (!target) return;
-        setSelectedId(target.id);
-        handles.current.get(target.id)?.node?.scrollIntoView({ block: "center", behavior: "smooth" });
-        if (next >= items.length - 3 && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+          index === -1 ? 0 : Math.max(0, Math.min(entryIds.length - 1, index + (key === "j" ? 1 : -1)));
+        const target = entryIds[next];
+        if (target === undefined) return;
+        setSelectedId(target);
+        handles.current.get(target)?.node?.scrollIntoView({ block: "center", behavior: "smooth" });
+        if (next >= entryIds.length - 3 && hasNextPage && !isFetchingNextPage) void fetchNextPage();
         return;
       }
       if (selectedId === null) return;
@@ -283,23 +335,45 @@ export function FeedPage() {
           )}
 
           <div className="space-y-4">
-            {items.map((item) => (
-              <FeedPost
-                key={item.id}
-                item={item}
-                isNew={arrivedSince(item.createdAt, lastSeen)}
-                selected={selectedId === item.id}
-                playing={playingId === item.id}
-                hoverPreview={previewsAllowed && !autoplay}
-                onVisibility={reportVisibility}
-                onOpen={(autoPlay) => {
-                  setSelectedId(item.id);
-                  if (autoPlay) openWatchPage(item.id);
-                  else openDetails(item.id);
-                }}
-                onMenu={onMenu}
-                register={register}
-              />
+            {entries.map((entry, index) => (
+              <Fragment key={entry.key}>
+                {entry.kind === "post" ? (
+                  <FeedPost
+                    item={entry.item}
+                    isNew={entryIsNew(entry)}
+                    selected={selectedId === entry.item.id}
+                    playing={playingId === entry.item.id}
+                    hoverPreview={previewsAllowed && !autoplay}
+                    onVisibility={reportVisibility}
+                    onOpen={(autoPlay) => {
+                      setSelectedId(entry.item.id);
+                      if (autoPlay) openWatchPage(entry.item.id);
+                      else openDetails(entry.item.id);
+                    }}
+                    onMenu={onMenu}
+                    register={register}
+                    sound={sound}
+                    onToggleSound={() => setSound((on) => !on)}
+                    onFilter={filterTo}
+                  />
+                ) : (
+                  <FeedBulkPost
+                    id={entry.items[0].id}
+                    studio={entry.studio}
+                    items={entry.items}
+                    isNew={entryIsNew(entry)}
+                    selected={selectedId === entry.items[0].id}
+                    onOpen={(item) => {
+                      setSelectedId(entry.items[0].id);
+                      openWatchPage(item.id);
+                    }}
+                    onExpand={() => setExpanded((open) => new Set(open).add(entry.key))}
+                    onFilter={() => filterTo({ kind: "studio", id: entry.studio.id })}
+                    register={register}
+                  />
+                )}
+                {index === caughtUpAfter && <CaughtUp />}
+              </Fragment>
             ))}
           </div>
 
@@ -325,5 +399,22 @@ export function FeedPage() {
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
       {search.manage && <ManageFollowingPanel onClose={closeManage} />}
     </AppShell>
+  );
+}
+
+/** The line under the last new post: everything below was here last time. */
+function CaughtUp() {
+  return (
+    <div role="separator" className="flex items-center gap-3 px-4 py-6 sm:px-0">
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-primary/60" />
+      <span className="flex flex-col items-center gap-1.5 text-center">
+        <span className="flex size-10 items-center justify-center rounded-full bg-primary/15 text-primary ring-1 ring-primary/40">
+          <CheckCheck className="size-5" />
+        </span>
+        <span className="text-sm font-semibold">You're all caught up</span>
+        <span className="text-xs text-muted-foreground">Older posts below</span>
+      </span>
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-primary/60" />
+    </div>
   );
 }

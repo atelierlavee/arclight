@@ -89,17 +89,13 @@ export function HelpPage() {
           <Row keys={["C"]}>Its menu — the same one right-click opens.</Row>
           <Row keys={["R"]}>Open something at random from what's on screen.</Row>
           <Row keys={["/"]}>Search.</Row>
-          <Row keys={["⌘A", "Ctrl A"]}>Select everything in the grid.</Row>
-          <Row keys={["Esc"]}>Leave selection mode.</Row>
         </Group>
 
-        <Group title="Selecting several items">
-          <Row keys={["⌘click", "Ctrl click"]}>
-            Add one item to the selection, or take it out. Starts a selection
-            if none is running.
-          </Row>
-          <Row keys={["⇧click"]}>
-            Everything between the last item you clicked and this one.
+        <Group title="In the library">
+          <Row keys={["]", "["]}>Next or previous page of results.</Row>
+          <Row keys={["→", "←"]}>
+            The same, when nothing on the page has focus (inside the grid the
+            arrows move between items).
           </Row>
         </Group>
 

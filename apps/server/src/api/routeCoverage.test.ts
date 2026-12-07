@@ -427,6 +427,7 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
     "/api/performers/:id": `/api/performers/${s.performerId}`,
     "/api/performers/:id/image": `/api/performers/${s.performerId}/image`,
     "/api/performers/:id/career": `/api/performers/${s.performerId}/career`,
+    "/api/performers/:id/history": `/api/performers/${s.performerId}/history`,
     "/api/performers/:id/missing-scenes": `/api/performers/${s.performerId}/missing-scenes`,
     "/api/tiers/:kind": "/api/tiers/video",
     "/api/studios/:id": `/api/studios/${s.studioId}`,

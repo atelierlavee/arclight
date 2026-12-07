@@ -13,6 +13,8 @@ export type PerformerWanted = {
   checkedAt: string | null;
   /** Every scene StashDB lists for them, had or not. */
   total: number;
+  /** How many of theirs (at the studios asked about) you already have. */
+  owned: number;
   missing: WantedScene[];
 };
 
@@ -22,11 +24,14 @@ export type LibraryWanted = {
   /** Scenes missing across everyone, each counted once. */
   total: number;
   /** Performers with something missing, the most missing first: `count` in all, the newest few in `missing`. */
-  performers: { performer: { id: number; name: string }; count: number; missing: WantedScene[] }[];
+  performers: { performer: { id: number; name: string }; count: number; owned: number; missing: WantedScene[] }[];
+  /** Followed performers with nothing missing and something owned: the hunts you've finished. */
+  complete: { performer: { id: number; name: string }; owned: number }[];
 };
 
 export async function fetchPerformerWanted(performerId: number): Promise<PerformerWanted> {
-  const res = await fetch(`/api/performers/${performerId}/missing-scenes`);
+  // Every studio's scenes: on their own page, all of what they've made.
+  const res = await fetch(`/api/performers/${performerId}/missing-scenes?studios=all`);
   if (!res.ok) throw new Error(`Could not load scenes you don't have: ${res.status}`);
   return res.json();
 }
