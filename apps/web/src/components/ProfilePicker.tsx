@@ -86,7 +86,7 @@ export function ProfilePicker() {
   const owner = list.find((profile) => profile.isOwner);
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 md:px-6">
+    <div className="keep-dark relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground md:px-6">
       <AuthBackdrop />
       <div className="relative mb-12 animate-fade-in">
         <BrandLogo size="lg" className="items-center" />
@@ -138,7 +138,7 @@ export function ProfilePicker() {
                     <ProfileAvatar
                       name={displayName(profile)}
                       color={profile.color}
-                      className="relative size-24 text-4xl ring-1 ring-white/10 ring-offset-2 ring-offset-transparent transition group-hover:ring-2 group-hover:ring-[#ff2d95] group-focus-visible:ring-2 group-focus-visible:ring-[#ff2d95] md:size-32 md:text-5xl"
+                      className="relative size-24 text-4xl ring-1 ring-foreground/10 ring-offset-2 ring-offset-transparent transition group-hover:ring-2 group-hover:ring-[#ff2d95] group-focus-visible:ring-2 group-focus-visible:ring-[#ff2d95] md:size-32 md:text-5xl"
                     />
                     {busy === profile.id && (
                       <Loader2 className="absolute inset-0 m-auto size-6 animate-spin text-white" />
@@ -163,7 +163,7 @@ export function ProfilePicker() {
             <button
               type="button"
               onClick={() => setManage((on) => !on)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-muted-foreground backdrop-blur transition-colors hover:bg-white/[0.08] hover:text-foreground"
+              className="inline-flex items-center gap-2 rounded-full border border-foreground/10 bg-foreground/[0.04] px-4 py-2 text-sm text-muted-foreground backdrop-blur transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
             >
               {manage ? <ArrowLeft className="size-4" /> : <Settings2 className="size-4" />}
               {manage ? "Back" : "Manage profiles"}
@@ -324,7 +324,7 @@ export function PinPad({
         </button>
         <button
           type="button"
-          className={`${padButton} bg-white text-black hover:bg-white/90`}
+          className={`${padButton} bg-foreground text-background hover:bg-foreground/90`}
           disabled={locked || checking || pin.length < MIN_PIN_LENGTH}
           onClick={() => void submit()}
         >

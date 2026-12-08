@@ -63,7 +63,7 @@ export function AlbumRow({ performer, studio }: { performer?: string; studio?: s
               params={{ albumId: String(album.id) }}
               className="group block w-60 shrink-0 focus-visible:outline-none sm:w-72"
             >
-              <div className="relative aspect-[3/2] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all group-hover:ring-white/40">
+              <div className="relative aspect-[3/2] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all group-hover:ring-foreground/40">
                 {album.coverItemId != null && (
                   <img
                     src={thumbnailUrl({ id: album.coverItemId })}

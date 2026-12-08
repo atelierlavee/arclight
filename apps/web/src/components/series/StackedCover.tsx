@@ -52,7 +52,7 @@ export function StackedCover({
           const depth = cards.length - 1 - index;
           const motion =
             "transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
-          const look = "sensitive rounded-2xl shadow-[0_20px_45px_-15px_rgba(0,0,0,0.9)] ring-1 ring-white/15";
+          const look = "sensitive rounded-2xl shadow-[0_20px_45px_-15px_rgba(0,0,0,0.9)] ring-1 ring-foreground/15";
           // The poster keeps its own shape — portrait box art, square, wide —
           // fitted inside the cover, never cropped or zoomed.
           if (card.key === "poster") {

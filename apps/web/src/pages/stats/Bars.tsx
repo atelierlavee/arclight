@@ -55,12 +55,12 @@ export function Bars({
                 className={cn(
                   "block w-full rounded-t-[4px] transition-colors",
                   value === 0
-                    ? "h-[2px] bg-white/10"
+                    ? "h-[2px] bg-foreground/10"
                     : active
                       ? "bg-amber-300"
                       : i === peakIndex
-                        ? "bg-white/90"
-                        : "bg-white/35",
+                        ? "bg-foreground/90"
+                        : "bg-foreground/35",
                 )}
                 style={value > 0 ? { height: `${Math.max(3, (value / peak) * 100)}%` } : undefined}
               />

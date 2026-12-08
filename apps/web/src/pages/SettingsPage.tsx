@@ -36,6 +36,7 @@ import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettings
 import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
 import { AppLockSettingsSection } from "@/components/AppLockSettingsSection";
 import { AccentColorSection } from "@/components/AccentColorSection";
+import { ThemeSection } from "@/components/ThemeSection";
 import { DisguiseSection } from "@/components/DisguiseSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { cn } from "@/lib/utils";
@@ -582,6 +583,7 @@ function Chapter({
       )}
       {id === "look" && (
         <SettingsGroup>
+          <ThemeSection />
           <AccentColorSection />
         </SettingsGroup>
       )}

@@ -27,6 +27,7 @@ import { UserMenu } from "./UserMenu";
 import { cn } from "@/lib/utils";
 import { MediaPlayer } from "./MediaPlayer";
 import { ShellContext, type PageHeader } from "./shellContext";
+import { ThemeToggle } from "./ThemeToggle";
 import { NotificationCenter } from "./NotificationCenter";
 import { AppDrawer } from "./AppDrawer";
 import { CardShortcutProvider } from "@/lib/cardShortcuts";
@@ -293,6 +294,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           <header
             ref={mastheadRef}
             data-expanded={mastheadExpanded || undefined}
+            data-top={!scrolled || mastheadExpanded || undefined}
             className={cn(
               // `masthead` takes over the layout from `md` (index.css).
               "masthead group/bar cinema-hide focus-hide sticky top-0 z-30 -mb-[60px] flex h-[60px] shrink-0 items-center justify-between gap-2 px-4 py-3 transition-colors duration-300 md:gap-4 md:px-6",
@@ -338,6 +340,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               <div ref={setActionsSlot} className="contents" />
               {!isMobile && <HealthIndicator />}
               <NotificationCenter />
+              <ThemeToggle />
               <button
                 type="button"
                 onClick={openSpotlight}

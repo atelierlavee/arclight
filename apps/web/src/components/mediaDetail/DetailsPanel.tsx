@@ -100,10 +100,10 @@ function QualityBadge({ item }: { item: MediaItemDetail }) {
   ].filter(Boolean);
   return (
     <div className="col-span-2 min-w-0 md:ml-auto md:pl-8 md:text-right">
-      <dt className="text-xs text-zinc-500">Quality</dt>
+      <dt className="text-xs text-muted-foreground">Quality</dt>
       <dd className="mt-1 flex h-6 items-center gap-1.5 text-[15px] md:justify-end">
-        <span className="font-semibold text-zinc-100">{quality}</span>
-        {detail.length > 0 && <span className="truncate text-zinc-500">· {detail.join(" · ")}</span>}
+        <span className="font-semibold text-foreground">{quality}</span>
+        {detail.length > 0 && <span className="truncate text-muted-foreground">· {detail.join(" · ")}</span>}
       </dd>
     </div>
   );
@@ -123,9 +123,9 @@ function StripFact({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("min-w-0 md:px-8 md:first:pl-0", !last && "md:border-r md:border-white/[0.12]")}>
-      <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className="mt-1 flex h-6 items-center truncate text-[15px] font-semibold text-zinc-100">{children}</dd>
+    <div className={cn("min-w-0 md:px-8 md:first:pl-0", !last && "md:border-r md:border-foreground/[0.12]")}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 flex h-6 items-center truncate text-[15px] font-semibold text-foreground">{children}</dd>
     </div>
   );
 }
@@ -143,7 +143,7 @@ function PerformerLine({ id, ageAtRelease }: { id: number; ageAtRelease?: number
     data ? `${data.videoCount} ${data.videoCount === 1 ? "video" : "videos"}` : null,
   ].filter(Boolean);
   if (parts.length === 0) return null;
-  return <span className="sensitive block truncate text-[13px] text-zinc-500">{parts.join(" · ")}</span>;
+  return <span className="sensitive block truncate text-[13px] text-muted-foreground">{parts.join(" · ")}</span>;
 }
 
 /** Who's in it: a portrait, their name and a line about them; each opens their page. */
@@ -158,7 +158,7 @@ function PerformerCards({ performers }: { performers: MediaItemDetail["performer
     },
   });
   const byId = new Map((data?.performers ?? []).map((p) => [p.id, p]));
-  if (performers.length === 0) return <p className="text-sm text-zinc-500">Nobody named yet.</p>;
+  if (performers.length === 0) return <p className="text-sm text-muted-foreground">Nobody named yet.</p>;
   return (
     <ul className="-mx-2 space-y-1">
       {performers.map((performer) => {
@@ -168,17 +168,17 @@ function PerformerCards({ performers }: { performers: MediaItemDetail["performer
             <Link
               to="/performer/$performerId"
               params={{ performerId: String(performer.id) }}
-              className="group flex items-center gap-3.5 rounded-2xl p-2 transition-colors hover:bg-white/[0.05]"
+              className="group flex items-center gap-3.5 rounded-2xl p-2 transition-colors hover:bg-foreground/[0.05]"
             >
               <PerformerAvatar
                 name={performer.name}
                 src={summary ? performerPortraitUrl(summary) : null}
                 framing={summary ? circleStyle(summary) : undefined}
-                className="size-12 shrink-0 ring-1 ring-white/10 transition-shadow group-hover:ring-2 group-hover:ring-white/40"
+                className="size-12 shrink-0 ring-1 ring-foreground/10 transition-shadow group-hover:ring-2 group-hover:ring-foreground/40"
                 fallbackClassName="text-base"
               />
               <span className="min-w-0">
-                <span className="sensitive block truncate text-[15px] font-semibold text-zinc-100 group-hover:text-white">
+                <span className="sensitive block truncate text-[15px] font-semibold text-foreground group-hover:text-foreground">
                   {performer.name}
                 </span>
                 <PerformerLine id={performer.id} ageAtRelease={performer.ageAtRelease} />
@@ -235,13 +235,13 @@ function TagLine({ tags, lines = 2 }: { tags: string[]; lines?: number }) {
     setMeasured({ key, fit: next });
   });
 
-  if (tags.length === 0) return <p className="text-sm text-zinc-500">No tags yet.</p>;
+  if (tags.length === 0) return <p className="text-sm text-muted-foreground">No tags yet.</p>;
   const shown = expanded || fit === null ? tags : tags.slice(0, fit);
   const chip = "rounded-full px-3 py-1 text-[13px]";
   return (
     <div ref={ref} className="flex flex-wrap gap-2">
       {shown.map((tag) => (
-        <span key={tag} className={cn(chip, "sensitive bg-white/[0.05] text-zinc-300")}>
+        <span key={tag} className={cn(chip, "sensitive bg-foreground/[0.05] text-foreground/80")}>
           {tag}
         </span>
       ))}
@@ -249,7 +249,7 @@ function TagLine({ tags, lines = 2 }: { tags: string[]; lines?: number }) {
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className={cn(chip, "font-medium text-zinc-400 ring-1 ring-white/15 transition-colors hover:text-white hover:ring-white/30")}
+          className={cn(chip, "font-medium text-muted-foreground ring-1 ring-foreground/15 transition-colors hover:text-foreground hover:ring-foreground/30")}
         >
           +{tags.length - fit} more
         </button>
@@ -258,7 +258,7 @@ function TagLine({ tags, lines = 2 }: { tags: string[]; lines?: number }) {
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className={cn(chip, "font-medium text-zinc-400 transition-colors hover:text-white")}
+          className={cn(chip, "font-medium text-muted-foreground transition-colors hover:text-foreground")}
         >
           Show less
         </button>
@@ -268,7 +268,7 @@ function TagLine({ tags, lines = 2 }: { tags: string[]; lines?: number }) {
 }
 
 function EditLabel({ children }: { children: React.ReactNode }) {
-  return <span className="mb-2 block text-[13px] text-zinc-500">{children}</span>;
+  return <span className="mb-2 block text-[13px] text-muted-foreground">{children}</span>;
 }
 
 type TabId = "overview" | "bookmarks" | "gallery" | "note";
@@ -362,7 +362,7 @@ export function DetailsPanel({
         </div>
       )}
 
-      <div className="flex items-end justify-between gap-6 border-b border-white/[0.08]">
+      <div className="flex items-end justify-between gap-6 border-b border-foreground/[0.08]">
         <div
           ref={tabListRef}
           role="tablist"
@@ -379,12 +379,12 @@ export function DetailsPanel({
               onClick={() => setTab(t.id)}
               className={cn(
                 "shrink-0 pb-3.5 text-[15px] transition-colors duration-200",
-                tab === t.id ? "font-semibold text-white" : "font-medium text-zinc-400 hover:text-zinc-200",
+                tab === t.id ? "font-semibold text-foreground" : "font-medium text-muted-foreground hover:text-foreground/90",
               )}
             >
               {t.label}
               {t.count != null && t.count > 0 && (
-                <span className="ml-1.5 tabular-nums text-zinc-500">{t.count}</span>
+                <span className="ml-1.5 tabular-nums text-muted-foreground">{t.count}</span>
               )}
             </button>
           ))}
@@ -403,7 +403,7 @@ export function DetailsPanel({
             aria-pressed={editing}
             className={cn(
               "mb-2 flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-              editing ? "bg-primary text-white" : "text-zinc-400 hover:bg-white/[0.06] hover:text-white",
+              editing ? "bg-primary text-white" : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
             )}
           >
             {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
@@ -438,7 +438,7 @@ export function DetailsPanel({
                         value={item.kind}
                         onChange={(e) => onChangeKind(e.target.value)}
                         disabled={kindPending}
-                        className="rounded-lg bg-white/[0.06] px-2 py-0.5 text-sm font-medium outline-none focus:ring-1 focus:ring-primary/60 disabled:opacity-50"
+                        className="rounded-lg bg-foreground/[0.06] px-2 py-0.5 text-sm font-medium outline-none focus:ring-1 focus:ring-primary/60 disabled:opacity-50"
                       >
                         {categories.map((category) => (
                           <option key={category.slug} value={category.slug}>
@@ -473,10 +473,10 @@ export function DetailsPanel({
                 ) : item.description ? (
                   <ClampedText
                     text={item.description}
-                    className="sensitive text-[15px] leading-[1.75] text-zinc-300 md:text-base"
+                    className="sensitive text-[15px] leading-[1.75] text-foreground/80 md:text-base"
                   />
                 ) : (
-                  <p className="text-[15px] text-zinc-500">No description yet.</p>
+                  <p className="text-[15px] text-muted-foreground">No description yet.</p>
                 )}
                 {!isVideo && (
                   <div className="mt-8">
@@ -488,7 +488,7 @@ export function DetailsPanel({
               {/* While editing, the performer editor below takes over. */}
               {isVideo && !editing && (
                 <div className="min-w-0">
-                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Starring</p>
+                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Starring</p>
                   <PerformerCards performers={item.performers} />
                 </div>
               )}
@@ -501,7 +501,7 @@ export function DetailsPanel({
             )}
 
             {editing && (
-              <div className="grid gap-x-12 gap-y-10 border-t border-white/[0.08] pt-8 md:grid-cols-2">
+              <div className="grid gap-x-12 gap-y-10 border-t border-foreground/[0.08] pt-8 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <EditLabel>Starring</EditLabel>
                   <PerformerEditor
@@ -540,7 +540,7 @@ export function DetailsPanel({
                     <button
                       type="button"
                       onClick={() => setReframing(true)}
-                      className="mt-2 flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white/[0.12]"
+                      className="mt-2 flex items-center gap-1.5 rounded-full bg-foreground/[0.06] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-foreground/[0.12]"
                     >
                       <Move className="size-3.5" />
                       Reposition

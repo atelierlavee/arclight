@@ -49,7 +49,7 @@ export function StudioCard({
         params={{ studioId: String(studio.id) }}
         className="block focus-visible:outline-none"
       >
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-200 group-hover:ring-white/40">
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-200 group-hover:ring-foreground/40">
           {frameItemId != null ? (
             <img
               src={studioFrameUrl(studio, frameItemId)}

@@ -343,7 +343,7 @@ function SuggestionRow({
         onClick={onFollow}
         disabled={pending}
         className={cn(
-          "flex h-7 shrink-0 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-medium text-black transition-colors hover:bg-white/90 disabled:opacity-50",
+          "flex h-7 shrink-0 items-center gap-1 rounded-full bg-foreground px-2.5 text-xs font-medium text-background transition-colors hover:bg-foreground/90 disabled:opacity-50",
         )}
       >
         <UserPlus className="size-3.5" />

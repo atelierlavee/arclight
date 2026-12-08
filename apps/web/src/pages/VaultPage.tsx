@@ -129,7 +129,7 @@ function PinForm({
       <button
         type="submit"
         disabled={pending || pin.length < 4 || (askProof && !accountPassword)}
-        className="w-full rounded-md bg-white px-3 py-2 text-sm font-semibold text-black disabled:opacity-50"
+        className="w-full rounded-md bg-foreground px-3 py-2 text-sm font-semibold text-background disabled:opacity-50"
       >
         {submitLabel}
       </button>

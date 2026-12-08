@@ -76,7 +76,7 @@ function ContinueRow({ series }: { series: SeriesSummary[] }) {
               onClick={() => openWatchPage(next.episode.id, { resume: next.resume })}
               className="group w-72 shrink-0 snap-start space-y-3 text-left md:w-80"
             >
-              <span className="relative block aspect-video overflow-hidden rounded-2xl bg-secondary ring-1 ring-white/10">
+              <span className="relative block aspect-video overflow-hidden rounded-2xl bg-secondary ring-1 ring-foreground/10">
                 <img
                   src={thumbnailUrl({ id: next.episode.id })}
                   alt=""
@@ -95,11 +95,11 @@ function ContinueRow({ series }: { series: SeriesSummary[] }) {
                 )}
               </span>
               <span className="block space-y-1">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {next.resume ? "Continue" : "Next"} · Ep {next.number}
                   {next.resume && ` · ${formatTimestamp(next.episode.position)}`}
                 </span>
-                <span className="sensitive block truncate text-[15px] font-semibold text-zinc-100 group-hover:text-white">
+                <span className="sensitive block truncate text-[15px] font-semibold text-foreground group-hover:text-foreground">
                   {entry.name}
                 </span>
               </span>
@@ -145,17 +145,17 @@ function Suggestions() {
           <Sparkles className="size-5 text-primary" />
           Suggested stories
         </h2>
-        <p className="text-[13px] text-zinc-500">Videos from one studio numbered as parts of the same story.</p>
+        <p className="text-[13px] text-muted-foreground">Videos from one studio numbered as parts of the same story.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {shown.map((suggestion) => {
           const pending = create.isPending && create.variables?.key === suggestion.key;
           return (
-            <div key={suggestion.key} className="space-y-4 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/10">
+            <div key={suggestion.key} className="space-y-4 rounded-2xl bg-foreground/[0.03] p-4 ring-1 ring-foreground/10">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="sensitive truncate text-base font-semibold text-white">{suggestion.name}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="sensitive truncate text-base font-semibold text-foreground">{suggestion.name}</p>
+                  <p className="text-xs text-muted-foreground">
                     {[suggestion.studio, `${suggestion.items.length} episodes`].filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -164,7 +164,7 @@ function Suggestions() {
                   onClick={() => dismiss(suggestion.key)}
                   aria-label={`Dismiss ${suggestion.name}`}
                   title="Not a story"
-                  className="rounded-full p-1.5 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-white"
+                  className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                 >
                   <X className="size-4" />
                 </button>
@@ -238,12 +238,12 @@ export function SeriesPageIndex() {
         <div className="mx-auto w-full max-w-[1276px] space-y-14 px-4 pb-20 pt-[84px] md:px-12">
           <header className="flex flex-wrap items-end justify-between gap-6">
             <div className="space-y-2">
-              <h1 className="text-4xl font-black tracking-tight text-white md:text-6xl">Stories</h1>
-              <p className="text-lg font-medium text-zinc-300 md:text-xl">
+              <h1 className="text-4xl font-black tracking-tight text-foreground md:text-6xl">Stories</h1>
+              <p className="text-lg font-medium text-foreground/80 md:text-xl">
                 Desire has many chapters. <span className="text-primary">Explore them all.</span>
               </p>
               {all.length > 0 && (
-                <p className="text-sm text-zinc-500">
+                <p className="text-sm text-muted-foreground">
                   {`${all.length} ${all.length === 1 ? "story" : "stories"} · ${all.reduce((n, entry) => n + entry.episodeCount, 0)} episodes`}
                 </p>
               )}
@@ -271,13 +271,13 @@ export function SeriesPageIndex() {
                 {showControls && (
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                       <input
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         placeholder="Search stories"
                         aria-label="Search stories"
-                        className="h-9 w-48 rounded-full bg-white/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-transparent transition focus:ring-primary/60"
+                        className="h-9 w-48 rounded-full bg-foreground/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-transparent transition focus:ring-primary/60"
                       />
                     </div>
                     <div role="radiogroup" aria-label="Sort stories" className="flex flex-wrap gap-1">
@@ -291,8 +291,8 @@ export function SeriesPageIndex() {
                           className={cn(
                             "h-9 rounded-full px-3.5 text-[13px] font-medium transition-colors",
                             sort === option.value
-                              ? "bg-white text-black"
-                              : "text-zinc-400 hover:bg-white/[0.06] hover:text-white",
+                              ? "bg-foreground text-background"
+                              : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
                           )}
                         >
                           {option.label}

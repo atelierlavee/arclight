@@ -158,7 +158,7 @@ export function MoodPicker({
           onClick={() => setSeed(newSeed())}
           aria-label="Shuffle"
           title="Five more in this mood"
-          className="flex size-11 items-center justify-center rounded-full bg-white/[0.06] text-foreground/80 ring-1 ring-white/10 backdrop-blur transition-colors hover:bg-white/10 hover:text-foreground"
+          className="flex size-11 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground/80 ring-1 ring-foreground/10 backdrop-blur transition-colors hover:bg-foreground/10 hover:text-foreground"
         >
           <Shuffle className={cn("size-[18px]", isFetching && "animate-spin")} />
         </button>
@@ -171,7 +171,7 @@ export function MoodPicker({
           role="tablist"
           aria-label="Moods"
           onKeyDown={onTabKey}
-          className="relative inline-flex gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10 backdrop-blur-md"
+          className="relative inline-flex gap-1 rounded-full bg-foreground/[0.04] p-1 ring-1 ring-foreground/10 backdrop-blur-md"
         >
           {glide && (
             <span
@@ -227,7 +227,7 @@ export function MoodPicker({
               onBlur={() => setHovered(null)}
               aria-label={item.title}
               className={cn(
-                "animate-soft-pop group relative overflow-hidden rounded-2xl bg-secondary text-left ring-1 ring-white/10 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] hover:ring-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:animate-none motion-reduce:hover:translate-y-0",
+                "animate-soft-pop group relative overflow-hidden rounded-2xl bg-secondary text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] hover:ring-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:animate-none motion-reduce:hover:translate-y-0",
                 big ? "aspect-video md:col-span-2 md:row-span-2 md:aspect-auto" : "aspect-video",
               )}
               style={{ animationDelay: `${index * 60}ms` }}
@@ -460,7 +460,7 @@ export function BecauseYouWatched({
                   onFocus={() => setHovered(index)}
                   className={cn(
                     "group flex w-fit max-w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors md:gap-4",
-                    hovered === index ? "bg-white/[0.06]" : "hover:bg-white/[0.04]",
+                    hovered === index ? "bg-foreground/[0.06]" : "hover:bg-foreground/[0.04]",
                   )}
                 >
                   <span

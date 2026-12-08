@@ -402,7 +402,7 @@ export function PerformerScene({
                             "block rounded-full p-[3px] transition-colors duration-300",
                             lit
                               ? "bg-gradient-to-br from-[#ff2d95] to-[#b026ff]"
-                              : "bg-white/15",
+                              : "bg-foreground/15",
                           )}
                         >
                           <span className="block size-24 overflow-hidden rounded-full bg-muted">

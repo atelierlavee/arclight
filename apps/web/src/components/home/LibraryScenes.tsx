@@ -3,10 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { PreviewClip } from "../PreviewClip";
-import { useAppearance } from "@/lib/appearance";
+import { useAppearance, useLightTheme } from "@/lib/appearance";
+import { PerformerCard } from "../PerformerCard";
 import { fetchCategories } from "@/lib/categoryApi";
 import { IMAGE_EPOCH, thumbnailUrl } from "@/lib/mediaItemApi";
 import {
@@ -85,7 +86,7 @@ export function LibraryScene() {
               <Link
                 to="/browse"
                 search={{ kind: category.slug }}
-                className="group relative block aspect-[2/3] overflow-hidden rounded-sm bg-secondary shadow-[0_24px_50px_-18px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-shadow duration-500 hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.95)] hover:ring-primary/60"
+                className="group relative block aspect-[2/3] overflow-hidden rounded-sm bg-secondary shadow-[0_24px_50px_-18px_rgba(0,0,0,0.9)] ring-1 ring-foreground/10 transition-shadow duration-500 hover:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.95)] hover:ring-primary/60"
               >
                 {cover && (
                   <img
@@ -126,6 +127,8 @@ export function LibraryScene() {
 
 /** How many performers take a turn in the spotlight. */
 const CAST_SIZE = 6;
+/** The light page's row of tiles: enough to scroll through. */
+const CAST_TILES = 12;
 
 /**
  * The cast, one at a time: a performer's banner fills the scene, their name
@@ -141,7 +144,7 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
       return (await res.json()) as { performers: PerformerSummary[] };
     },
   });
-  const cast = [...(data?.performers ?? [])]
+  const ranked = [...(data?.performers ?? [])]
     .filter(
       (performer) =>
         performer.videoCount > 0 &&
@@ -153,8 +156,12 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
         Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) ||
         Number(b.isFavorite) - Number(a.isFavorite) ||
         b.videoCount - a.videoCount,
-    )
-    .slice(0, CAST_SIZE);
+    );
+  // On a light page the cast is a row of performer tiles rather than one
+  // star at a time over a darkened scene, so it can show more of them.
+  const light = useLightTheme();
+  const navigate = useNavigate();
+  const cast = ranked.slice(0, light ? CAST_TILES : CAST_SIZE);
   const [index, setIndex] = useState(0);
   // The video in the strip whose title and description show beneath it, and
   // which plays behind the whole scene.
@@ -169,11 +176,45 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
   const { data: latest } = useQuery({
     queryKey: qk.performers.latestVideos(current?.name ?? ""),
     queryFn: () => fetchLatestVideos(current!.name),
-    enabled: current !== null,
+    enabled: current !== null && !light,
     staleTime: 60_000,
   });
 
   if (cast.length < 2 || !current) return null;
+
+  if (light) {
+    return (
+      <section className="space-y-6 py-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <Kicker>The cast</Kicker>
+            <p className="text-2xl font-black leading-tight tracking-tight md:text-3xl">
+              Beauty in every curve. <span className="text-primary">Temptation in every glance.</span>
+            </p>
+          </div>
+          <Link
+            to="/performers"
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-foreground/5"
+          >
+            Everyone
+            <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        <div className="scrollbar-hide -mx-4 flex gap-5 overflow-x-auto px-4 pb-4 pt-1 md:-mx-6 md:px-6">
+          {cast.map((performer) => (
+            <PerformerCard
+              key={performer.id}
+              performer={performer}
+              mono
+              onClick={() =>
+                void navigate({ to: "/performer/$performerId", params: { performerId: String(performer.id) } })
+              }
+            />
+          ))}
+        </div>
+      </section>
+    );
+  }
   const star = current;
   const videos = (
     (latest ?? []) as (SharedVideo & { description?: string | null; durationSeconds?: number | null })[]
@@ -182,7 +223,7 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
   const selected = videos.find((video) => video.id === pickedVideo) ?? videos[0];
 
   return (
-    <section className="relative -mx-4 overflow-hidden md:-mx-6">
+    <section className="keep-dark relative -mx-4 overflow-hidden bg-background text-foreground md:-mx-6">
       {/* Behind the whole scene, one of their videos playing: the one picked
           in the strip below, or their latest. Its still holds the place until
           the clip starts, and stands in for it where clips don't play. */}
@@ -423,7 +464,7 @@ export function StudiosScene() {
                 onClick={() => page(direction)}
                 disabled={direction === -1 ? ends.start : ends.end}
                 aria-label={direction === -1 ? "Previous" : "Next"}
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
               >
                 {direction === -1 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
               </button>
@@ -452,7 +493,7 @@ export function StudiosScene() {
                 onBlur={() => setHovered(null)}
                 className={cn(
                   "group relative block aspect-video overflow-hidden rounded-2xl bg-secondary shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] ring-1 transition-[transform,box-shadow] duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none",
-                  lit ? "-translate-y-1.5 shadow-[0_35px_60px_-20px_rgba(0,0,0,0.95)] ring-white/30" : "ring-white/10",
+                  lit ? "-translate-y-1.5 shadow-[0_35px_60px_-20px_rgba(0,0,0,0.95)] ring-foreground/30" : "ring-foreground/10",
                 )}
               >
                 {cover != null && (

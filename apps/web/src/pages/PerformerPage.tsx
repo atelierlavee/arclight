@@ -65,7 +65,7 @@ import { qk } from "@/lib/queryKeys";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { invalidatePerformer } from "@/lib/invalidate";
 import { useIsOwner } from "@/lib/profile";
-import { useAppearance, BANNER_VH } from "@/lib/appearance";
+import { useAppearance, useLightTheme, BANNER_VH } from "@/lib/appearance";
 import { PageRibbon } from "@/components/PageRibbon";
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { cn, formatDuration } from "@/lib/utils";
@@ -122,7 +122,7 @@ function VideoTile({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       aria-label={item.title}
-      className="group relative aspect-video overflow-hidden rounded-sm bg-secondary ring-1 ring-white/5 transition-all duration-300 hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] hover:ring-primary/60"
+      className="group relative aspect-video overflow-hidden rounded-sm bg-secondary ring-1 ring-foreground/5 transition-all duration-300 hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] hover:ring-primary/60"
     >
       <img
         src={thumbnailUrl(item)}
@@ -268,7 +268,7 @@ function CinemaRow({
         onMouseLeave={() => onHover(null)}
         className="group flex w-full items-start gap-3 py-4 text-left sm:gap-4 md:gap-5"
       >
-        <span className="relative block aspect-video w-28 shrink-0 overflow-hidden rounded-sm bg-secondary ring-1 ring-white/5 transition-all duration-300 group-hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] group-hover:ring-primary/60 sm:w-52 xl:w-60">
+        <span className="relative block aspect-video w-28 shrink-0 overflow-hidden rounded-sm bg-secondary ring-1 ring-foreground/5 transition-all duration-300 group-hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] group-hover:ring-primary/60 sm:w-52 xl:w-60">
           <img
             src={thumbnailUrl(item)}
             alt=""
@@ -297,7 +297,7 @@ function CinemaRow({
               .join("  ·  ")}
           </span>
           {item.description && (
-            <span className="sensitive line-clamp-2 text-xs leading-relaxed text-white/60">
+            <span className="sensitive line-clamp-2 text-xs leading-relaxed text-foreground/60">
               {item.description}
             </span>
           )}
@@ -550,7 +550,7 @@ function VideoTimeline({
                       left && "md:flex-row-reverse md:text-right",
                     )}
                   >
-                    <span className="relative block aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-secondary ring-1 ring-white/5 transition-all duration-300 group-hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] group-hover:ring-primary/60 md:w-44">
+                    <span className="relative block aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-secondary ring-1 ring-foreground/5 transition-all duration-300 group-hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] group-hover:ring-primary/60 md:w-44">
                       <img
                         src={thumbnailUrl(item)}
                         alt=""
@@ -568,7 +568,7 @@ function VideoTimeline({
                         {[item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join("  ·  ")}
                       </span>
                       {item.description && (
-                        <span className="sensitive line-clamp-1 text-xs text-white/60">
+                        <span className="sensitive line-clamp-1 text-xs text-foreground/60">
                           {item.description}
                         </span>
                       )}
@@ -674,7 +674,7 @@ function FeaturedWall({
                 {label}
               </button>
             ))}
-            <span aria-hidden className="mx-1 my-1.5 w-px bg-white/15" />
+            <span aria-hidden className="mx-1 my-1.5 w-px bg-foreground/15" />
             <button
               type="button"
               onClick={() => setWall(!wall)}
@@ -1032,6 +1032,7 @@ export function PerformerPage() {
       }),
   });
   const isOwner = useIsOwner();
+  const light = useLightTheme();
   // The sync button needs a StashDB key; only the owner is ever asked.
   const { data: stashDb } = useQuery({
     queryKey: qk.stashDbStatus,
@@ -1086,7 +1087,7 @@ export function PerformerPage() {
         <div className="relative pb-24">
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[68px] md:px-6 md:pt-4">
             <Breadcrumbs
-              overlay
+              overlay={!light}
               items={[{ label: "Performers", to: "/performers" }, { label: performer.name }]}
             />
           </div>
@@ -1095,7 +1096,13 @@ export function PerformerPage() {
             // At least 80% of the screen with a cover, so it has room to be
             // seen; taller if the details need it.
             style={{ minHeight: performer.hasBanner ? `${BANNER_VH}vh` : undefined }}
-            className="relative isolate flex flex-col items-center justify-center gap-6 overflow-hidden px-6 pb-16 pt-32 text-center md:pt-28"
+            className={cn(
+              "relative isolate flex flex-col items-center justify-center gap-6 overflow-hidden px-6 pb-16 pt-32 text-center md:pt-28",
+              // A banner on a dark page is a darkened picture under the
+              // header; on a light page it's washed out toward the page
+              // instead (below), and the header keeps its own colours.
+              performer.hasBanner && !light && "opening-dark keep-dark bg-background text-foreground",
+            )}
           >
             {/* Their banner, when one is set: behind the whole header, darkened
                 and fading into the page, so everything over it stays readable. */}
@@ -1110,7 +1117,7 @@ export function PerformerPage() {
                 <div
                   className={cn(
                     "absolute inset-0 transition-colors",
-                    bannerDraft === null ? "bg-black/60" : "bg-black/10",
+                    bannerDraft !== null ? "bg-black/10" : light ? "bg-background/75" : "bg-black/60",
                   )}
                 />
                 {bannerDraft === null && (
@@ -1234,7 +1241,7 @@ export function PerformerPage() {
             )}
 
             {/* About them, right under the picture. */}
-            <div className="relative -mt-1 w-full max-w-3xl border-t border-white/10 pt-5">
+            <div className="relative -mt-1 w-full max-w-3xl border-t border-foreground/10 pt-5">
               <PerformerFacts performer={performer} />
             </div>
 
@@ -1247,7 +1254,7 @@ export function PerformerPage() {
                 aria-pressed={performer.isFavorite}
                 aria-label={performer.isFavorite ? "Remove from favourites" : "Add to favourites"}
                 title={performer.isFavorite ? "Remove from favourites" : "Add to favourites"}
-                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50"
+                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50"
               >
                 <Heart className={performer.isFavorite ? "size-5 fill-primary text-primary" : "size-5"} />
               </button>
@@ -1266,7 +1273,7 @@ export function PerformerPage() {
                   onClick={() => setSyncing(true)}
                   aria-label="Sync details from StashDB"
                   title="Sync details from StashDB"
-                  className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"
+                  className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
                 >
                   <RefreshCw className="size-5" />
                 </button>

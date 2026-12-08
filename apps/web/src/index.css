@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
-/* The app is dark-only. A light palette existed behind a toggle and was
-   removed: every overlay in the app — hero scrims, gradients over tiles,
-   the white-on-image controls — is built to sit on a dark ground, and the
-   light variant inverted the page colour underneath them without inverting
-   any of that, so scrims painted white over the artwork instead of shading
-   it. Supporting both properly means re-deriving those overlays per theme,
-   which isn't worth it for a single-user app that was only ever used dark. */
+/* Dark is the designed theme and the default; light is opt-in from
+   Settings > Look (`data-theme="light"` on <html>, set before first paint by
+   public/theme.js).
+
+   Light only swaps the page's own surfaces. Everything drawn *over artwork* —
+   hero scrims, gradients across tiles, the player's controls — keeps its
+   literal black and white, because it shades a picture, not the page, and a
+   picture is no lighter in light mode. A scrim that fades into the page
+   uses `from-background`, so it follows the theme on its own. */
 :root {
   /* Tells the browser to render native controls — select menus, scrollbars,
      the video element's own chrome — in their dark form. Without it they
@@ -44,6 +46,93 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
   --ring: oklch(0.7 0 0);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Off-white page, pure white cards, so a card still reads as lifted
+     without a shadow — the same one-step contrast the dark theme uses. */
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.17 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.17 0 0);
+  --primary: oklch(0.17 0 0);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.17 0 0);
+  --muted: oklch(0.955 0 0);
+  --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.92 0 0);
+  --accent-foreground: oklch(0.17 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 15%);
+  --ring: oklch(0.45 0 0);
+}
+
+/* A block that stays dark in either theme: anything laid over artwork — a
+   performer banner, a scene playing behind its copy, a panel floating on the
+   video — whose text is written in tokens. Re-declaring the dark tokens here
+   makes `text-foreground`, `text-muted-foreground`, `bg-card` and the rest
+   resolve dark-on-picture inside it, whatever the page around it is. */
+/* The top bar too, while it floats over a page that opens on a dark picture
+   (`opening-dark`: the home hero, a studio header, a performer banner) and
+   hasn't scrolled off it — otherwise its links go dark on the dark image. */
+:root[data-theme="light"] .keep-dark,
+:root[data-theme="light"]:has(.opening-dark) .masthead[data-top] {
+  color-scheme: dark;
+  --background: oklch(0.08 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.14 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.12 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.98 0 0);
+  --primary-foreground: oklch(0.14 0 0);
+  --secondary: oklch(0.2 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.18 0 0);
+  --muted-foreground: oklch(0.65 0 0);
+  --accent: oklch(0.24 0 0);
+  --accent-foreground: oklch(0.97 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.7 0 0);
+}
+
+/* Shadows tuned for a black page — 80–95% black under tiles and covers —
+   are smudges on a light one. Tailwind v4 reads an arbitrary shadow's colour
+   from --tw-shadow-color before its literal, so one rule softens them all.
+   Only black ones (a pink glow stays pink), and not inside a dark block. */
+:root[data-theme="light"] [class*="shadow-["][class*="rgba(0,0,0"],
+:root[data-theme="light"] [class*="shadow-["][class*="rgb(0_0_0"] {
+  --tw-shadow-color: rgb(0 0 0 / 0.18);
+}
+:root[data-theme="light"] .keep-dark[class*="shadow-["],
+:root[data-theme="light"] .keep-dark [class*="shadow-["] {
+  --tw-shadow-color: initial;
+}
+
+/* The accent (Settings > Look): a hue from the profile, a lightness from the
+   theme. Bright on black; deeper on white, where the bright one washes out. */
+:root[data-accent] {
+  --primary: oklch(0.75 0.18 var(--accent-hue));
+  --primary-foreground: oklch(0.15 0.03 var(--accent-hue));
+  --ring: oklch(0.6 0.15 var(--accent-hue));
+}
+:root[data-accent] .keep-dark,
+:root[data-accent]:has(.opening-dark) .masthead[data-top] {
+  --primary: oklch(0.75 0.18 var(--accent-hue));
+  --primary-foreground: oklch(0.15 0.03 var(--accent-hue));
+  --ring: oklch(0.6 0.15 var(--accent-hue));
+}
+:root[data-theme="light"][data-accent] {
+  --primary: oklch(0.55 0.2 var(--accent-hue));
+  --primary-foreground: oklch(0.98 0.01 var(--accent-hue));
+  --ring: oklch(0.55 0.17 var(--accent-hue));
 }
 
 /* Cinema Mode removes application chrome while a deliberate video session is

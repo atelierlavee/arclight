@@ -120,7 +120,7 @@ export function ConfirmIdentityDialog({
               <button
                 type="submit"
                 disabled={!secret || busy}
-                className="flex items-center gap-2 rounded-md bg-white px-4 py-1.5 text-sm font-semibold text-black disabled:opacity-50"
+                className="flex items-center gap-2 rounded-md bg-foreground px-4 py-1.5 text-sm font-semibold text-background disabled:opacity-50"
               >
                 {busy && <Loader2 className="size-4 animate-spin" />}
                 Confirm

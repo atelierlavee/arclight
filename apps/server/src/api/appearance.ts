@@ -73,6 +73,7 @@ const ENUM_KEYS: Record<string, string[]> = {
   tileShape: ["landscape", "portrait"],
   density: ["spacious", "comfortable", "compact", "dense"],
   motion: ["full", "reduced", "none"],
+  theme: ["dark", "light", "system"],
   screensaverSource: ["all", "favourites", "unwatched", "topRated"],
 };
 

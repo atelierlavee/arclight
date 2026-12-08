@@ -66,7 +66,7 @@ function ProgressRing({ progress, size = 44 }: { progress: number; size?: number
         stroke="currentColor"
         strokeWidth={2.5}
         strokeLinecap="round"
-        className="text-white/60"
+        className="text-foreground/60"
         style={{
           strokeDasharray: circ,
           strokeDashoffset: offset,

@@ -86,7 +86,7 @@ export function PerformerFacts({ performer }: { performer: PerformerDetail }) {
               <dt className="text-[10px] font-semibold uppercase tracking-[0.3em] text-primary">
                 {fact.label}
               </dt>
-              <dd className="text-sm font-semibold text-white">{fact.value}</dd>
+              <dd className="text-sm font-semibold text-foreground">{fact.value}</dd>
             </div>
           ))}
         </dl>

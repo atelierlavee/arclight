@@ -121,7 +121,7 @@ export function PerformerEditor({
                   name={name}
                   src={summary ? performerPortraitUrl(summary) : null}
                   framing={summary ? circleStyle(summary) : undefined}
-                  className="aspect-square w-20 transition-all duration-200 group-hover:ring-2 group-hover:ring-white/50"
+                  className="aspect-square w-20 transition-all duration-200 group-hover:ring-2 group-hover:ring-foreground/50"
                   fallbackClassName="text-xl"
                 />
                 <span

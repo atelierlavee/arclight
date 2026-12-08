@@ -40,7 +40,7 @@ export function NewOnStashDb() {
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold tracking-[-0.01em]">
           New on StashDB
-          {releases.length > 0 && <span className="ml-2 font-medium tabular-nums text-zinc-500">{releases.length}</span>}
+          {releases.length > 0 && <span className="ml-2 font-medium tabular-nums text-muted-foreground">{releases.length}</span>}
         </h2>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {checkedAt ? <span>Checked {timeAgo(checkedAt)}</span> : <span>Not checked yet</span>}

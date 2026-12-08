@@ -24,7 +24,7 @@ const GRADIENT = "bg-gradient-to-r from-[#ff2d95] to-[#b026ff] bg-clip-text text
 const GRADIENT_ANIMATED = "brand-flow bg-clip-text text-transparent";
 
 /**
- * The Arc Light logo, set in type rather than drawn: "arc" in white, "light"
+ * The Arc Light logo, set in type rather than drawn: "arc" in the foreground colour, "light"
  * in the brand's pink-to-violet, heavy and tightly spaced, with the tagline
  * beneath on one line. Being text, it is sharp at every size and costs
  * nothing to load.
@@ -46,13 +46,13 @@ export function BrandLogo({
   return (
     <span role="img" aria-label="Arc Light" className={cn("inline-flex select-none flex-col items-start", className)}>
       <span className={cn("font-black leading-none tracking-[-0.045em]", SIZES[size].word)}>
-        <span className="text-white">arc</span>
+        <span className="text-foreground">arc</span>
         <span className={animated ? GRADIENT_ANIMATED : GRADIENT}>light</span>
       </span>
       {tagline && (
         <span
           className={cn(
-            "mt-[0.5em] whitespace-nowrap font-medium uppercase text-white/70",
+            "mt-[0.5em] whitespace-nowrap font-medium uppercase text-foreground/70",
             SIZES[size].tag,
             taglineClassName,
           )}
@@ -77,7 +77,7 @@ export function BrandMark({ className, animated = false }: { className?: string;
       aria-label="Arc Light"
       className={cn("select-none text-3xl font-black leading-none tracking-[-0.06em]", className)}
     >
-      <span className="text-white">a</span>
+      <span className="text-foreground">a</span>
       <span className={animated ? GRADIENT_ANIMATED : GRADIENT}>l</span>
     </span>
   );

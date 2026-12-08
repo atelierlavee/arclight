@@ -68,7 +68,7 @@ export function ProgressSegments({ episodes, className }: { episodes: Episode[];
   return (
     <div className={cn("flex h-1 gap-[3px]", className)}>
       {episodes.map((episode) => (
-        <span key={episode.id} className="h-full flex-1 overflow-hidden rounded-full bg-white/15">
+        <span key={episode.id} className="h-full flex-1 overflow-hidden rounded-full bg-foreground/15">
           <span className="block h-full bg-primary" style={{ width: `${progressOf(episode) * 100}%` }} />
         </span>
       ))}
@@ -112,7 +112,7 @@ export function SeriesCard({
 
   const inset = large ? "mx-[10%]" : "mx-[12%]";
   return (
-    <div className="group space-y-4 rounded-2xl p-3 transition-colors hover:bg-white/[0.03]">
+    <div className="group space-y-4 rounded-2xl p-3 transition-colors hover:bg-foreground/[0.03]">
       {/* The cover, with a play button over its middle on hover. The button
           sits beside the link, not in it: a button can't be inside a link. */}
       <div className={cn("relative mt-3", inset)}>
@@ -152,15 +152,15 @@ export function SeriesCard({
       <Link to="/series/$seriesId" params={{ seriesId: String(entry.id) }} className="block space-y-4">
         <ProgressSegments episodes={entry.episodes ?? []} className={inset} />
         <div className="space-y-1.5 text-center">
-          <h2 className={cn("sensitive truncate font-semibold text-zinc-100 group-hover:text-white", large ? "text-lg" : "text-base")}>
+          <h2 className={cn("sensitive truncate font-semibold text-foreground/90 group-hover:text-foreground", large ? "text-lg" : "text-base")}>
             {entry.name}
           </h2>
-          <p className="truncate text-xs text-zinc-500">
+          <p className="truncate text-xs text-muted-foreground">
             {entry.episodeCount} {entry.episodeCount === 1 ? "episode" : "episodes"}
             {facts && ` · ${facts}`}
           </p>
           {lead && (
-            <span className="sensitive inline-flex max-w-full items-center gap-1.5 text-xs text-zinc-400">
+            <span className="sensitive inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
               <PerformerAvatar
                 name={lead.name}
                 src={summary ? performerPortraitUrl(summary) : null}

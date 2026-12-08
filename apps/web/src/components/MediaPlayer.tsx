@@ -436,7 +436,7 @@ export function MediaPlayer({
             },
           })
         }
-        className="group -mx-3 flex w-[calc(100%+1.5rem)] max-w-xl items-center gap-4 rounded-2xl p-3 text-left transition-colors hover:bg-white/[0.05]"
+        className="group -mx-3 flex w-[calc(100%+1.5rem)] max-w-xl items-center gap-4 rounded-2xl p-3 text-left transition-colors hover:bg-foreground/[0.05]"
       >
         <span className="relative block aspect-video w-36 shrink-0 overflow-hidden rounded-xl bg-secondary sm:w-48">
           <img
@@ -451,14 +451,14 @@ export function MediaPlayer({
           </span>
         </span>
         <span className="min-w-0 space-y-1">
-          <span className="sensitive block truncate text-[13px] text-zinc-400">
+          <span className="sensitive block truncate text-[13px] text-muted-foreground">
             {seriesDetail.name} · S{nextEpisode.seasonNumber ?? 1}
             {nextEpisode.episodeNumber != null && ` E${nextEpisode.episodeNumber}`}
           </span>
           <span className="sensitive line-clamp-2 text-base font-bold leading-snug transition-colors group-hover:text-primary">
             {nextEpisode.episodeTitle || nextEpisode.title}
           </span>
-          <span className="block text-[13px] text-zinc-500">
+          <span className="block text-[13px] text-muted-foreground">
             {canResumeNextEpisode
               ? `Resume at ${formatTimestamp(nextEpisode.lastPositionSeconds ?? 0)}`
               : formatDuration(nextEpisode.durationSeconds) || "Play next episode"}
@@ -503,10 +503,13 @@ export function MediaPlayer({
           tabIndex={-1}
           aria-label={item?.title ?? "Media player"}
           className={cn(
-            "relative overflow-hidden bg-card shadow-2xl focus:outline-none",
+            "relative overflow-hidden bg-card focus:outline-none",
+            // The shadow lifts the floating mini player only. On the watch
+            // page this is the page itself, and its shadow fell into the
+            // padding above the footer — invisible on black, a grey band on white.
             isWatchPage
               ? "min-h-full w-full bg-background"
-              : "pointer-events-auto fixed z-50 w-[min(24rem,calc(100vw-2rem))] rounded-lg ring-1 ring-border",
+              : "pointer-events-auto fixed z-50 w-[min(24rem,calc(100vw-2rem))] rounded-lg shadow-2xl ring-1 ring-border",
           )}
           style={
             mini
@@ -741,7 +744,7 @@ export function MediaPlayer({
                 trade — but it is open because you are choosing what is next,
                 not because you are watching this one. */}
             {queueOverVideo && (
-              <aside className="absolute inset-y-0 right-0 z-30 w-[min(20rem,85vw)] border-l border-white/10 bg-black/70 backdrop-blur-md">
+              <aside className="keep-dark absolute inset-y-0 right-0 z-30 w-[min(20rem,85vw)] border-l border-white/10 bg-black/70 text-foreground backdrop-blur-md">
                 <QueuePanel onPlay={showItem} variant="side" />
               </aside>
             )}

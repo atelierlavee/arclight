@@ -52,6 +52,10 @@ describe("appearance settings", () => {
     expect(await load()).toMatchObject({ accentHue: null });
     await save({ accentHue: "pink" });
     expect(await load()).toMatchObject({ accentHue: null });
+    await save({ theme: "light" });
+    expect(await load()).toMatchObject({ theme: "light" });
+    await save({ theme: "sepia" });
+    expect(await load()).toMatchObject({ theme: "light" });
   });
 
   it("stores the preview-on-open preference", async () => {

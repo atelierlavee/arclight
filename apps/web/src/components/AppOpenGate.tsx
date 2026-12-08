@@ -154,9 +154,16 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6">
+    <div
+      className={
+        // Over the cinema backdrop it is a dark screen in either theme; a
+        // disguised one has no backdrop and follows the theme.
+        (disguised ? "" : "keep-dark text-foreground ") +
+        "relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6"
+      }
+    >
       {!disguised && <AuthBackdrop />}
-      <div className="relative w-full max-w-sm animate-fade-in space-y-6 rounded-2xl border border-white/10 bg-white/[0.035] p-7 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:p-8">
+      <div className="relative w-full max-w-sm animate-fade-in space-y-6 rounded-2xl border border-foreground/10 bg-foreground/[0.035] p-7 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:p-8">
         {!disguised && (
           <span
             aria-hidden

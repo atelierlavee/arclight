@@ -1,9 +1,8 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  Check,
   CircleCheck,
   Clock,
   Copy,
@@ -32,6 +31,7 @@ import { formatTimestamp } from "@/lib/bookmarkApi";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
 import { suggestedFilename } from "@/lib/suggestedFilename";
 import { cn, formatDuration } from "@/lib/utils";
+import { useToast } from "@/lib/toast";
 
 /** One button inside the grouped action pill. */
 function PillAction({
@@ -55,7 +55,7 @@ function PillAction({
       aria-pressed={pressed}
       aria-label={label}
       title={label}
-      className="flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50 md:size-11"
+      className="flex size-10 shrink-0 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50 md:size-11"
     >
       {children}
     </button>
@@ -109,13 +109,7 @@ export function WatchMasthead({
   const isVideo = item.itemType === "video";
   const pinned = hallOfFamePin === item.id;
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
-  // A tick for a moment after the filename is copied.
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
+  const { toast } = useToast();
   // The tidy name the Inbox suggests, for renaming the file if you want to:
   // "[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title", without the
   // extension. The scanner doesn't read it; it is only for you.
@@ -152,7 +146,7 @@ export function WatchMasthead({
       return;
     }
     navigator.clipboard?.writeText(suggestion).then(
-      () => setCopied(true),
+      () => toast({ title: "Filename copied", description: suggestion }),
       () => {},
     );
   }
@@ -173,6 +167,8 @@ export function WatchMasthead({
       y: rect.bottom + 6,
       entries: [
         { label: "Play next", icon: ListStart, onSelect: () => onQueue(true) },
+        { label: "Add to queue", icon: ListEnd, onSelect: () => onQueue(false) },
+        { label: "Contact sheet (g)", icon: LayoutGrid, onSelect: onOpenContactSheet },
         {
           label: item.watched ? "Mark as unwatched" : "Mark as watched",
           icon: item.watched ? EyeOff : Eye,
@@ -184,6 +180,27 @@ export function WatchMasthead({
           icon: Droplets,
           onSelect: onCountO,
         },
+        { separator: true },
+        {
+          label: suggestion
+            ? "Copy filename"
+            : canSync
+              ? "Copy filename (sync first)"
+              : "Copy filename (missing a studio or title)",
+          icon: Copy,
+          disabled: !suggestion && !canSync,
+          onSelect: copyFileName,
+        },
+        ...(canSync
+          ? [
+              {
+                label: item.stashdbSceneId ? "Re-sync with StashDB" : "Sync with StashDB",
+                icon: DatabaseZap,
+                checked: Boolean(item.stashdbSceneId),
+                onSelect: () => setSyncing(true),
+              },
+            ]
+          : []),
         { separator: true },
         {
           label: pinned ? "Unpin from Hall of fame" : "Pin to Hall of fame as #1",
@@ -215,7 +232,7 @@ export function WatchMasthead({
     <section className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
       <div className="min-w-0 flex-[1_1_24rem] space-y-3">
         {facts.length > 0 && (
-          <p className="sensitive text-sm font-medium text-zinc-400">{facts.join(" · ")}</p>
+          <p className="sensitive text-sm font-medium text-muted-foreground">{facts.join(" · ")}</p>
         )}
 
         {editing ? (
@@ -250,7 +267,7 @@ export function WatchMasthead({
                 <button
                   type="button"
                   onClick={() => onStartPlaying(0)}
-                  className="h-12 rounded-full bg-white/[0.07] px-5 text-[15px] font-semibold transition-colors hover:bg-white/[0.12]"
+                  className="h-12 rounded-full bg-foreground/[0.07] px-5 text-[15px] font-semibold transition-colors hover:bg-foreground/[0.12]"
                 >
                   Start over
                 </button>
@@ -258,7 +275,7 @@ export function WatchMasthead({
             </>
           )}
 
-          <div className="flex h-12 items-center rounded-full bg-white/[0.07] px-0.5">
+          <div className="flex h-12 items-center rounded-full bg-foreground/[0.07] px-0.5">
             <PillAction
               label={item.isFavorite ? "Remove from favourites" : "Favourite"}
               pressed={item.isFavorite}
@@ -272,34 +289,6 @@ export function WatchMasthead({
               onClick={() => onToggleWatchLater(!item.watchLaterAt)}
             >
               <Clock className={cn("size-[19px]", item.watchLaterAt && "text-sky-400")} />
-            </PillAction>
-            <PillAction label="Add to queue" onClick={() => onQueue(false)}>
-              <ListEnd className="size-[19px]" />
-            </PillAction>
-            <PillAction
-              label={
-                copied
-                  ? "Filename copied"
-                  : suggestion
-                    ? `Copy filename: ${suggestion}`
-                    : canSync
-                      ? "Copy filename (missing a studio or title — click to sync first)"
-                      : "Copy filename (missing a studio or title)"
-              }
-              onClick={copyFileName}
-            >
-              {copied ? <Check className="size-[19px] text-emerald-400" /> : <Copy className="size-[18px]" />}
-            </PillAction>
-            {canSync && (
-              <PillAction
-                label={item.stashdbSceneId ? "Synced with StashDB · re-sync" : "Sync with StashDB"}
-                onClick={() => setSyncing(true)}
-              >
-                <DatabaseZap className={cn("size-[19px]", item.stashdbSceneId && "text-emerald-400")} />
-              </PillAction>
-            )}
-            <PillAction label="Contact sheet (g)" onClick={onOpenContactSheet}>
-              <LayoutGrid className="size-[19px]" />
             </PillAction>
             <PillAction label="More actions" onClick={openMore}>
               <MoreHorizontal className="size-[19px]" />

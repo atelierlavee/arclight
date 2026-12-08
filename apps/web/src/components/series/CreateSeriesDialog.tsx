@@ -121,13 +121,13 @@ export function CreateSeriesDialog({ onClose }: { onClose: () => void }) {
           Episodes {parts.length > 0 && `· ${parts.length}`}
         </span>
         {parts.length === 0 ? (
-          <p className="rounded-lg bg-white/[0.03] px-3 py-4 text-center text-xs text-muted-foreground">
+          <p className="rounded-lg bg-foreground/[0.03] px-3 py-4 text-center text-xs text-muted-foreground">
             Search below and add the videos, in order.
           </p>
         ) : (
           <ol className="space-y-1">
             {parts.map((part, index) => (
-              <li key={part.id} className="flex items-center gap-3 rounded-lg bg-white/[0.03] p-1.5">
+              <li key={part.id} className="flex items-center gap-3 rounded-lg bg-foreground/[0.03] p-1.5">
                 <span className="w-12 shrink-0 text-center text-[11px] font-semibold text-muted-foreground">
                   Ep {index + 1}
                 </span>
@@ -179,7 +179,7 @@ export function CreateSeriesDialog({ onClose }: { onClose: () => void }) {
                         type="button"
                         onClick={() => add(item)}
                         disabled={added}
-                        className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-white/[0.05] disabled:opacity-50"
+                        className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition-colors hover:bg-foreground/[0.05] disabled:opacity-50"
                       >
                         <VideoLine item={item} />
                         {added ? (

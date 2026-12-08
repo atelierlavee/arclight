@@ -120,7 +120,7 @@ export function PerformerYouAndThem({
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
         {figures.map(([label, value]) => (
-          <div key={label} className="flex flex-col-reverse gap-1.5 border-l border-white/10 pl-4">
+          <div key={label} className="flex flex-col-reverse gap-1.5 border-l border-foreground/10 pl-4">
             <dt className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">{label}</dt>
             <dd className="text-2xl font-bold tabular-nums tracking-tight md:text-3xl">{value}</dd>
           </div>

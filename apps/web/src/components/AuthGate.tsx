@@ -312,7 +312,7 @@ function AuthForm({
             <button
               type="submit"
               disabled={submit.isPending || passkey.isPending || !username || !password || (isSetup && !confirm)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-white px-4 font-semibold text-black transition-colors hover:bg-white/90 disabled:opacity-50"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
             >
               {submit.isPending && <Loader2 className="size-4 animate-spin" />}
               {isSetup ? "Create account" : "Sign in"}
@@ -540,7 +540,7 @@ function RecoverForm({
         <button
           type="submit"
           disabled={!codeReady || !password || !confirm || reset.isPending}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-white px-4 font-semibold text-black transition-colors hover:bg-white/90 disabled:opacity-50"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
         >
           {reset.isPending && <Loader2 className="size-4 animate-spin" />}
           Reset password and sign in

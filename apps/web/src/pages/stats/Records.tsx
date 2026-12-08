@@ -18,8 +18,8 @@ export function Records({ data, onOpenItem }: { data: Insights; onOpenItem: (id:
           disabled={!record.itemId}
           onClick={() => record.itemId && onOpenItem(record.itemId)}
           className={cn(
-            "rounded-xl bg-white/[0.04] p-5 text-left ring-1 ring-white/[0.06] transition-colors",
-            record.itemId && "hover:bg-white/[0.07] cursor-pointer",
+            "rounded-xl bg-foreground/[0.04] p-5 text-left ring-1 ring-foreground/[0.06] transition-colors",
+            record.itemId && "hover:bg-foreground/[0.07] cursor-pointer",
           )}
         >
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">

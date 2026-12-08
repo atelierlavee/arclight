@@ -9,7 +9,7 @@ import { PreviewClip } from "../PreviewClip";
 import { BecauseYouWatched, MoodPicker } from "./DiscoverScenes";
 import { LibraryScene } from "./LibraryScenes";
 import { BrandLogo } from "../BrandLogo";
-import { useAppearance } from "@/lib/appearance";
+import { useAppearance, useLightTheme } from "@/lib/appearance";
 import { framingStyle, backdropSize, thumbnailUrl, type ThumbnailSize } from "@/lib/mediaItemApi";
 import { useProfile } from "@/lib/profile";
 import { displayName } from "@/lib/profilesApi";
@@ -61,6 +61,7 @@ export function EditorialHome({
 }) {
   const { hoverPreview, discreet, motion } = useAppearance();
   const osReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const light = useLightTheme();
   const previews = hoverPreview && !discreet;
 
   const used = new Set<number>();
@@ -94,16 +95,28 @@ export function EditorialHome({
   return (
     // Scenes run edge to edge, so the page's own gutters are cancelled here.
     <div className="-mx-4 -mt-[72px] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]">
-      {lead && (
-        <OpeningShot
-          item={lead}
-          preview={previews}
-          onOpen={onOpen}
-          toFinish={continueWatching.length}
-          newCount={newForYou.length}
-          parallax={motion === "full" && !osReducedMotion}
-        />
-      )}
+      {lead &&
+        (light ? (
+          <OpeningShelf
+            item={lead}
+            preview={previews}
+            resume={resume}
+            resumeAction={resumeAction}
+            followed={newForYou.filter(
+              (entry) => entry.itemType === "video" && entry.id !== lead.id && !resume.some((r) => r.id === entry.id),
+            )}
+            onOpen={onOpen}
+          />
+        ) : (
+          <OpeningShot
+            item={lead}
+            preview={previews}
+            onOpen={onOpen}
+            toFinish={continueWatching.length}
+            newCount={newForYou.length}
+            parallax={motion === "full" && !osReducedMotion}
+          />
+        ))}
       {/* The library's categories, straight under the hero. The scene bleeds
           past the page's gutters itself, which this page already does, so
           the padding here cancels that out. */}
@@ -112,7 +125,8 @@ export function EditorialHome({
           <LibraryScene />
         </div>
       </Reveal>
-      {resume.length > 0 && (
+      {/* In light mode the opening already holds these, as its strip. */}
+      {resume.length > 0 && !light && (
         <Reveal>
           <KeepWatching
             items={resume}
@@ -350,7 +364,7 @@ function OpeningShot({
       ref={sectionRef}
       // At least most of the screen, and taller when the words need it: on a
       // phone the greeting and the feature together outgrow a fixed height.
-      className="relative flex min-h-[88svh] overflow-hidden md:min-h-[max(88vh,640px)]"
+      className="opening-dark keep-dark relative flex min-h-[88svh] overflow-hidden bg-background text-foreground md:min-h-[max(88vh,640px)]"
       // The clip plays only while the pointer is over the scene.
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
@@ -423,6 +437,210 @@ function OpeningShot({
         </div>
       </div>
     </section>
+  );
+}
+
+/** How long the pointer rests on a shelf tile before its clip plays: the library tiles' dwell. */
+const PREVIEW_DELAY_MS = 450;
+
+/** How many posters stand beside the feature on the light shelf. */
+const SHELF = 4;
+
+type ShelfFilter = "tonight" | "finish" | "new";
+
+/**
+ * Scene one on a light page: a shelf of posters, all one size — tonight's
+ * feature, then what you left halfway and what's new from who you follow —
+ * pictures in full colour with the words beneath them, so
+ * nothing needs a shade to be read. A full-bleed still under white words is
+ * a black slab on a light page however it's faded.
+ */
+function OpeningShelf({
+  item,
+  resume,
+  followed,
+  resumeAction,
+  preview,
+  onOpen,
+}: {
+  item: MediaCardItem;
+  /** Whether previews may play at all (previews on, discreet off). */
+  preview: boolean;
+  /** Unfinished videos, most recent first. */
+  resume: MediaCardItem[];
+  /** New from who you follow, newest first. */
+  followed: MediaCardItem[];
+  /** The clear-the-list control, shown while the shelf holds what's to finish. */
+  resumeAction?: React.ReactNode;
+  onOpen: Open;
+}) {
+  const { profile } = useProfile();
+  const { hoverZoom } = useAppearance();
+  const [filter, setFilter] = useState<ShelfFilter>("tonight");
+  const now = new Date();
+  const date = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
+  // Tonight: two to finish and two new, either side filling in for the other.
+  const tonight = (() => {
+    const finish = resume.slice(0, Math.max(SHELF / 2, SHELF - followed.length));
+    return [...finish, ...followed.slice(0, SHELF - finish.length)];
+  })();
+  const shelf = filter === "finish" ? resume.slice(0, SHELF) : filter === "new" ? followed.slice(0, SHELF) : tonight;
+  const resumeIds = new Set(resume.map((entry) => entry.id));
+
+  const pills: { value: ShelfFilter; label: string }[] = [
+    { value: "tonight", label: "Tonight" },
+    ...(resume.length > 0 ? [{ value: "finish" as const, label: `To finish · ${resume.length}` }] : []),
+    ...(followed.length > 0
+      ? [{ value: "new" as const, label: `New · ${followed.length >= 50 ? "50+" : followed.length}` }]
+      : []),
+  ];
+
+  return (
+    // Cleared of the header: the page is pulled up under it for the dark scene.
+    <section className="space-y-8 px-6 pb-14 pt-24 md:px-12 md:pb-16 md:pt-[calc(6rem+var(--masthead-room))]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+            {date} · {greeting(now.getHours())}
+          </p>
+          <p className="mt-2 text-3xl font-black leading-none tracking-tight md:text-5xl">
+            Welcome back{profile && <>, {displayName(profile)}</>}.
+          </p>
+        </div>
+        {pills.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Show on the shelf">
+            {filter === "finish" && resumeAction}
+            {pills.map((pill) => (
+              <button
+                key={pill.value}
+                type="button"
+                role="radio"
+                aria-checked={filter === pill.value}
+                onClick={() => setFilter(pill.value)}
+                className={cn(
+                  "h-9 rounded-full px-4 text-sm font-semibold transition-colors",
+                  filter === pill.value
+                    ? "bg-foreground text-background"
+                    : "bg-secondary text-foreground/80 hover:bg-accent",
+                )}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Every poster the same size: the feature is told apart by its badge.
+          From tablet width up they share one row, and the hovered one widens
+          to show more of its picture while the rest narrow to make room. */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:flex md:h-[min(62vh,600px)] md:gap-4">
+        <ShelfPoster item={item} featured unfinished={false} zoom={hoverZoom} preview={preview} onOpen={onOpen} />
+        {shelf.map((entry) => (
+          <ShelfPoster
+            key={entry.id}
+            zoom={hoverZoom}
+            preview={preview}
+            item={entry}
+            unfinished={resumeIds.has(entry.id)}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** One of the shelf's smaller posters: to finish (with how far in) or new. */
+function ShelfPoster({
+  item,
+  featured = false,
+  unfinished,
+  zoom,
+  preview,
+  onOpen,
+}: {
+  item: MediaCardItem;
+  /** Tonight's feature: badged, and a click plays it. */
+  featured?: boolean;
+  unfinished: boolean;
+  /** Hover zoom (Appearance): the hovered poster widens. */
+  zoom: boolean;
+  /** Whether its clip may play while hovered. */
+  preview: boolean;
+  onOpen: Open;
+}) {
+  // The clip starts after a short rest on the tile, so a sweep along the
+  // shelf doesn't start five downloads; leaving unmounts it, which stops it.
+  const [playing, setPlaying] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setPlaying(false);
+  };
+  const duration = item.durationSeconds ?? 0;
+  const position = item.lastPositionSeconds ?? 0;
+  const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+  const left = duration > position ? formatDuration(duration - position) : null;
+  const performers = item.performers ?? [];
+  const names = performers.slice(0, 2).map((performer) => performer.name).join(", ");
+  const meta = featured
+    ? [names || item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join(" · ")
+    : unfinished
+    ? left && `${left} left`
+    : [performers.slice(0, 2).map((performer) => performer.name).join(", ") || item.studio, "new"]
+        .filter(Boolean)
+        .join(" · ");
+  return (
+    <button
+      type="button"
+      // The feature and unfinished ones play (from where you stopped); new
+      // ones open their page.
+      onClick={() => {
+        stop();
+        onOpen(item.id, featured || unfinished);
+      }}
+      onMouseEnter={() => {
+        if (preview && item.itemType === "video") timer.current = setTimeout(() => setPlaying(true), PREVIEW_DELAY_MS);
+      }}
+      onMouseLeave={stop}
+      className={cn(
+        "group flex min-w-0 flex-col text-left md:basis-0 md:grow",
+        zoom && "md:transition-[flex-grow] md:duration-500 md:ease-out md:hover:grow-[2.6] md:focus-visible:grow-[2.6]",
+      )}
+      aria-label={featured ? `Play ${item.title}` : unfinished ? `Resume ${item.title}` : item.title}
+    >
+      <span
+        className={cn(
+          // A fixed share of the row's height on wider screens, so widening
+          // the tile uncovers more of the still instead of zooming it.
+          "relative block aspect-[9/16] overflow-hidden rounded-2xl bg-muted shadow-[0_24px_48px_-28px_rgba(0,0,0,0.5)] md:aspect-auto md:min-h-0 md:flex-1",
+        )}
+      >
+        <Backdrop item={item} />
+        {playing && <PreviewClip itemId={item.id} />}
+        {featured && (
+          <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary-foreground shadow">
+            Tonight's feature
+          </span>
+        )}
+        {unfinished && (
+          <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
+            <span className="block h-full bg-primary" style={{ width: `${progress}%` }} />
+          </span>
+        )}
+      </span>
+      <span className="sensitive mt-3 block truncate text-base font-bold">{item.title}</span>
+      <span className="sensitive mt-0.5 block truncate text-sm text-muted-foreground">{meta}</span>
+    </button>
   );
 }
 
@@ -627,7 +845,7 @@ function KeepWatching({
             onClick={() => go(focus - 1)}
             disabled={focus === 0}
             aria-label="Previous"
-            className="z-20 hidden size-11 shrink-0 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-20 md:flex"
+            className="z-20 hidden size-11 shrink-0 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-20 md:flex"
           >
             <ChevronLeft className="size-6" />
           </button>
@@ -650,7 +868,7 @@ function KeepWatching({
                   onMouseEnter={centre ? () => setHovered(true) : undefined}
                   onMouseLeave={centre ? () => setHovered(false) : undefined}
                   className={cn(
-                    "group absolute inset-0 overflow-hidden rounded-md bg-secondary shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95)] ring-1 ring-white/10 will-change-transform",
+                    "group absolute inset-0 overflow-hidden rounded-md bg-secondary shadow-[0_40px_80px_-30px_rgba(0,0,0,0.95)] ring-1 ring-foreground/10 will-change-transform",
                     // Mid-scroll the covers follow the fingers exactly; at
                     // rest they ease into place.
                     scrolling
@@ -695,7 +913,7 @@ function KeepWatching({
             onClick={() => go(focus + 1)}
             disabled={focus === items.length - 1}
             aria-label="Next"
-            className="z-20 hidden size-11 shrink-0 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-20 md:flex"
+            className="z-20 hidden size-11 shrink-0 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-20 md:flex"
           >
             <ChevronRight className="size-6" />
           </button>
@@ -713,7 +931,7 @@ function KeepWatching({
             <p className="sensitive line-clamp-3 text-2xl font-black leading-tight tracking-tight md:text-4xl">
               {current.title}
             </p>
-            <p className="sensitive text-sm text-white/80">
+            <p className="sensitive text-sm text-foreground/80">
               <Byline item={current} />
             </p>
             {current.description && (
@@ -728,7 +946,7 @@ function KeepWatching({
                 </span>
                 <span className="text-primary">{left !== null ? `${left} min left` : "Pick up again"}</span>
               </div>
-              <span className="block h-1 overflow-hidden rounded-full bg-white/10">
+              <span className="block h-1 overflow-hidden rounded-full bg-foreground/10">
                 <span
                   className="block h-full rounded-full bg-primary shadow-[0_0_8px_var(--primary)]"
                   style={{ width: `${progress}%` }}
@@ -738,7 +956,7 @@ function KeepWatching({
             <button
               type="button"
               onClick={() => onOpen(current.id, true)}
-              className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform hover:scale-105"
+              className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-105"
             >
               <Play className="size-4 fill-current" />
               Resume
@@ -829,7 +1047,7 @@ function NewArrivals({
                 onClick={() => page(-1)}
                 disabled={ends.start}
                 aria-label="Previous"
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
               >
                 <ChevronLeft className="size-5" />
               </button>
@@ -838,7 +1056,7 @@ function NewArrivals({
                 onClick={() => page(1)}
                 disabled={ends.end}
                 aria-label="Next"
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-25"
+                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
               >
                 <ChevronRight className="size-5" />
               </button>
@@ -1018,21 +1236,21 @@ export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardIte
           type="button"
           onClick={() => void surprise()}
           disabled={rolling}
-          className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.04] disabled:opacity-70"
+          className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-[1.04] disabled:opacity-70"
         >
           <Shuffle className={cn("size-4", rolling && "animate-spin")} />
           Tempt me
         </button>
         <Link
           to="/browse"
-          className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-white/10"
+          className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-foreground/10"
         >
           Browse the library
           <ArrowRight className="size-4" />
         </Link>
         <Link
           to="/feed"
-          className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-white/10"
+          className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-foreground/90 ring-1 ring-border transition-colors hover:bg-foreground/10"
         >
           Open the feed
           <ArrowRight className="size-4" />

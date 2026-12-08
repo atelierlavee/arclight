@@ -60,7 +60,7 @@ function LiveFrame({
   }, [active, videoRef]);
 
   return (
-    <span className="relative block aspect-video h-10 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-white/10">
+    <span className="relative block aspect-video h-10 shrink-0 overflow-hidden rounded-md bg-black ring-1 ring-foreground/10">
       <img
         src={thumbnailUrl(item)}
         alt=""
@@ -137,7 +137,7 @@ export function CompactPlayerBar({
           onClick={onTogglePlay}
           tabIndex={visible ? 0 : -1}
           aria-label={playing ? "Pause" : "Play"}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105"
         >
           {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 translate-x-px fill-current" />}
         </button>
@@ -150,7 +150,7 @@ export function CompactPlayerBar({
         >
           <LiveFrame item={item} videoRef={videoRef} active={visible} />
           <span className="min-w-0 flex-1">
-            <span className="sensitive block truncate text-sm font-semibold text-white group-hover:underline">
+            <span className="sensitive block truncate text-sm font-semibold text-foreground group-hover:underline">
               {item.title}
             </span>
             <span className="mt-1 flex items-center gap-2">
@@ -158,7 +158,7 @@ export function CompactPlayerBar({
                 {segments.map((segment) => (
                   <span
                     key={segment.start}
-                    className="h-full overflow-hidden rounded-full bg-white/15"
+                    className="h-full overflow-hidden rounded-full bg-foreground/15"
                     style={{ width: `${segment.width}%` }}
                   >
                     <span
@@ -168,12 +168,12 @@ export function CompactPlayerBar({
                   </span>
                 ))}
               </span>
-              <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                 {formatTimestamp(currentTime)}
                 {duration > 0 && ` / ${formatTimestamp(duration)}`}
               </span>
               {chapter && (
-                <span className="max-w-40 truncate text-[11px] font-medium text-zinc-300" title={chapter.title}>
+                <span className="max-w-40 truncate text-[11px] font-medium text-foreground/80" title={chapter.title}>
                   · {chapter.title}
                 </span>
               )}

@@ -317,7 +317,7 @@ function StudioCluster({
         r={studio.r}
         fill="none"
         strokeWidth={1 / k}
-        className={cn("transition-colors", active ? "stroke-primary/70" : "stroke-white/10")}
+        className={cn("transition-colors", active ? "stroke-primary/70" : "stroke-foreground/10")}
       />
       {showName && (
         <text
@@ -391,7 +391,7 @@ function PerformerDot({
         r={r}
         fill="none"
         strokeWidth={(active ? 2.5 : 1) / k}
-        className={cn(active ? "stroke-primary" : watched ? "stroke-white/25" : "stroke-white/10")}
+        className={cn(active ? "stroke-primary" : watched ? "stroke-foreground/25" : "stroke-foreground/10")}
       />
       {showName && (
         <text

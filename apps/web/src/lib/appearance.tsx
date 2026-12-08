@@ -12,6 +12,7 @@ import {
 } from "react";
 import { SCREENSAVER_SOURCES, type ScreensaverSource } from "./screensaver";
 import { fetchAppearance, saveAppearance } from "./appearanceApi";
+import { useMediaQuery } from "./useMediaQuery";
 import {
   DENSITIES,
   TILE_SHAPES,
@@ -86,6 +87,24 @@ export const TILE_INFO_OPTIONS: { value: TileInfo; label: string }[] = [
   // picture is left alone and the text is a caption beneath it.
   { value: "below", label: "Below" },
 ];
+
+export type ThemeMode = "dark" | "light" | "system";
+
+export const THEME_MODES: { value: ThemeMode; label: string }[] = [
+  { value: "dark", label: "Dark" },
+  { value: "light", label: "Light" },
+  // Follows the device's own setting, and changes when it does.
+  { value: "system", label: "Match system" },
+];
+
+/** The palette a theme setting comes to on this device right now. */
+export function resolveTheme(mode: ThemeMode): "dark" | "light" {
+  if (mode !== "system") return mode;
+  return typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
 
 export type MotionLevel = "full" | "reduced" | "none";
 
@@ -264,6 +283,8 @@ export type Appearance = {
   typeScale: number;
   /** Hue for the accent color (0–360), or null for the default monochrome. */
   accentHue: number | null;
+  /** Dark, light, or whichever the device is set to. */
+  theme: ThemeMode;
   /**
    * Per-context layout overrides, keyed by scope name (§1).
    *
@@ -348,6 +369,8 @@ export const DEFAULTS: Appearance = {
   cardRadiusRem: 0.625,
   typeScale: 1,
   accentHue: null,
+  // Dark, so an install that never opens the setting looks as it always has.
+  theme: "dark",
   pageOverrides: {},
 };
 
@@ -398,6 +421,27 @@ function read(): Appearance {
   } catch {
     return DEFAULTS;
   }
+}
+
+/**
+ * Whether the light theme is showing, for the few layouts that change shape
+ * by theme rather than just colour. Live: follows the device under "system".
+ */
+export function useLightTheme(): boolean {
+  const { theme } = useAppearance();
+  const systemLight = useMediaQuery("(prefers-color-scheme: light)");
+  return theme === "light" || (theme === "system" && systemLight);
+}
+
+/** Stamps a resolved theme on the document and the browser's own chrome. */
+function applyTheme(theme: "dark" | "light") {
+  const root = document.documentElement;
+  if (theme === "light") root.setAttribute("data-theme", "light");
+  else root.removeAttribute("data-theme");
+  // The phone's status bar and the tab strip around the page.
+  document
+    .querySelector("meta[name='theme-color']")
+    ?.setAttribute("content", theme === "light" ? "#ffffff" : "#141414");
 }
 
 /** The stored JSON, validated — shared by the first read and other tabs' writes. */
@@ -515,6 +559,9 @@ function parseStored(raw: string | null): Appearance {
         typeof parsed.accentHue === "number" && Number.isFinite(parsed.accentHue)
           ? ((parsed.accentHue % 360) + 360) % 360
           : null,
+      theme: THEME_MODES.some((option) => option.value === parsed.theme)
+        ? (parsed.theme as ThemeMode)
+        : DEFAULTS.theme,
       pageOverrides: readPageOverrides(parsed.pageOverrides),
     };
   } catch {
@@ -779,19 +826,31 @@ export function AppearanceProvider({
     root.style.setProperty("--type-scale", String(value.typeScale));
   }, [value.cardRadiusRem, value.typeScale]);
 
+  // The accent is a hue only; its lightness belongs to the theme, so the
+  // stylesheet derives --primary from it (index.css, [data-accent]). A pale
+  // accent that reads on black disappears on white.
   useEffect(() => {
     const root = document.documentElement;
     if (value.accentHue !== null) {
-      const h = value.accentHue;
-      root.style.setProperty("--primary", `oklch(0.75 0.18 ${h})`);
-      root.style.setProperty("--primary-foreground", `oklch(0.15 0.03 ${h})`);
-      root.style.setProperty("--ring", `oklch(0.6 0.15 ${h})`);
+      root.setAttribute("data-accent", "");
+      root.style.setProperty("--accent-hue", String(value.accentHue));
     } else {
-      root.style.setProperty("--primary", "oklch(0.98 0 0)");
-      root.style.setProperty("--primary-foreground", "oklch(0.14 0 0)");
-      root.style.setProperty("--ring", "oklch(0.7 0 0)");
+      root.removeAttribute("data-accent");
+      root.style.removeProperty("--accent-hue");
     }
   }, [value.accentHue]);
+
+  // The theme, as `data-theme` on <html> (public/theme.js sets it before the
+  // first paint; this keeps it in step after). "system" follows the device
+  // live, so a phone switching to dark at sunset takes the app with it.
+  useEffect(() => {
+    const apply = () => applyTheme(resolveTheme(value.theme));
+    apply();
+    if (value.theme !== "system") return;
+    const query = window.matchMedia?.("(prefers-color-scheme: light)");
+    query?.addEventListener("change", apply);
+    return () => query?.removeEventListener("change", apply);
+  }, [value.theme]);
 
   // Discreet mode is a single attribute on <html> rather than a prop threaded
   // through every component that renders an image. There are dozens of those —

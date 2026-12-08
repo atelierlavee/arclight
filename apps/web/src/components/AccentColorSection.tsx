@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Check } from "lucide-react";
-import { useAppearance } from "@/lib/appearance";
+import { resolveTheme, useAppearance } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
 import { SettingsSection } from "./SettingsSection";
 
@@ -18,8 +18,9 @@ const PRESETS: { label: string; hue: number | null }[] = [
   { label: "Violet", hue: 295 },
 ];
 
-/** The same colour the app sets for --primary (lib/appearance.tsx), for the swatches. */
-const swatch = (hue: number) => `oklch(0.75 0.18 ${hue})`;
+/** The colour the stylesheet derives for --primary (index.css, [data-accent]), for the swatches. */
+const swatch = (hue: number, light = false) =>
+  light ? `oklch(0.55 0.2 ${hue})` : `oklch(0.75 0.18 ${hue})`;
 
 /**
  * The accent: the one colour in an otherwise monochrome app — buttons, the
@@ -27,7 +28,8 @@ const swatch = (hue: number) => `oklch(0.75 0.18 ${hue})`;
  * as you pick it, and saved like the rest of the appearance settings.
  */
 export function AccentColorSection() {
-  const { accentHue, set } = useAppearance();
+  const { accentHue, theme, set } = useAppearance();
+  const light = resolveTheme(theme) === "light";
   return (
     <SettingsSection
       title="Accent colour"
@@ -51,12 +53,12 @@ export function AccentColorSection() {
               )}
               style={{
                 background:
-                  preset.hue === null ? "linear-gradient(135deg, oklch(0.98 0 0) 50%, oklch(0.2 0 0) 50%)" : swatch(preset.hue),
+                  preset.hue === null ? "linear-gradient(135deg, oklch(0.98 0 0) 50%, oklch(0.2 0 0) 50%)" : swatch(preset.hue, light),
               }}
             >
               {active && (
                 <Check
-                  className={cn("size-4 drop-shadow", preset.hue === null ? "text-primary-foreground mix-blend-difference" : "text-black/80")}
+                  className={cn("size-4 drop-shadow", preset.hue === null ? "text-primary-foreground mix-blend-difference" : light ? "text-white" : "text-black/80")}
                 />
               )}
             </button>
@@ -79,7 +81,7 @@ export function AccentColorSection() {
           aria-label="Accent hue"
           className="h-3 w-full cursor-pointer appearance-none rounded-full [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-transparent [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow"
           style={{
-            background: `linear-gradient(to right, ${[0, 45, 90, 135, 180, 225, 270, 315, 359].map(swatch).join(", ")})`,
+            background: `linear-gradient(to right, ${[0, 45, 90, 135, 180, 225, 270, 315, 359].map((hue) => swatch(hue, light)).join(", ")})`,
           }}
         />
       </label>

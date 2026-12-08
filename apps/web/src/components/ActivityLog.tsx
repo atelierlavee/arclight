@@ -52,12 +52,12 @@ const TYPE_CONFIG: Record<
   edit: { icon: FileEdit, label: "Edited", color: "text-amber-400" },
   tag: { icon: Tag, label: "Tags", color: "text-purple-400" },
   performer: { icon: User, label: "Performers", color: "text-pink-400" },
-  hide: { icon: EyeOff, label: "Hidden", color: "text-zinc-400" },
+  hide: { icon: EyeOff, label: "Hidden", color: "text-muted-foreground" },
   vault: { icon: Lock, label: "Vault", color: "text-rose-400" },
   scan: { icon: FolderSync, label: "Scans", color: "text-cyan-400" },
   backup: { icon: Archive, label: "Backups", color: "text-orange-400" },
   library: { icon: Database, label: "Library", color: "text-teal-400" },
-  cache: { icon: Database, label: "Cache", color: "text-zinc-400" },
+  cache: { icon: Database, label: "Cache", color: "text-muted-foreground" },
   privacy: { icon: Shield, label: "Privacy", color: "text-rose-400" },
   metadata: { icon: Library, label: "Organised", color: "text-amber-400" },
   collection: {
@@ -72,7 +72,7 @@ const TYPE_CONFIG: Record<
   follow: { icon: Heart, label: "Following", color: "text-pink-400" },
   account: { icon: KeyRound, label: "Account", color: "text-rose-400" },
   profile: { icon: UserCircle, label: "Profile", color: "text-violet-400" },
-  settings: { icon: Settings, label: "Settings", color: "text-zinc-400" },
+  settings: { icon: Settings, label: "Settings", color: "text-muted-foreground" },
   achievement: { icon: Trophy, label: "Achievement", color: "text-amber-300" },
 };
 

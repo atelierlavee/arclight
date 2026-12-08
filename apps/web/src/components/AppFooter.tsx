@@ -46,7 +46,7 @@ export function AppFooter({
     : [];
 
   return (
-    <footer className="border-t border-white/5 bg-background/75 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-muted-foreground backdrop-blur-md md:px-6">
+    <footer className="border-t border-foreground/5 bg-background/75 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-muted-foreground backdrop-blur-md md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <button
@@ -57,7 +57,7 @@ export function AppFooter({
             title="Jump anywhere (Ctrl/⌘ + J)"
             // The one control in the footer: a quiet filled circle, enough
             // to read as a button beside the plain text without shouting.
-            className="-my-2 flex size-9 items-center justify-center rounded-full bg-white/[0.07] text-foreground/90 transition-colors hover:bg-white/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            className="-my-2 flex size-9 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground/90 transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
             <LayoutGrid className="size-[18px]" />
           </button>

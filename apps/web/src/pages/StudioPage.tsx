@@ -8,6 +8,8 @@ import { getRouteApi } from "@tanstack/react-router";
 import { Building2, Link2 } from "lucide-react";
 import { StashDbStudioDialog } from "@/components/StashDbStudioDialog";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
+import { useLightTheme } from "@/lib/appearance";
+import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { AppShell } from "@/components/AppShell";
 import { AlbumRow } from "@/components/AlbumRow";
@@ -89,6 +91,9 @@ export function StudioPage() {
   });
   const queryClient = useQueryClient();
   const isOwner = useIsOwner();
+  // On a light page the frame behind the name is washed out toward the page
+  // rather than dimmed, and the name is written in the page's colours.
+  const light = useLightTheme();
   // Linking needs a StashDB key; only the owner is ever asked.
   const { data: stashDb } = useQuery({ queryKey: qk.stashDbStatus, queryFn: fetchStashDbStatus, enabled: isOwner });
   const [linking, setLinking] = useState(false);
@@ -117,7 +122,12 @@ export function StudioPage() {
       {/* At least this tall, and taller when its details need the room: on a
           phone the name, counts and buttons outgrow a fixed height and rose
           up under the top bar. */}
-      <section className="relative flex min-h-56 w-full items-end overflow-hidden sm:min-h-72">
+      <section
+        className={cn(
+          "relative flex min-h-56 w-full items-end overflow-hidden sm:min-h-72",
+          !light && "opening-dark keep-dark bg-background text-foreground",
+        )}
+      >
         {backdrop ? (
           <img
             src={backdrop}
@@ -125,7 +135,10 @@ export function StudioPage() {
             // Blurred and dimmed: it's one video's frame standing in for a
             // whole catalogue, so it should read as texture rather than as a
             // claim about what you're looking at.
-            className="absolute inset-0 h-full w-full scale-110 object-cover blur-sm brightness-[0.45]"
+            className={cn(
+              "absolute inset-0 h-full w-full scale-110 object-cover blur-sm",
+              light ? "opacity-35 saturate-50" : "brightness-[0.45]",
+            )}
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-secondary to-background" />
@@ -133,17 +146,27 @@ export function StudioPage() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-background to-transparent" />
 
         <div className="relative flex w-full items-end gap-3 px-4 pb-4 pt-[76px] md:gap-4 md:px-6 md:pb-5">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-black/50 ring-1 ring-white/15 backdrop-blur-sm sm:size-16 md:size-20">
-            <Building2 className="size-6 text-white/80 sm:size-7 md:size-9" />
+          <div
+            className={cn(
+              "flex size-12 shrink-0 items-center justify-center rounded-lg ring-1 backdrop-blur-sm sm:size-16 md:size-20",
+              light ? "bg-card/80 ring-border" : "bg-black/50 ring-white/15",
+            )}
+          >
+            <Building2 className={cn("size-6 sm:size-7 md:size-9", light ? "text-foreground/70" : "text-white/80")} />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5 pb-1">
             <div className="flex items-center gap-3">
-              <h1 className="sensitive truncate text-xl font-bold tracking-tight text-white drop-shadow sm:text-3xl md:text-4xl">
+              <h1
+                className={cn(
+                  "sensitive truncate text-xl font-bold tracking-tight sm:text-3xl md:text-4xl",
+                  light ? "text-foreground" : "text-white drop-shadow",
+                )}
+              >
                 {studio?.name ?? " "}
               </h1>
               {studio && (
                 <FollowButton
-                  tone="overlay"
+                  tone={light ? "default" : "overlay"}
                   followed={studio.followedAt !== null}
                   name={studio.name}
                   onToggle={async (next) => {
@@ -159,8 +182,13 @@ export function StudioPage() {
                   aria-label={studio.stashdbId ? "Linked to StashDB" : "Link to StashDB"}
                   title={studio.stashdbId ? "Linked to StashDB" : "Link to StashDB"}
                   className={
-                    "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 " +
-                    (studio.stashdbId ? "text-primary" : "text-white/70 hover:text-white")
+                    "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors " +
+                    (light ? "hover:bg-foreground/10 " : "hover:bg-white/10 ") +
+                    (studio.stashdbId
+                      ? "text-primary"
+                      : light
+                        ? "text-foreground/70 hover:text-foreground"
+                        : "text-white/70 hover:text-white")
                   }
                 >
                   <Link2 className="size-5" />

@@ -40,7 +40,7 @@ export function AuthBackdrop() {
  */
 export function CinemaPanel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative isolate flex flex-col justify-end overflow-hidden">
+    <div className="keep-dark relative isolate flex flex-col justify-end overflow-hidden text-foreground">
       <CinemaArt className="absolute inset-0 -z-10" />
       {/* Letterbox: a hairline at top and bottom, as on a projected frame. */}
       <span aria-hidden className="absolute inset-x-0 top-6 h-px bg-white/10" />

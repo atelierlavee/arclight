@@ -9,7 +9,7 @@ export function MilestonesTimeline({ data }: { data: Insights }) {
   if (milestones.length === 0) return null;
 
   return (
-    <div className="relative ml-4 border-l border-white/10 pl-8">
+    <div className="relative ml-4 border-l border-foreground/10 pl-8">
       {milestones.map((m, i) => (
         <div key={i} className="relative pb-8 last:pb-0">
           <span className="absolute -left-[calc(2rem+5px)] top-1.5 size-2.5 rounded-full bg-amber-400" />

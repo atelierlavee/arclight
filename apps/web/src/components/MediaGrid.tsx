@@ -902,7 +902,7 @@ export function MediaGrid({
           />
         )}
 
-        {withViewToggle && <div role="group" aria-label="View" className="flex items-center rounded-full bg-foreground/[0.06] p-1 ring-1 ring-white/10">
+        {withViewToggle && <div role="group" aria-label="View" className="flex items-center rounded-full bg-foreground/[0.06] p-1 ring-1 ring-foreground/10">
           {([false, true] as const).map((list) => {
             const Icon = list ? List : LayoutGrid;
             const active = listView === list;
@@ -1105,7 +1105,7 @@ export function MediaGrid({
         {turningPage && (
           <div className="pointer-events-none absolute inset-0 z-30">
             <div className="sticky top-[50vh] flex h-0 justify-center">
-              <span className="flex -translate-y-1/2 items-center gap-2.5 rounded-full bg-card/90 px-4 py-2 text-sm font-semibold text-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur-xl">
+              <span className="flex -translate-y-1/2 items-center gap-2.5 rounded-full bg-card/90 px-4 py-2 text-sm font-semibold text-foreground shadow-2xl ring-1 ring-foreground/10 backdrop-blur-xl">
               <Loader2 className="size-4 animate-spin text-primary" />
               Loading
               </span>

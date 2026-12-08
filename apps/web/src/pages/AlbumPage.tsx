@@ -253,8 +253,8 @@ export function AlbumPage() {
                     className={cn(
                       "aspect-[3/2] w-full rounded-md object-cover ring-1 transition-all",
                       isCover
-                        ? "ring-2 ring-white/70"
-                        : "ring-border group-hover:ring-white/40",
+                        ? "ring-2 ring-foreground/70"
+                        : "ring-border group-hover:ring-foreground/40",
                     )}
                   />
                 </button>

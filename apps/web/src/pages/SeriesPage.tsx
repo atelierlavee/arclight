@@ -118,9 +118,9 @@ function CastLine({ cast }: { cast: NonNullable<SeriesDetail["performers"]> }) {
           );
         })}
       </div>
-      <p className="sensitive text-sm text-zinc-300">
+      <p className="sensitive text-sm text-foreground/80">
         with{" "}
-        <Link to="/performer/$performerId" params={{ performerId: String(lead.id) }} className="font-semibold text-white hover:underline">
+        <Link to="/performer/$performerId" params={{ performerId: String(lead.id) }} className="font-semibold text-foreground hover:underline">
           {lead.name}
         </Link>
         {others > 0 && ` and ${others} ${others === 1 ? "other" : "others"}`}
@@ -162,7 +162,7 @@ function EpisodeCast({ cast }: { cast: { id: number; name: string }[] }) {
           );
         })}
       </span>
-      <span className="sensitive truncate text-[13px] text-zinc-300">
+      <span className="sensitive truncate text-[13px] text-foreground/80">
         {cast.map((performer) => performer.name).join(", ")}
       </span>
     </span>
@@ -202,10 +202,10 @@ function RelatedSeriesRow({ seriesId }: { seriesId: number }) {
                 </span>
               )}
             </span>
-            <span className="sensitive block truncate text-[15px] font-semibold text-zinc-100 group-hover:text-white">
+            <span className="sensitive block truncate text-[15px] font-semibold text-foreground/90 group-hover:text-foreground">
               {entry.name}
             </span>
-            <span className="-mt-1 block text-xs text-zinc-500">
+            <span className="-mt-1 block text-xs text-muted-foreground">
               {entry.episodeCount} {entry.episodeCount === 1 ? "episode" : "episodes"} ·{" "}
               {entry.sharedPerformers > 0
                 ? `${entry.sharedPerformers} shared ${entry.sharedPerformers === 1 ? "performer" : "performers"}`
@@ -271,11 +271,11 @@ function SeriesPoster({ id, coverFile }: { id: number; coverFile: string | null 
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="group/add flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-2xl text-zinc-500 transition-colors hover:text-white disabled:opacity-50"
+          className="group/add flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-2xl text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
         >
           <ImagePlus className="size-7 transition-transform group-hover/add:-translate-y-0.5" />
           <span className="text-sm font-medium">{busy ? "Uploading…" : "Add a cover poster"}</span>
-          <span className="text-xs text-zinc-600">Sits on top of the stack in Stories</span>
+          <span className="text-xs text-muted-foreground/70">Sits on top of the stack in Stories</span>
         </button>
       </div>
     );
@@ -289,7 +289,7 @@ function SeriesPoster({ id, coverFile }: { id: number; coverFile: string | null 
         src={seriesCoverUrl(id, coverFile)}
         alt=""
         className={cn(
-          "sensitive block max-h-[150px] max-w-full rounded-2xl shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/15 transition-opacity",
+          "sensitive block max-h-[150px] max-w-full rounded-2xl shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)] ring-1 ring-foreground/15 transition-opacity",
           busy && "opacity-50",
         )}
       />
@@ -399,7 +399,7 @@ export function SeriesPage() {
         <section className="mx-auto w-full max-w-[1276px] space-y-8 px-4 pb-8 pt-[84px] md:px-12">
           <Link
             to="/series"
-            className="flex w-fit items-center gap-1.5 text-sm font-medium text-zinc-400 transition-colors hover:text-white"
+            className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
             All stories
@@ -411,10 +411,10 @@ export function SeriesPage() {
             <div className="flex min-w-0 flex-[1_1_32rem] flex-col gap-8">
               <div className="min-w-0 flex-1 space-y-4">
                 <div className="space-y-2">
-                  <h1 className="sensitive text-4xl font-black leading-[1.02] tracking-tight text-white text-balance md:text-5xl">
+                  <h1 className="sensitive text-4xl font-black leading-[1.02] tracking-tight text-foreground text-balance md:text-5xl">
                     {data.name}
                   </h1>
-                  <p className="sensitive text-sm font-medium text-zinc-400">
+                  <p className="sensitive text-sm font-medium text-muted-foreground">
                     {[
                       `${all.length} ${all.length === 1 ? "episode" : "episodes"}`,
                       seasonCount > 1 ? `${seasonCount} seasons` : null,
@@ -443,7 +443,7 @@ export function SeriesPage() {
               <div className="space-y-1">
                 <h2 className="text-xl font-bold tracking-[-0.01em]">Episodes</h2>
                 {/* Your progress through the series. */}
-                <p className="text-[13px] text-zinc-500">
+                <p className="text-[13px] text-muted-foreground">
                   {[
                     `${watched} of ${all.length} watched`,
                     watchedSeconds > 60 ? `${formatDuration(Math.round(watchedSeconds))} watched` : null,
@@ -468,8 +468,8 @@ export function SeriesPage() {
                       className={cn(
                         "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                         activeSeason === entry.number
-                          ? "bg-white text-black"
-                          : "bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12] hover:text-white",
+                          ? "bg-foreground text-background"
+                          : "bg-foreground/[0.06] text-foreground/80 hover:bg-foreground/[0.12] hover:text-foreground",
                       )}
                     >
                       Season {entry.number}
@@ -500,7 +500,7 @@ export function SeriesPage() {
                       <button
                         type="button"
                         onClick={() => playFrom(episode, canResume(episode))}
-                        className="group my-2 flex w-full items-center gap-4 rounded-2xl p-3 text-left transition-colors hover:bg-white/[0.04] md:gap-6"
+                        className="group my-2 flex w-full items-center gap-4 rounded-2xl p-3 text-left transition-colors hover:bg-foreground/[0.04] md:gap-6"
                       >
                         {/* The number enormous and hollow, outlined in white
                             like the home page's chapter words, on the
@@ -542,13 +542,13 @@ export function SeriesPage() {
                         </span>
                         </span>
                         <span className="min-w-0 flex-1 space-y-1.5">
-                          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                          <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                             {partLabel(episode, seasonCount)}
                             {episode.releaseDate && ` · ${episode.releaseDate.slice(0, 4)}`}
                           </span>
                           {/* The title, with the Up next pill beside it. */}
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <span className="sensitive truncate text-base font-semibold text-zinc-100 group-hover:text-white md:text-lg">
+                            <span className="sensitive truncate text-base font-semibold text-foreground/90 group-hover:text-foreground md:text-lg">
                               {episode.episodeTitle || episode.title}
                             </span>
                             {isNext && (
@@ -559,7 +559,7 @@ export function SeriesPage() {
                           </span>
                           {/* Its synopsis, three lines at most. */}
                           {episode.description && (
-                            <span className="sensitive line-clamp-3 text-[13px] leading-relaxed text-zinc-400">
+                            <span className="sensitive line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
                               {episode.description}
                             </span>
                           )}
@@ -574,7 +574,7 @@ export function SeriesPage() {
                               <Check className="size-3.5" /> Watched
                             </span>
                           ) : canResume(episode) ? (
-                            <span className="block text-[13px] text-zinc-300">
+                            <span className="block text-[13px] text-foreground/80">
                               {Math.round(progress * 100)}% watched · resume at{" "}
                               {formatTimestamp(episode.lastPositionSeconds ?? 0)}
                             </span>

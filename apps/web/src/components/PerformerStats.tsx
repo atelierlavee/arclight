@@ -56,7 +56,7 @@ export function PerformerStats({ performer }: { performer: PerformerDetail }) {
         <p className="text-sm text-muted-foreground">
           {totals.map(([value, label], index) => (
             <span key={index}>
-              {index > 0 && <span className="mx-2 text-white/25">·</span>}
+              {index > 0 && <span className="mx-2 text-foreground/25">·</span>}
               <span className="font-semibold tabular-nums text-foreground">{value}</span>
               {label && <> {label}</>}
             </span>

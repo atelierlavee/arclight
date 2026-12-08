@@ -87,7 +87,7 @@ export function GalleryStrip({
               type="button"
               onClick={() => setOpenIndex(index)}
               aria-label={`Open image ${index + 1} of ${images.length}`}
-              className="h-56 shrink-0 snap-start overflow-hidden rounded-sm bg-secondary ring-1 ring-white/5 transition-all hover:ring-2 hover:ring-primary md:h-72"
+              className="h-56 shrink-0 snap-start overflow-hidden rounded-sm bg-secondary ring-1 ring-foreground/5 transition-all hover:ring-2 hover:ring-primary md:h-72"
             >
               <img
                 src={thumbnailUrl(image)}

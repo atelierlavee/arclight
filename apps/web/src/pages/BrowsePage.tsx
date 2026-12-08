@@ -46,7 +46,7 @@ function LibrarySearch({ initial }: { initial?: string }) {
           search: (current) => ({ ...current, q: next || undefined, page: undefined }),
         });
       }}
-      className="group flex w-full max-w-md items-center gap-2.5 rounded-full bg-foreground/[0.06] px-4 py-2.5 ring-1 ring-white/10 backdrop-blur transition focus-within:bg-foreground/[0.09] focus-within:ring-primary/60"
+      className="group flex w-full max-w-md items-center gap-2.5 rounded-full bg-foreground/[0.06] px-4 py-2.5 ring-1 ring-foreground/10 backdrop-blur transition focus-within:bg-foreground/[0.09] focus-within:ring-primary/60"
     >
       <Search className="size-4 shrink-0 text-muted-foreground transition-colors group-focus-within:text-primary" />
       <input

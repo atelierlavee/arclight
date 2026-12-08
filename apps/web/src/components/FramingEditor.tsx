@@ -224,7 +224,7 @@ function ClassicFraming({
           step={5}
           value={scale}
           onChange={(e) => setScale(Number(e.target.value))}
-          className="h-1 flex-1 cursor-pointer accent-white"
+          className="h-1 flex-1 cursor-pointer accent-foreground"
         />
         <span className="w-10 shrink-0 text-right tabular-nums">{scale}%</span>
       </label>
@@ -236,7 +236,7 @@ function ClassicFraming({
           type="button"
           onClick={() => onSave({ x: Math.round(draft.x), y: Math.round(draft.y), scale })}
           disabled={saving}
-          className="flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-medium text-black transition-transform hover:scale-[1.03] disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
         >
           <Check className="size-3.5" />
           Save framing
@@ -435,7 +435,7 @@ function FocalFraming({
           step={5}
           value={scale}
           onChange={(e) => setScale(Number(e.target.value))}
-          className="h-1 flex-1 cursor-pointer accent-white"
+          className="h-1 flex-1 cursor-pointer accent-foreground"
         />
         <span className="w-10 shrink-0 text-right tabular-nums">{scale}%</span>
       </label>
@@ -447,7 +447,7 @@ function FocalFraming({
           type="button"
           onClick={() => onSave({ x: focal.x, y: focal.y, scale })}
           disabled={saving}
-          className="flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-medium text-black transition-transform hover:scale-[1.03] disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
         >
           <Check className="size-3.5" />
           Save framing

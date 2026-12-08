@@ -80,7 +80,7 @@ export function ChapterFrames({
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-bold tracking-[-0.01em]">
-        Chapters <span className="ml-1 font-medium tabular-nums text-zinc-500">{markers.length}</span>
+        Chapters <span className="ml-1 font-medium tabular-nums text-muted-foreground">{markers.length}</span>
       </h2>
       {/* One row, scrolled sideways (or with the arrows) when it runs long. */}
       <div className="group/row relative">
@@ -161,15 +161,10 @@ export function ChapterFrames({
                     </span>
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    "truncate text-[13px] font-semibold group-hover:text-white",
-                    active ? "text-white" : "text-zinc-100",
-                  )}
-                >
+                <span className="truncate text-[13px] font-semibold text-foreground">
                   {marker.title}
                 </span>
-                <span className="-mt-1 text-xs tabular-nums text-zinc-500">
+                <span className="-mt-1 text-xs tabular-nums text-muted-foreground">
                   {formatTimestamp(marker.startSeconds)}
                   {length > 0 && ` · ${formatDuration(length)}`}
                 </span>

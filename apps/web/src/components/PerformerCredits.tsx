@@ -66,14 +66,14 @@ export function PerformerCredits({
                 "group inline-flex items-baseline transition-[color,opacity] duration-300 focus-visible:outline-none",
                 TIER_CLASS[tier],
                 lit
-                  ? "text-white"
+                  ? "text-foreground"
                   : dimmed
-                    ? "text-white/15"
+                    ? "text-foreground/15"
                     : performer.isFollowed
                       ? "text-primary/85"
                       : tier === 0
-                        ? "text-white/90"
-                        : "text-white/60",
+                        ? "text-foreground/90"
+                        : "text-foreground/60",
               )}
             >
               {/* The photo opens out in front of the name, at the name's own size. */}

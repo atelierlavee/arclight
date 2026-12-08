@@ -320,7 +320,7 @@ export function MediaCard({
         }}
         className={cn(
           "motion-card group relative w-full shrink-0 rounded-md text-left",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           className,
         )}
       >
@@ -337,7 +337,7 @@ export function MediaCard({
             // column, so a row of mixed shapes reads as a row rather than as
             // tiles that failed to line up.
             "mx-auto w-full",
-            !selectable && "group-hover:ring-white/40",
+            !selectable && "group-hover:ring-foreground/40",
             selected && "ring-2 ring-primary",
             item.missingSince && "opacity-50",
           )}

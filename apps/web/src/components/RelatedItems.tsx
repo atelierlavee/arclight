@@ -137,7 +137,7 @@ function RelatedRows({
               onMouseEnter={() => setHoveredId(item.id)}
               onMouseLeave={() => setHoveredId(null)}
               aria-label={item.title}
-              className="group relative aspect-video w-64 shrink-0 snap-start overflow-hidden rounded-sm bg-secondary text-left ring-1 ring-white/5 transition-all duration-300 hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] hover:ring-primary/60 md:w-[22rem]"
+              className="group relative aspect-video w-64 shrink-0 snap-start overflow-hidden rounded-sm bg-secondary text-left ring-1 ring-foreground/5 transition-all duration-300 hover:shadow-[0_0_30px_-8px_rgba(255,45,149,0.55)] hover:ring-primary/60 md:w-[22rem]"
             >
               <img
                 src={thumbnailUrl(item)}

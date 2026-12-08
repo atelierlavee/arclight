@@ -123,7 +123,7 @@ function MonthStory({
   );
 }
 
-const LEVELS = ["bg-white/[0.06]", "bg-white/25", "bg-white/45", "bg-white/70", "bg-amber-300"];
+const LEVELS = ["bg-foreground/[0.06]", "bg-foreground/25", "bg-foreground/45", "bg-foreground/70", "bg-amber-300"];
 
 /**
  * The last twelve months as separate little calendars, GitHub-style: each
@@ -169,7 +169,7 @@ function DayGrid({ days, today }: { days: Map<string, number>; today: string }) 
                         }`}
                         className={cn(
                           "aspect-square w-full rounded-[3px]",
-                          slot.future ? "ring-1 ring-inset ring-white/[0.06]" : LEVELS[slot.level],
+                          slot.future ? "ring-1 ring-inset ring-foreground/[0.06]" : LEVELS[slot.level],
                           slot.day === today && "ring-1 ring-foreground/70",
                         )}
                       />

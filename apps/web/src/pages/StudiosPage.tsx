@@ -89,7 +89,7 @@ export function StudiosPage() {
               className={cn(
                 "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-colors disabled:opacity-40",
                 followingOnly
-                  ? "bg-white text-black hover:bg-white/90"
+                  ? "bg-foreground text-background hover:bg-foreground/90"
                   : "border border-border text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >

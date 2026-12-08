@@ -113,12 +113,12 @@ export function PerformerCard({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className={cn(
-          "motion-card group relative aspect-[2/3] shrink-0 overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-300 focus-within:ring-2 focus-within:ring-white",
+          "motion-card group relative aspect-[2/3] shrink-0 overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-300 focus-within:ring-2 focus-within:ring-foreground",
           small ? "w-32 sm:w-44" : "w-34 sm:w-[275px]",
           // On the wall the hover is the brand's pink: an edge, and a glow.
           mono
             ? "hover:ring-2 hover:ring-primary/80 hover:shadow-[0_0_40px_-8px_rgba(255,45,149,0.55)]"
-            : "hover:ring-white/40",
+            : "hover:ring-foreground/40",
         )}
       >
         <button

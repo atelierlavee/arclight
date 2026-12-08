@@ -149,7 +149,7 @@ export function HoverPreviewCard({
       }}
       aria-hidden="true"
       className={cn(
-        "fixed z-40 overflow-hidden rounded-lg bg-card shadow-2xl ring-1 ring-white/10",
+        "fixed z-40 overflow-hidden rounded-lg bg-card shadow-2xl ring-1 ring-foreground/10",
         !visible && "pointer-events-none",
       )}
       onMouseLeave={dismiss}
@@ -217,9 +217,9 @@ export function HoverPreviewCard({
             }}
             aria-label="Play"
             tabIndex={-1}
-            className="flex size-9 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105"
+            className="flex size-9 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105"
           >
-            <Play className="size-4 translate-x-px fill-black" />
+            <Play className="size-4 translate-x-px fill-current" />
           </button>
 
           {item.itemType === "video" && (
@@ -230,7 +230,7 @@ export function HoverPreviewCard({
                 aria-label={queued ? "Already in queue" : "Add to queue"}
                 title={queued ? "Already in queue" : "Add to queue"}
                 tabIndex={-1}
-                className="flex size-9 items-center justify-center rounded-full border border-white/40 text-foreground transition-colors hover:border-white disabled:opacity-50"
+                className="flex size-9 items-center justify-center rounded-full border border-foreground/40 text-foreground transition-colors hover:border-foreground disabled:opacity-50"
                 disabled={queued}
               >
                 {queued ? (
@@ -245,7 +245,7 @@ export function HoverPreviewCard({
                 aria-label={queued ? "Already in queue" : "Play next"}
                 title={queued ? "Already in queue" : "Play next"}
                 tabIndex={-1}
-                className="flex size-9 items-center justify-center rounded-full border border-white/40 text-foreground transition-colors hover:border-white disabled:opacity-50"
+                className="flex size-9 items-center justify-center rounded-full border border-foreground/40 text-foreground transition-colors hover:border-foreground disabled:opacity-50"
                 disabled={queued}
               >
                 <ListPlus className="size-4" />
@@ -261,7 +261,7 @@ export function HoverPreviewCard({
             }}
             aria-label="More info"
             tabIndex={-1}
-            className="ml-auto flex size-9 items-center justify-center rounded-full border border-white/40 text-foreground transition-colors hover:border-white"
+            className="ml-auto flex size-9 items-center justify-center rounded-full border border-foreground/40 text-foreground transition-colors hover:border-foreground"
           >
             <ChevronDown className="size-4" />
           </button>
@@ -286,7 +286,9 @@ export function HoverPreviewCard({
           )}
         </div>
 
-        {(item.performers?.length || item.tags?.length) && (
+        {/* A boolean, not the length: `0 || 0` rendered a stray "0" for a
+            video with neither performers nor tags. */}
+        {((item.performers?.length ?? 0) > 0 || (item.tags?.length ?? 0) > 0) && (
           <p className="line-clamp-1 text-xs text-muted-foreground/80">
             {item.performers && item.performers.length > 0
               ? item.performers.map((p) => p.name).join("  •  ")

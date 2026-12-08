@@ -72,7 +72,7 @@ export function SeeMoreTile({
     <div className={className} style={style}>
       <Link
         {...destination}
-        className="group/more flex w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border text-muted-foreground transition-colors hover:border-transparent hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        className="group/more flex w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border text-muted-foreground transition-colors hover:border-transparent hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
         style={{ aspectRatio }}
       >
         <span className="flex size-9 items-center justify-center rounded-full bg-secondary/70 transition-transform group-hover/more:translate-x-0.5">

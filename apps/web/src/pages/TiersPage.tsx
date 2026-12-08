@@ -335,7 +335,7 @@ function TierBoardView({ kind }: { kind: TierKind }) {
       <section
         {...dropProps("pool")}
         onClick={() => selected !== null && place(selected, "pool")}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-background/90 shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-foreground/10 bg-background/90 shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl"
       >
         <div className="mx-auto max-w-7xl px-4 md:px-8">
           <div className="flex items-center gap-4 py-3">
@@ -353,7 +353,7 @@ function TierBoardView({ kind }: { kind: TierKind }) {
               <span className="tabular-nums text-muted-foreground">{board.pool.length}</span>
             </button>
             {drawerOpen && (
-              <label className="ml-auto flex w-full max-w-72 items-center gap-2 border-b border-white/15 pb-1 transition-colors focus-within:border-primary">
+              <label className="ml-auto flex w-full max-w-72 items-center gap-2 border-b border-foreground/15 pb-1 transition-colors focus-within:border-primary">
                 <Search className="size-4 text-muted-foreground" />
                 <input
                   value={filter}
@@ -449,7 +449,7 @@ function Tile({
       className={cn(
         "group/tile animate-fade-up flex cursor-grab flex-col items-center gap-1.5 rounded-xl p-1 outline-none transition-all duration-200 active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-primary hover:-translate-y-0.5",
         kind === "performer" ? (large ? "w-40 md:w-44" : "w-24") : large ? "w-72 md:w-80" : "w-44",
-        selected && "-translate-y-1 bg-white/[0.06] ring-2 ring-primary",
+        selected && "-translate-y-1 bg-foreground/[0.06] ring-2 ring-primary",
         dragging && "opacity-30",
       )}
     >
@@ -470,7 +470,7 @@ function Tile({
             "pointer-events-none ring-1 transition",
             large
               ? "size-36 shadow-[0_0_50px_-10px_rgb(244_63_94/0.7)] ring-2 ring-rose-500/60 md:size-40"
-              : cn("size-20", tint ? "ring-0" : "ring-white/10 group-hover/tile:ring-white/30"),
+              : cn("size-20", tint ? "ring-0" : "ring-foreground/10 group-hover/tile:ring-foreground/30"),
           )}
         />
         </span>
@@ -485,7 +485,7 @@ function Tile({
               ? "shadow-[0_0_50px_-10px_rgb(244_63_94/0.7)] ring-2 ring-rose-500/60"
               : tint
                 ? "ring-0"
-                : "ring-1 ring-white/10 group-hover/tile:ring-white/30",
+                : "ring-1 ring-foreground/10 group-hover/tile:ring-foreground/30",
           )}
           style={!large && tint ? { boxShadow: `0 0 0 2px rgb(${tint} / 0.75), 0 0 18px -4px rgb(${tint} / 0.6)` } : undefined}
         />

@@ -36,7 +36,7 @@ export function BestBitsCard() {
   }
 
   return (
-    <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4 md:p-5">
+    <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-foreground/[0.06] bg-foreground/[0.025] p-4 md:p-5">
       <div className="flex -space-x-6">
         {stills.map((bit) => (
           <img

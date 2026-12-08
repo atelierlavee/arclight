@@ -97,7 +97,11 @@ export function QueuePanel({
               className={cn(
                 "group/row flex items-center gap-2 rounded-md p-2",
                 // Just enough lift to separate a row from the video behind it.
-                side ? "gap-2.5 bg-white/5 hover:bg-white/10" : "bg-background/60",
+                rail
+                  ? "gap-2.5 bg-foreground/5 hover:bg-foreground/10"
+                  : side
+                    ? "gap-2.5 bg-white/5 hover:bg-white/10"
+                    : "bg-background/60",
               )}
             >
               <img

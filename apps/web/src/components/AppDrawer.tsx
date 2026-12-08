@@ -308,7 +308,7 @@ function Launcher({
         <button
           type="button"
           aria-label="Close"
-          className="fixed right-3 top-3 z-10 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground md:right-6 md:top-5"
+          className="fixed right-3 top-3 z-10 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground md:right-6 md:top-5"
         >
           <X className="size-5" />
         </button>

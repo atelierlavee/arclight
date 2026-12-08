@@ -92,7 +92,7 @@ export function FollowButton({
             ? "bg-white text-black hover:bg-white/90"
             : "bg-black/50 text-white ring-1 ring-white/25 backdrop-blur-sm hover:bg-black/70"
           : followed
-            ? "bg-white text-black hover:bg-white/90"
+            ? "bg-foreground text-background hover:bg-foreground/90"
             : "bg-secondary text-foreground hover:bg-accent",
       )}
     >

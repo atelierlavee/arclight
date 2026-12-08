@@ -108,7 +108,7 @@ export function TagEditor({
           className={cn(
             "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors duration-500",
             // Without an accent, the site's quiet chip: a faint fill and edge.
-            !accent && "bg-white/[0.06] text-white/85 ring-1 ring-white/10",
+            !accent && "bg-foreground/[0.06] text-foreground/85 ring-1 ring-foreground/10",
           )}
           style={{
             backgroundColor: accent ? `color-mix(in oklab, ${accent} 18%, transparent)` : undefined,

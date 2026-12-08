@@ -99,7 +99,7 @@ export function PlayerControls({
         // do: wrapped onto two rows on a phone, its box covers the
         // top half of the frame, and the gaps between buttons are
         // where the double-tap-to-skip zones have to be reachable.
-        "pointer-events-none absolute left-4 top-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 transition-opacity duration-300",
+        "pointer-events-none absolute left-4 top-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-white transition-opacity duration-300",
         visible
           ? "opacity-100 [&>*]:pointer-events-auto"
           : "opacity-0",

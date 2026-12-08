@@ -150,7 +150,7 @@ export function FilterMenu({
             aria-label={chips.length > 0 ? `Filters, ${chips.length} on` : "Filters"}
             title="Filters"
             className={cn(
-              "relative flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground ring-1 ring-white/10 transition-colors hover:bg-foreground/[0.1] hover:text-foreground",
+              "relative flex size-9 items-center justify-center rounded-full bg-foreground/[0.06] text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-foreground/[0.1] hover:text-foreground",
               (open || chips.length > 0) && "text-primary ring-primary/50 hover:text-primary",
             )}
           >

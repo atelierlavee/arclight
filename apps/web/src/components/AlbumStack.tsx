@@ -80,7 +80,7 @@ export function AlbumStack({
       {Array.from({ length: sheets }, (_, i) => sheet(i + 1))}
       <div
         style={transitionName(album.coverItemId)}
-        className="relative h-full w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-200 group-hover:ring-white/40"
+        className="relative h-full w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border transition-all duration-200 group-hover:ring-foreground/40"
       >
         {src ? (
           <img
