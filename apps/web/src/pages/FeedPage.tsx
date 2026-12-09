@@ -13,12 +13,14 @@ import { FeedSidebar } from "@/components/FeedSidebar";
 import { FeedBulkPost } from "@/components/feed/FeedBulkPost";
 import { FeedPost, PostSkeleton, type PostHandle } from "@/components/feed/FeedPost";
 import { FeedStories } from "@/components/feed/FeedStories";
+import { FeedTabs } from "@/components/feed/FeedTabs";
+import { ReleasesPage } from "@/pages/ReleasesPage";
 import { NewOnStashDb } from "@/components/feed/NewOnStashDb";
 import { useAppearance } from "@/lib/appearance";
 import { isTypingTarget, openDetails, openWatchPage } from "@/lib/appEvents";
 import { arrivedSince, foldBulkUploads } from "@/lib/feed";
 import { fetchFeed, fetchFollowing, type FeedFilter, type FeedItem } from "@/lib/followingApi";
-import { pkey } from "@/lib/profileStorage";
+import { useLastSeen } from "@/lib/lastSeen";
 import { qk } from "@/lib/queryKeys";
 import { useTileMenu } from "@/lib/tileMenu";
 import { useFollowToggle } from "@/lib/useFollowToggle";
@@ -30,31 +32,6 @@ const LAST_SEEN_KEY = "feed-last-seen";
 const AUTOPLAY_MIN_VISIBLE = 0.6;
 
 /**
- * When this profile last opened the feed, read once per visit; the visit
- * itself then becomes the new "last". Browser storage, so it is per device —
- * a convenience for the "new" marks, nothing depends on it.
- */
-function useLastSeen(): number | null {
-  const [lastSeen] = useState<number | null>(() => {
-    try {
-      const raw = localStorage.getItem(pkey(LAST_SEEN_KEY));
-      const value = raw === null ? NaN : Number(raw);
-      return Number.isFinite(value) ? value : null;
-    } catch {
-      return null;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(pkey(LAST_SEEN_KEY), String(Date.now()));
-    } catch {
-      // Private window or blocked storage: no "new" marks next time, that's all.
-    }
-  }, []);
-  return lastSeen;
-}
-
-/**
  * Everything from who this profile follows, as a social feed: avatars of who
  * you follow across the top, then one column of posts — the video front and
  * centre, the usual actions under it — with a sidebar on wide screens.
@@ -62,6 +39,13 @@ function useLastSeen(): number | null {
  * Keys: J and K move between posts, L favourites, Enter plays.
  */
 export function FeedPage() {
+  const { view } = routeApi.useSearch();
+  // Released: the release calendar, under the same tabs.
+  if (view === "calendar") return <ReleasesPage tabs={<FeedTabs view="calendar" />} />;
+  return <FeedStream />;
+}
+
+function FeedStream() {
   const search = routeApi.useSearch();
   const { order, performerId, studioId } = search;
   const filter: FeedFilter = {
@@ -74,7 +58,7 @@ export function FeedPage() {
     () => void navigate({ to: "/feed", search: { order, performerId, studioId }, replace: true }),
     [navigate, order, performerId, studioId],
   );
-  const lastSeen = useLastSeen();
+  const lastSeen = useLastSeen(LAST_SEEN_KEY);
   const { setFollowed } = useFollowToggle();
 
   const feed = useInfiniteQuery({
@@ -282,6 +266,7 @@ export function FeedPage() {
     >
       <div className="mx-auto flex w-full max-w-[1040px] justify-center gap-8 px-0 pb-4 pt-[72px] sm:px-4 md:pb-6 md:pt-[80px]">
         <div className="w-full min-w-0 max-w-[640px]">
+          <FeedTabs view="feed" className="mb-5" />
           <FeedStories performerId={performerId} studioId={studioId} search={{ order: search.order }} />
           <div className="h-4" />
           <div className="mb-4 px-4 sm:px-0">

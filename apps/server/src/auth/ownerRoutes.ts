@@ -164,7 +164,6 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/achievements/unlock": "per-profile trophies",
   "POST /api/media-items/:id/o": "per-profile O-counter",
   "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
-  "PUT /api/stashdb/releases/:sceneId/dismiss": "dismisses a new release from this profile's own feed",
   "PUT /api/cover": "the cover app's notes, which the decoy and the panic key show; holds nothing of the library",
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
   "PATCH /api/media-items/:id":

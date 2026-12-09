@@ -11,8 +11,8 @@ import { StashDbSceneReel } from "@/components/StashDbSceneReel";
 import { SuggestedPerformers } from "@/components/SuggestedPerformers";
 import { HuntRing } from "@/components/HuntRing";
 import { WantedHunt } from "@/components/WantedHunt";
-import { fetchLibraryWanted, refreshWanted, type LibraryWanted } from "@/lib/missingScenesApi";
-import { dismissRelease, timeAgo } from "@/lib/releasesApi";
+import { fetchLibraryWanted, refreshWanted } from "@/lib/missingScenesApi";
+import { timeAgo } from "@/lib/releasesApi";
 import { useIsOwner } from "@/lib/profile";
 import { qk } from "@/lib/queryKeys";
 
@@ -30,30 +30,6 @@ export function WantedPage() {
   const refresh = useMutation({
     mutationFn: refreshWanted,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: qk.wanted.all }),
-  });
-  const hide = useMutation({
-    mutationFn: dismissRelease,
-    onMutate: (sceneId) =>
-      queryClient.setQueryData<LibraryWanted>(qk.wanted.library, (current) =>
-        current
-          ? {
-              ...current,
-              performers: current.performers
-                .map((group) =>
-                  group.missing.some((scene) => scene.sceneId === sceneId)
-                    ? { ...group, count: group.count - 1, missing: group.missing.filter((scene) => scene.sceneId !== sceneId) }
-                    : group,
-                )
-                .filter((group) => group.count > 0),
-              total: Math.max(0, current.total - 1),
-            }
-          : current,
-      ),
-    onError: () => void queryClient.invalidateQueries({ queryKey: qk.wanted.library }),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.wanted.performers });
-      void queryClient.invalidateQueries({ queryKey: qk.releases });
-    },
   });
 
   const groups = data?.performers ?? [];
@@ -133,8 +109,6 @@ export function WantedPage() {
               </Link>
               <StashDbSceneReel
                 scenes={missing}
-                onHide={(sceneId) => hide.mutate(sceneId)}
-                hideLabel="Hide (have it, or not interested)"
                 size="lg"
               />
             </section>

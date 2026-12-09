@@ -1,11 +1,10 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { fetchPerformerWanted, type PerformerWanted as Wanted } from "@/lib/missingScenesApi";
-import { dismissRelease } from "@/lib/releasesApi";
+import { fetchPerformerWanted } from "@/lib/missingScenesApi";
 import { useIsOwner } from "@/lib/profile";
 import { qk } from "@/lib/queryKeys";
 import { StashDbSceneReel } from "./StashDbSceneReel";
@@ -20,25 +19,11 @@ import { StashDbSceneReel } from "./StashDbSceneReel";
  * section that already says what it is.
  */
 export function PerformerWanted({ performerId, bare = false }: { performerId: number; bare?: boolean }) {
-  const queryClient = useQueryClient();
   const isOwner = useIsOwner();
   const key = qk.wanted.performer(performerId);
   // The first visit can fetch the whole catalogue from StashDB, so it is kept
   // a while rather than asked for again on every return to the page.
   const { data } = useQuery({ queryKey: key, queryFn: () => fetchPerformerWanted(performerId), staleTime: 10 * 60_000 });
-  const hide = useMutation({
-    mutationFn: dismissRelease,
-    onMutate: (sceneId) =>
-      queryClient.setQueryData<Wanted>(key, (current) =>
-        current ? { ...current, missing: current.missing.filter((scene) => scene.sceneId !== sceneId) } : current,
-      ),
-    onError: () => void queryClient.invalidateQueries({ queryKey: key }),
-    // Hidden here is hidden everywhere this profile sees StashDB scenes.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.wanted.library });
-      void queryClient.invalidateQueries({ queryKey: qk.releases });
-    },
-  });
 
   if (!data?.configured) return null;
   if (!data.linked) {
@@ -55,8 +40,6 @@ export function PerformerWanted({ performerId, bare = false }: { performerId: nu
   const reel = (
     <StashDbSceneReel
       scenes={data.missing}
-      onHide={(sceneId) => hide.mutate(sceneId)}
-      hideLabel="Hide (have it, or not interested)"
       bleed={!bare}
       grid={bare}
     />

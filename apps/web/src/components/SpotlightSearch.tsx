@@ -5,14 +5,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   Aperture,
-  Bookmark,
+  BarChart3,
+  BookOpen,
   Clapperboard,
   Clock,
   EyeOff,
+  Flame,
   Focus,
   Heart,
   Home,
+  Images,
+  Inbox,
   Library,
+  ListVideo,
+  Lock,
+  Newspaper,
+  Search as SearchIcon2,
+  Tag,
+  TriangleAlert,
+  Trophy,
   Palette,
   Play,
   RefreshCw,
@@ -67,6 +78,10 @@ type CommandItem = {
   label: string;
   group: "Actions" | "Navigate";
   shortcut?: string;
+  /** More words it answers to, besides its label. */
+  keywords?: string;
+  /** Only found by typing: kept out of the opening list so it stays short. */
+  more?: boolean;
   icon: LucideIcon;
   run: () => void;
 };
@@ -209,11 +224,12 @@ export function SpotlightSearch() {
         run: () => void navigate({ to: "/studios" }),
       },
       {
-        id: "collections",
-        label: "Collections",
+        id: "feed",
+        label: "Feed",
         group: "Navigate",
-        icon: Bookmark,
-        run: () => void navigate({ to: "/browse", search: {} }),
+        icon: Newspaper,
+        keywords: "new following follow release released calendar coming out",
+        run: () => void navigate({ to: "/feed" }),
       },
       {
         id: "settings",
@@ -222,6 +238,50 @@ export function SpotlightSearch() {
         icon: Settings,
         run: () => void navigate({ to: "/settings" }),
       },
+      // Every other place in the app, found by typing its name: what the
+      // launcher used to list.
+      ...(
+        [
+          { id: "albums", label: "Albums", icon: Images, keywords: "photos pictures", link: { to: "/albums" } },
+          { id: "series", label: "Series", icon: ListVideo, keywords: "episodes", link: { to: "/series" } },
+          { id: "tags", label: "Tags", icon: Tag, keywords: "categories moods", link: { to: "/tags" } },
+          { id: "wanted", label: "Wanted", icon: SearchIcon2, keywords: "missing stashdb scenes don't have collect hunt", link: { to: "/wanted" } },
+          { id: "stats", label: "Your stats", icon: BarChart3, keywords: "statistics numbers wrapped", link: { to: "/stats" } },
+          { id: "diary", label: "Sin Journal", icon: Flame, keywords: "diary activity history log", link: { to: "/diary" } },
+          { id: "tiers", label: "Tier list", icon: Trophy, keywords: "ranking", link: { to: "/tiers" } },
+          { id: "vault", label: "Vault", icon: Lock, keywords: "hidden private", link: { to: "/vault" } },
+          { id: "guide", label: "Guide", icon: BookOpen, keywords: "help shortcuts keyboard keys how", link: { to: "/guide" } },
+          { id: "settings-personal", label: "Personal settings", icon: Settings, keywords: "account profile password", link: { to: "/settings", search: { tab: "personal" } } },
+          { id: "settings-disguise", label: "Disguise", icon: Shield, keywords: "decoy panic hide lock cover fake", link: { to: "/settings", search: { tab: "disguise" } } },
+        ] as const
+      ).map(({ id, label, icon, keywords, link }): CommandItem => ({
+        id,
+        label,
+        group: "Navigate",
+        icon,
+        keywords,
+        more: true,
+        run: () => void navigate(link),
+      })),
+      ...(isOwner
+        ? (
+            [
+              { id: "inbox", label: "Inbox", icon: Inbox, keywords: "new files organise", link: { to: "/inbox" } },
+              { id: "missing", label: "Missing files", icon: TriangleAlert, keywords: "health broken", link: { to: "/missing" } },
+              { id: "settings-library", label: "Library settings", icon: Settings, keywords: "folders health", link: { to: "/settings", search: { tab: "library" } } },
+              { id: "settings-backup", label: "Backup & data", icon: Settings, keywords: "restore export", link: { to: "/settings", search: { tab: "backup" } } },
+              { id: "settings-network", label: "Network", icon: Settings, keywords: "lan remote", link: { to: "/settings", search: { tab: "network" } } },
+            ] as const
+          ).map(({ id, label, icon, keywords, link }): CommandItem => ({
+            id,
+            label,
+            group: "Navigate",
+            icon,
+            keywords,
+            more: true,
+            run: () => void navigate(link),
+          }))
+        : []),
     ] satisfies CommandItem[]).filter((command) => isOwner || command.id !== "scan"),
     [actions, navigate, toast, isOwner],
   );
@@ -260,11 +320,12 @@ export function SpotlightSearch() {
     }
   }, [open]);
 
-  const visibleCommands = value.trim()
+  const needle = value.trim().toLowerCase();
+  const visibleCommands = needle
     ? commands.filter((command) =>
-        command.label.toLowerCase().includes(value.trim().toLowerCase()),
+        `${command.label} ${command.keywords ?? ""}`.toLowerCase().includes(needle),
       )
-    : commands;
+    : commands.filter((command) => !command.more);
   const entries = value.trim() ? rows : [];
   const totalEntries = visibleCommands.length + entries.length;
 

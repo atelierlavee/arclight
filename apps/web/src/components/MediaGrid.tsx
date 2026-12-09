@@ -1240,8 +1240,8 @@ function useStickyPanel(node: HTMLDivElement | null) {
     const update = () => {
       frame = 0;
       node.style.top = `${Math.max(stickAt, restingTop - window.scrollY)}px`;
-      // The footer sits at the end of the page; as it scrolls into view the
-      // panel's foot rises with it rather than covering it.
+      // The footer is pinned to the bottom of the window, so the panel's foot
+      // stops just above it, at the same place however far you scroll.
       const footer = document.querySelector<HTMLElement>("[data-app-footer]");
       const footerTop = footer ? footer.getBoundingClientRect().top : Infinity;
       node.style.bottom = `${Math.max(24, window.innerHeight - footerTop + 24)}px`;

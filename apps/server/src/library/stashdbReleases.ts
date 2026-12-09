@@ -8,7 +8,6 @@ import {
   mediaItems,
   performers,
   profilePerformerState,
-  profileReleaseDismissals,
   profileStudioState,
   stashdbReleases,
   stashdbScenes,
@@ -24,7 +23,7 @@ import { fetchRecentScenes, getStashDbKey, type StashDbRelease } from "../metada
  * performer and studio that is linked to StashDB are fetched and kept in
  * stashdb_releases. Only StashDB ids are sent, never anything about the
  * library. The feed then shows each profile the ones from who *it* follows,
- * minus scenes already in the library and ones it dismissed.
+ * minus scenes already in the library.
  */
 
 const CHECKED_KEY = "stashdbReleasesCheckedAt";
@@ -118,7 +117,7 @@ export async function lastChecked(): Promise<string | null> {
   return typeof row?.value === "string" ? row.value : null;
 }
 
-/** One profile's new releases: from who it follows, not in the library, not dismissed. */
+/** One profile's new releases: from who it follows, not in the library. */
 export async function releasesFor(profileId: number) {
   const followedPerformers = await db
     .select({ id: performers.id, name: performers.name, stashdbId: performers.stashdbId })
@@ -156,7 +155,6 @@ export async function releasesFor(profileId: number) {
         sql`(${fromFollowed})`,
         sql`${stashdbReleases.date} >= ${daysAgo(RECENT_DAYS)}`,
         sql`not exists (select 1 from ${mediaItems} where ${mediaItems.stashdbSceneId} = ${stashdbReleases.sceneId})`,
-        sql`not exists (select 1 from ${profileReleaseDismissals} d where d.profile_id = ${profileId} and d.scene_id = ${stashdbReleases.sceneId})`,
       ),
     )
     .orderBy(desc(stashdbReleases.date))
@@ -174,10 +172,6 @@ export async function releasesFor(profileId: number) {
     })),
     unlinked,
   };
-}
-
-export async function dismissRelease(profileId: number, sceneId: string): Promise<void> {
-  await db.insert(profileReleaseDismissals).values({ profileId, sceneId }).onConflictDoNothing();
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

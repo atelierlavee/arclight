@@ -58,7 +58,14 @@ export async function fetchWantedSummary(): Promise<WantedSummary> {
 }
 
 /** A release from who this profile follows, on the calendar. */
-export type CalendarScene = WantedScene & { date: string; owned: boolean };
+export type CalendarScene = WantedScene & {
+  date: string;
+  owned: boolean;
+  /** When the daily release check first found it; null for older catalogue scenes. */
+  foundAt: string | null;
+  /** Who it is on the calendar for: the followed performers in it, and its studio if that is followed. */
+  sources: string[];
+};
 
 export type Calendar = {
   configured: boolean;

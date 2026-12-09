@@ -1,8 +1,6 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { AppShell } from "@/components/AppShell";
-import { PageBody } from "@/components/PageBody";
 import { DISCREET_SHORTCUT, SEARCH_SHORTCUT } from "@/lib/appearance";
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -45,25 +43,26 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /**
- * Every keyboard shortcut in the app, in one place.
+ * Every keyboard shortcut in the app, in one place: the last section of
+ * the Guide, which /help now opens on.
  *
  * Worth a page of its own because two of them have no button at all — the
  * appearance panel lost its header icon, and discreet mode is meant to be
  * reachable without looking. A shortcut nobody can find is the same as no
  * shortcut.
  */
-export function HelpPage() {
+export function ShortcutList() {
   return (
-    <AppShell title="Keyboard shortcuts" subtitle="Everything the keyboard does in this app.">
-      <PageBody width="reading" className="space-y-8">
+    <div className="space-y-8 text-left">
         <Group title="Anywhere">
           <Row keys={[DISCREET_SHORTCUT]}>
             Discreet mode on or off — blurs every image immediately. Turning it on is instant;
             turning it off asks for your privacy password, if you've set one.
           </Row>
           <Row keys={[SEARCH_SHORTCUT]}>
-            Search from anywhere — performers, studios and titles, with results as you type.
-            Arrow keys move through them, Enter opens the highlighted one.
+            Search and jump from anywhere: performers, studios and titles as you type, and every
+            page, action and setting by name. Arrow keys move through them, Enter opens the
+            highlighted one.
           </Row>
           <Row keys={["Esc"]}>
             Close whatever is open — the appearance panel, a video, the photo viewer, a menu.
@@ -175,7 +174,6 @@ export function HelpPage() {
           work regardless — the moment you need discreet mode isn't the moment to discover the
           cursor was in the search box.
         </p>
-      </PageBody>
-    </AppShell>
+    </div>
   );
 }

@@ -54,7 +54,7 @@ beforeEach(async () => {
     scene(2, "Same Day Different Name", "2023-03-03"),
     scene(3, "A Long Evening In Prague", "2022-02-02"),
     scene(4, "Truly Missing Scene", "2021-01-01"),
-    scene(5, "Hidden By Me", "2020-01-01"),
+    scene(5, "Also Missing", "2020-01-01"),
     // A studio with nothing here: not suggested.
     scene(6, "Somewhere You Don't Collect", "2019-01-01", "Elsewhere"),
   ];
@@ -107,12 +107,11 @@ describe("scenes you don't have", () => {
   it("lists a performer's StashDB scenes minus the ones you have, by id, date or title", async () => {
     const performer = await linkedCaprice();
     await ownSome(performer);
-    await app.inject({ method: "PUT", url: `/api/stashdb/releases/${sceneId(5)}/dismiss`, headers: { cookie } });
 
     const body = (await forPerformer(performer)).json();
     expect(body).toMatchObject({ configured: true, linked: true, total: 6 });
     expect(body.checkedAt).not.toBeNull();
-    expect(titles(body.missing)).toEqual(["Truly Missing Scene"]);
+    expect(titles(body.missing)).toEqual(["Truly Missing Scene", "Also Missing"]);
     // The three ownSome adds: by StashDB id, by date, by file name.
     expect(body.owned).toBe(3);
     expect(body.missing[0]).toMatchObject({

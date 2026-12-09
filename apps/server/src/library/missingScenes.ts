@@ -10,7 +10,6 @@ import {
   mediaItems,
   performers,
   profilePerformerState,
-  profileReleaseDismissals,
   stashdbCatalogueChecks,
   stashdbScenes,
   studios,
@@ -297,7 +296,6 @@ async function missingByPerformer(
     .where(
       and(
         sql`${stashdbScenes.performerStashdbIds} ?| array[${sql.join(stashdbIds.map((id) => sql`${id}`), sql`, `)}]::text[]`,
-        sql`not exists (select 1 from ${profileReleaseDismissals} d where d.profile_id = ${profileId} and d.scene_id = ${stashdbScenes.sceneId})`,
       ),
     )
     .orderBy(sql`${stashdbScenes.date} desc nulls last`, stashdbScenes.sceneId);

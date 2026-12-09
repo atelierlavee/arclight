@@ -106,6 +106,9 @@ describe("release calendar", () => {
       ["Coming Soon", false],
       ["Just Out", true],
     ]);
+    expect(body.scenes[0].sources).toEqual(["Little Caprice"]);
+    // Catalogue scenes weren't found by the daily check, so none is "new".
+    expect(body.scenes.every((s: { foundAt: string | null }) => s.foundAt === null)).toBe(true);
   });
 
   it("includes new releases of studios you follow", async () => {
@@ -121,7 +124,12 @@ describe("release calendar", () => {
       performerStashdbIds: [JIA],
       performerNames: ["Jia Lissa"],
     });
-    expect((await get("/api/stashdb/calendar")).scenes.map((s: { title: string }) => s.title)).toEqual(["Raw One"]);
+    const { scenes } = await get("/api/stashdb/calendar");
+    expect(scenes.map((s: { title: string }) => s.title)).toEqual(["Raw One"]);
+    // Followed for its studio, not for Jia, so only the studio is its source.
+    expect(scenes[0].sources).toEqual(["Blacked Raw"]);
+    // Found by the daily check: it carries when, for the "new" marks.
+    expect(Number.isNaN(Date.parse(scenes[0].foundAt))).toBe(false);
   });
 
   it("is each profile's own", async () => {

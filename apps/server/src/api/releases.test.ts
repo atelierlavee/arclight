@@ -87,12 +87,11 @@ describe("new releases from who you follow", () => {
     expect(body.checkedAt).not.toBeNull();
   });
 
-  it("leaves out scenes already in the library, and ones you dismissed", async () => {
+  it("leaves out scenes already in the library", async () => {
     await follow();
     await check();
     await makeItem(libraryId, { title: "Have it", stashdbSceneId: sceneId(1) });
-    await app.inject({ method: "PUT", url: `/api/stashdb/releases/${sceneId(2)}/dismiss`, headers: { cookie } });
-    expect((await releases()).releases.map((r: { title: string }) => r.title)).toEqual(["Scene 4"]);
+    expect((await releases()).releases.map((r: { title: string }) => r.title)).toEqual(["Scene 4", "Scene 2"]);
   });
 
   it("shows each profile only who it follows", async () => {

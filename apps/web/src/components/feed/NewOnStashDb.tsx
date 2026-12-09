@@ -6,13 +6,13 @@ import { Link } from "@tanstack/react-router";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useProfile } from "@/lib/profile";
 import { qk } from "@/lib/queryKeys";
-import { checkReleases, dismissRelease, fetchReleases, timeAgo } from "@/lib/releasesApi";
+import { checkReleases, fetchReleases, timeAgo } from "@/lib/releasesApi";
 import { StashDbSceneReel } from "../StashDbSceneReel";
 
 /**
  * New scenes on StashDB from who you follow, that aren't in your library.
  * Checked once a day on the server; the owner can check now. Each opens on
- * StashDB, and can be dismissed from this profile's feed.
+ * StashDB.
  */
 export function NewOnStashDb() {
   const queryClient = useQueryClient();
@@ -20,16 +20,6 @@ export function NewOnStashDb() {
   const { data } = useQuery({ queryKey: qk.releases, queryFn: fetchReleases, staleTime: 5 * 60_000 });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: qk.releases });
   const check = useMutation({ mutationFn: checkReleases, onSuccess: refresh });
-  const dismiss = useMutation({
-    mutationFn: dismissRelease,
-    onMutate: (sceneId) =>
-      queryClient.setQueryData<typeof data>(qk.releases, (current) =>
-        current ? { ...current, releases: current.releases.filter((r) => r.sceneId !== sceneId) } : current,
-      ),
-    onError: refresh,
-    // Dismissed here is hidden from the scenes you don't have, too.
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.wanted.all }),
-  });
 
   if (!data?.configured) return null;
   const { releases, unlinked, checkedAt } = data;
@@ -59,7 +49,7 @@ export function NewOnStashDb() {
         </div>
       </div>
 
-      {releases.length > 0 && <StashDbSceneReel scenes={releases} onHide={(sceneId) => dismiss.mutate(sceneId)} />}
+      {releases.length > 0 && <StashDbSceneReel scenes={releases} />}
 
       {unlinked.length > 0 && (
         <p className="text-xs text-muted-foreground">

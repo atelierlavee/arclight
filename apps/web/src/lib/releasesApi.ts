@@ -32,11 +32,6 @@ export async function checkReleases(): Promise<{ checked: number; found: number 
   return res.json();
 }
 
-export async function dismissRelease(sceneId: string): Promise<void> {
-  const res = await fetch(`/api/stashdb/releases/${encodeURIComponent(sceneId)}/dismiss`, { method: "PUT" });
-  if (!res.ok) throw new Error(`Could not dismiss: ${res.status}`);
-}
-
 /** "3 h ago": how long since StashDB was last checked. */
 export function timeAgo(iso: string): string {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);

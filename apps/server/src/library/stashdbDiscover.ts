@@ -6,7 +6,6 @@ import { db } from "../db/client.js";
 import {
   performers,
   profilePerformerState,
-  profileReleaseDismissals,
   profileStudioState,
   stashdbReleases,
   stashdbScenes,
@@ -29,9 +28,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const anyOf = (ids: string[]) => sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::text[]`;
 
-/** How far back the calendar goes. */
-const CALENDAR_DAYS = 60;
-const CALENDAR_LIMIT = 300;
+/** How far back the calendar goes: six months, and the rest of the month it starts in. */
+const CALENDAR_DAYS = 186;
+const CALENDAR_LIMIT = 600;
 
 export type CalendarScene = {
   sceneId: string;
@@ -43,6 +42,10 @@ export type CalendarScene = {
   performers: string[];
   /** Already in the library, as Wanted decides it. */
   owned: boolean;
+  /** When the daily release check first found it, for "new since you looked"; null for older catalogue scenes. */
+  foundAt: string | null;
+  /** Who it is on the calendar for: the followed performers in it, and its studio if that is followed. */
+  sources: string[];
 };
 
 /** The StashDB ids of the studios this profile follows (that are linked). */
@@ -62,13 +65,15 @@ async function followedStudioIds(profileId: number): Promise<string[]> {
 }
 
 /**
- * Releases from who this profile follows, performers and studios, from two
+ * Releases from who this profile follows, performers and studios, from six
  * months ago to as far ahead as StashDB lists, newest first. Scenes you have
  * are kept and marked, unlike Wanted: this is what came out, not a shopping
- * list. Ones this profile hid are left out.
+ * list.
  */
 export async function calendarFor(profileId: number): Promise<{ following: boolean; scenes: CalendarScene[] }> {
-  const performerIds = (await followedPerformers(profileId)).map((p) => p.stashdbId!);
+  const followed = await followedPerformers(profileId);
+  const performerIds = followed.map((p) => p.stashdbId!);
+  const performerNames = new Map(followed.map((p) => [p.stashdbId!, p.name]));
   const studioIds = await followedStudioIds(profileId);
   if (performerIds.length === 0 && studioIds.length === 0) return { following: false, scenes: [] };
 
@@ -83,11 +88,14 @@ export async function calendarFor(profileId: number): Promise<{ following: boole
         ],
         sql` or `,
       )})`,
-      sql`not exists (select 1 from ${profileReleaseDismissals} d where d.profile_id = ${profileId} and d.scene_id = ${table.sceneId})`,
     );
 
   const rows = new Map<string, typeof stashdbScenes.$inferSelect | typeof stashdbReleases.$inferSelect>();
-  for (const row of await db.select().from(stashdbReleases).where(fromFollowed(stashdbReleases))) rows.set(row.sceneId, row);
+  const foundAt = new Map<string, Date>();
+  for (const row of await db.select().from(stashdbReleases).where(fromFollowed(stashdbReleases))) {
+    rows.set(row.sceneId, row);
+    foundAt.set(row.sceneId, row.foundAt);
+  }
   for (const row of await db.select().from(stashdbScenes).where(fromFollowed(stashdbScenes))) rows.set(row.sceneId, row);
 
   const scenes = [...rows.values()]
@@ -106,6 +114,13 @@ export async function calendarFor(profileId: number): Promise<{ following: boole
       studio: row.studioName,
       performers: row.performerNames,
       owned: owned(row),
+      foundAt: foundAt.get(row.sceneId)?.toISOString() ?? null,
+      sources: [
+        ...new Set([
+          ...row.performerStashdbIds.flatMap((id) => performerNames.get(id) ?? []),
+          ...(row.studioStashdbId && row.studioName && studioIds.includes(row.studioStashdbId) ? [row.studioName] : []),
+        ]),
+      ],
     })),
   };
 }

@@ -12,18 +12,15 @@ import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { AlbumPage } from "@/pages/AlbumPage";
 import { AlbumsPage } from "@/pages/AlbumsPage";
 import { BrowsePage } from "@/pages/BrowsePage";
-import { HelpPage } from "@/pages/HelpPage";
 import { GuidePage } from "@/pages/GuidePage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { FeedPage } from "./pages/FeedPage";
 import { TiersPage } from "./pages/TiersPage";
-import { TasteMapPage } from "./pages/TasteMapPage";
 import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
 import { VaultPage } from "@/pages/VaultPage";
 import { MissingPage } from "@/pages/MissingPage";
 import { WantedPage } from "@/pages/WantedPage";
-import { ReleasesPage } from "@/pages/ReleasesPage";
 import { PerformerPage } from "@/pages/PerformerPage";
 import { PerformersPage } from "@/pages/PerformersPage";
 import { StudioPage } from "@/pages/StudioPage";
@@ -256,17 +253,22 @@ const wantedRoute = createRoute({
   component: WantedPage,
 });
 
-// The release calendar: StashDB releases from who you follow, by day.
+// The release calendar is Feed's "Released" tab now; old links land there.
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/releases",
-  component: ReleasesPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/feed", search: { view: "calendar" } });
+  },
 });
 
 const helpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/help",
-  component: HelpPage,
+  // The shortcuts are the Guide's last section now; old links land there.
+  beforeLoad: () => {
+    throw redirect({ to: "/guide", hash: "shortcuts" });
+  },
 });
 
 const guideRoute = createRoute({
@@ -305,7 +307,7 @@ const feedRoute = createRoute({
   // sorts by arrival instead of release.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { order?: "added"; performerId?: number; studioId?: number; manage?: true } => {
+  ): { order?: "added"; performerId?: number; studioId?: number; manage?: true; view?: "calendar" } => {
     const id = (value: unknown) => {
       const n = Number(value);
       return Number.isInteger(n) && n > 0 ? n : undefined;
@@ -316,6 +318,8 @@ const feedRoute = createRoute({
       studioId: id(search.studioId),
       // The Following panel, open over the feed.
       manage: search.manage === true || search.manage === "true" ? true : undefined,
+      // The release calendar, as Feed's second tab.
+      view: search.view === "calendar" ? "calendar" : undefined,
     };
   },
   component: FeedPage,
@@ -333,12 +337,6 @@ const tiersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tiers",
   component: TiersPage,
-});
-
-const tasteRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/taste",
-  component: TasteMapPage,
 });
 
 const accountRoute = createRoute({
@@ -377,7 +375,6 @@ const routeTree = rootRoute.addChildren([
   feedRoute,
   diaryRoute,
   tiersRoute,
-  tasteRoute,
 ]);
 
 export const router = createRouter({

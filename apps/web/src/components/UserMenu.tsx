@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, Lock, LogOut, Orbit, Settings, Trophy } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, Lock, LogOut, Settings, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -18,7 +18,6 @@ const YOU_LINKS = [
   { to: "/stats", label: "Your stats", icon: BarChart3 },
   { to: "/diary", label: "Sin Journal", icon: Flame },
   { to: "/tiers", label: "Tier list", icon: Trophy },
-  { to: "/taste", label: "Taste map", icon: Orbit },
 ] as const;
 
 /**

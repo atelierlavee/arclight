@@ -29,7 +29,6 @@ import { MediaPlayer } from "./MediaPlayer";
 import { ShellContext, type PageHeader } from "./shellContext";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationCenter } from "./NotificationCenter";
-import { AppDrawer } from "./AppDrawer";
 import { CardShortcutProvider } from "@/lib/cardShortcuts";
 import type { PlayItemDetail } from "@/lib/appEvents";
 import { useAchievementWatcher } from "@/lib/useAchievementWatcher";
@@ -152,7 +151,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const [focusMode, setFocusMode] = useState(false);
   // The app drawer: every page and action, full screen. Not the phone menu
   // above, which is `drawerRequested`.
-  const [appDrawerOpen, setAppDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
   // Keying the main region on the path re-runs its entry animation on every
   // navigation, so pages fade in rather than snapping into place.
@@ -168,7 +166,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   if (seenPathname !== pathname) {
     setSeenPathname(pathname);
     setDrawerRequested(false);
-    setAppDrawerOpen(false);
     if (!miniPlayer) {
       setPlayingId(null);
       setResumePlayer(false);
@@ -230,11 +227,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
         return;
-      if (event.code === "KeyJ") {
-        event.preventDefault();
-        setAppDrawerOpen((open) => !open);
-        return;
-      }
       if (event.code !== "KeyF") return;
       event.preventDefault();
       setFocusMode((active) => !active);
@@ -438,14 +430,14 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <CardShortcutProvider>{children}</CardShortcutProvider>
           </main>
 
-          {/* At the end of the page, after the content, rather than pinned to
-              the bottom of the screen. */}
-          <div data-app-footer className="cinema-hide focus-hide mt-auto">
+          {/* Always in view: sticky to the bottom of the window. It still
+              takes its own room at the end of the page, so nothing scrolls
+              out from under it at the bottom. */}
+          <div data-app-footer className="cinema-hide focus-hide sticky bottom-0 z-30 mt-auto">
             <AppFooter
               nowPlayingId={nowPlayingId}
               onOpenNowPlaying={expandPlayer}
-              onOpenLauncher={() => setAppDrawerOpen(true)}
-              launcherOpen={appDrawerOpen}
+              onOpenLauncher={openSpotlight}
             />
           </div>
         </div>
@@ -467,12 +459,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           />
         )}
 
-        <AppDrawer
-          open={appDrawerOpen}
-          onClose={() => setAppDrawerOpen(false)}
-          nowPlayingId={nowPlayingId}
-          onOpenNowPlaying={expandPlayer}
-        />
         <Screensaver />
         <DiscreetUnlockDialog />
         <PrivacyUnlockPrompt />

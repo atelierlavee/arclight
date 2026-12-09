@@ -1,27 +1,23 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { Release } from "@/lib/releasesApi";
 import { cn } from "@/lib/utils";
 
 /**
  * A sideways reel of StashDB scenes: the still, the title, and when, where
  * and who underneath, each opening on StashDB. The stills are StashDB's own,
- * hotlinked without a referrer. Each can be hidden from this profile.
+ * hotlinked without a referrer.
  */
 export function StashDbSceneReel({
   scenes,
-  onHide,
-  hideLabel = "Dismiss",
   size = "sm",
   bleed = false,
   grid = false,
 }: {
   /** `owned` marks one already in the library (the calendar shows those too). */
   scenes: (Release & { owned?: boolean })[];
-  onHide: (sceneId: string) => void;
-  hideLabel?: string;
   /** "lg" for a page about these scenes; "sm" for a row among other things. */
   size?: "sm" | "lg";
   /** Run to the window's edges, for a full-bleed page. */
@@ -77,15 +73,6 @@ export function StashDbSceneReel({
               {[scene.date, scene.studio, scene.performers.join(", ")].filter(Boolean).join(" · ")}
             </span>
           </a>
-          <button
-            type="button"
-            onClick={() => onHide(scene.sceneId)}
-            aria-label={`${hideLabel} ${scene.title ?? "this scene"}`}
-            title={hideLabel}
-            className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover/release:opacity-100 pointer-coarse:opacity-100"
-          >
-            <X className="size-3.5" />
-          </button>
         </li>
       ))}
     </ol>

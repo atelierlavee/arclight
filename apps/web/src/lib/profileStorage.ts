@@ -31,6 +31,7 @@ export const PROFILE_LOCAL_KEYS = [
   "saved-searches",
   "dismissed-notifications",
   "feed-last-seen",
+  "released-last-seen",
   "dismissed-hints",
 ] as const;
 

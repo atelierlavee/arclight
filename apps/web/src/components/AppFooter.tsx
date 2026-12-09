@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useState } from "react";
-import { Clapperboard, Film, LayoutGrid, HardDrive, Moon, Sun, Sunrise, Sunset, type LucideIcon } from "lucide-react";
+import { Film, LayoutGrid, HardDrive, Moon, Sun, Sunrise, Sunset, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchItem } from "@/lib/mediaItemApi";
@@ -13,14 +13,12 @@ export function AppFooter({
   nowPlayingId,
   onOpenNowPlaying,
   onOpenLauncher,
-  launcherOpen,
 }: {
   /** The mini player's video, or null when nothing is playing in it. */
   nowPlayingId: number | null;
   onOpenNowPlaying: () => void;
-  /** Opens the launcher: every page, action and setting behind one search. */
+  /** Opens the ⌘K palette: search, every page, action and setting. */
   onOpenLauncher: () => void;
-  launcherOpen: boolean;
 }) {
   // The player already loaded this, so it comes from cache.
   const { data: nowPlaying } = useQuery({
@@ -52,19 +50,14 @@ export function AppFooter({
           <button
             type="button"
             onClick={onOpenLauncher}
-            aria-label="Jump anywhere"
-            aria-expanded={launcherOpen}
-            title="Jump anywhere (Ctrl/⌘ + J)"
+            aria-label="Search and jump anywhere"
+            title="Search and jump anywhere (Ctrl/⌘ + K)"
             // The one control in the footer: a quiet filled circle, enough
             // to read as a button beside the plain text without shouting.
             className="-my-2 flex size-9 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground/90 transition-colors hover:bg-foreground/15 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
           >
             <LayoutGrid className="size-[18px]" />
           </button>
-          <span className="flex items-center gap-2 font-medium text-foreground/80">
-            <Clapperboard className="size-3.5" />
-            Arc Light
-          </span>
           {/* Two shortcuts have no button anywhere — this is how you'd find
               out they exist at all. Padded out to a usable tap target, and
               pulled back in by the same amount so the row keeps its height. */}
@@ -75,7 +68,8 @@ export function AppFooter({
             Guide
           </Link>
           <Link
-            to="/help"
+            to="/guide"
+            hash="shortcuts"
             className="-my-1.5 py-1.5 transition-colors hover:text-foreground"
           >
             Shortcuts

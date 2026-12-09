@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { ShortcutList } from "@/components/ShortcutList";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
@@ -235,10 +236,10 @@ const SECTIONS: Section[] = [
         <Points
           items={[
             ["Performers", <>Profiles, photos, a career timeline and everyone they've worked with. Find them on <To to="/performers">Performers</To>.</>],
-            ["Following", <>Follow performers and studios from their pages. <To to="/following">Following</To> lists them and suggests more from what you watch.</>],
+            ["Following", <>Follow performers and studios from their pages. <strong>Manage</strong> on <To to="/feed">Feed</To> lists them and suggests more from what you watch.</>],
             ["Feed", <>New videos from who you follow, as one stream to scroll. See <To to="/feed">Feed</To>.</>],
             ["Wanted", <>Scenes on StashDB from performers you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
-            ["Releases", <>A calendar of releases from who you follow, two months back and two ahead, with the ones you already have greyed out. See <To to="/releases">Releases</To>.</>],
+            ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
           ]}
         />
@@ -333,8 +334,11 @@ const SECTIONS: Section[] = [
           ]}
         />
         <P>
-          Every shortcut, in grids, the player, photos and the feed, is on{" "}
-          <To to="/help">Keyboard shortcuts</To>.
+          Every shortcut, in grids, the player, photos and the feed, is{" "}
+          <a href="#shortcuts" className="font-semibold text-primary underline-offset-4 hover:underline">
+            at the end of this guide
+          </a>
+          .
         </P>
       </>
     ),
@@ -473,6 +477,16 @@ export function GuidePage() {
             );
           })}
         </ol>
+
+        {/* Every shortcut, last: what /help used to be. */}
+        <section id="shortcuts" className="mx-auto max-w-3xl scroll-mt-28 space-y-8 pt-16">
+          <div className="space-y-3 text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-primary">Keyboard</p>
+            <h2 className="text-3xl font-black tracking-tight md:text-5xl">Every shortcut</h2>
+            <p className="text-base text-foreground/80 md:text-xl">Everything the keyboard does in this app.</p>
+          </div>
+          <ShortcutList />
+        </section>
       </PageBody>
     </AppShell>
   );

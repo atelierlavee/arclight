@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Telescope,
-  CalendarDays,
   BarChart3,
   Settings,
   FolderOpen,
@@ -156,10 +155,6 @@ export function Sidebar({
         <Link to="/wanted" className={itemClass} activeProps={activeProps}>
           <Telescope className="size-4 shrink-0" />
           Wanted
-        </Link>
-        <Link to="/releases" className={itemClass} activeProps={activeProps}>
-          <CalendarDays className="size-4 shrink-0" />
-          Releases
         </Link>
         {isOwner && (
           <Link to="/inbox" className={itemClass} activeProps={activeProps}>
