@@ -97,6 +97,14 @@ export const THEME_MODES: { value: ThemeMode; label: string }[] = [
   { value: "system", label: "Match system" },
 ];
 
+/** How the home page opens: a shelf of poster tiles, or one big banner. */
+export type HomeOpening = "tiles" | "banner";
+
+export const HOME_OPENINGS: { value: HomeOpening; label: string; hint: string }[] = [
+  { value: "tiles", label: "Tiles", hint: "Tonight's feature beside four posters, switched by Tonight / To finish / New." },
+  { value: "banner", label: "Banner", hint: "One video across the whole top of the page." },
+];
+
 /** The palette a theme setting comes to on this device right now. */
 export function resolveTheme(mode: ThemeMode): "dark" | "light" {
   if (mode !== "system") return mode;
@@ -285,6 +293,10 @@ export type Appearance = {
   accentHue: number | null;
   /** Dark, light, or whichever the device is set to. */
   theme: ThemeMode;
+  /** How the home page opens in the light theme. */
+  homeOpeningLight: HomeOpening;
+  /** How the home page opens in the dark theme. */
+  homeOpeningDark: HomeOpening;
   /**
    * Per-context layout overrides, keyed by scope name (§1).
    *
@@ -371,6 +383,9 @@ export const DEFAULTS: Appearance = {
   accentHue: null,
   // Dark, so an install that never opens the setting looks as it always has.
   theme: "dark",
+  // As each theme first shipped: a shelf on white, the banner on black.
+  homeOpeningLight: "tiles",
+  homeOpeningDark: "banner",
   pageOverrides: {},
 };
 
@@ -562,6 +577,12 @@ function parseStored(raw: string | null): Appearance {
       theme: THEME_MODES.some((option) => option.value === parsed.theme)
         ? (parsed.theme as ThemeMode)
         : DEFAULTS.theme,
+      homeOpeningLight: HOME_OPENINGS.some((option) => option.value === parsed.homeOpeningLight)
+        ? (parsed.homeOpeningLight as HomeOpening)
+        : DEFAULTS.homeOpeningLight,
+      homeOpeningDark: HOME_OPENINGS.some((option) => option.value === parsed.homeOpeningDark)
+        ? (parsed.homeOpeningDark as HomeOpening)
+        : DEFAULTS.homeOpeningDark,
       pageOverrides: readPageOverrides(parsed.pageOverrides),
     };
   } catch {

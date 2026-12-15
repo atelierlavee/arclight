@@ -35,6 +35,7 @@ import {
 import { Tally } from "./stats/Tally";
 import { libraryReach, totalSeconds } from "./stats/statsData";
 import { Trophies } from "./stats/Trophies";
+import { Quests } from "./stats/Quests";
 import { useHeadline } from "./stats/useHeadline";
 import { YourYear } from "./stats/YourYear";
 import { Following } from "./stats/Following";
@@ -227,6 +228,9 @@ function StatsStory({
             <Following stats={followingStats} />
           </Scene>
         )}
+
+        {/* Draws its own scene: none at all when there are no quests. */}
+        <Quests onOpenItem={onOpenItem} />
 
         <Scene id="trophies" full={false}>
           <SceneTitle kicker="Achievements">

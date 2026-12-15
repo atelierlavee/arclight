@@ -430,6 +430,7 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
     "/api/performers/:id/history": `/api/performers/${s.performerId}/history`,
     "/api/performers/:id/missing-scenes": `/api/performers/${s.performerId}/missing-scenes`,
     "/api/tiers/:kind": "/api/tiers/video",
+    "/api/channels/:key/lineup": "/api/channels/favourites/lineup",
     "/api/studios/:id": `/api/studios/${s.studioId}`,
     "/api/series/:id": `/api/series/${s.seriesId}`,
     "/api/series/:id/related": `/api/series/${s.seriesId}/related`,

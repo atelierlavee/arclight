@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Pencil, Tag } from "lucide-react";
+import { Pencil, Tag, Tv } from "lucide-react";
+import { channelLink } from "@/lib/channelsApi";
 import { AppShell } from "@/components/AppShell";
 import { PageBody } from "@/components/PageBody";
 import { EditDialog, SaveButton } from "@/components/EditDialog";
@@ -92,12 +93,21 @@ function TagNode({
           {tag.name}
         </Link>
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{tag.itemCount}</span>
+        {/* The tag, and every tag under it, as a live channel. */}
+        <Link
+          {...channelLink("tag", tag.id)}
+          aria-label={`Watch ${tag.name} as a channel`}
+          title="Watch as a channel"
+          className="ml-auto rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <Tv className="size-3.5" />
+        </Link>
         {isOwner && (
           <button
             type="button"
             onClick={() => onEdit(tag)}
             aria-label={`Edit ${tag.name}`}
-            className="ml-auto rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
           >
             <Pencil className="size-3.5" />
           </button>

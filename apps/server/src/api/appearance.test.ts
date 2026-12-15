@@ -56,6 +56,10 @@ describe("appearance settings", () => {
     expect(await load()).toMatchObject({ theme: "light" });
     await save({ theme: "sepia" });
     expect(await load()).toMatchObject({ theme: "light" });
+    await save({ homeOpeningLight: "banner", homeOpeningDark: "tiles" });
+    expect(await load()).toMatchObject({ homeOpeningLight: "banner", homeOpeningDark: "tiles" });
+    await save({ homeOpeningDark: "carousel" });
+    expect(await load()).toMatchObject({ homeOpeningDark: "tiles" });
   });
 
   it("stores the preview-on-open preference", async () => {

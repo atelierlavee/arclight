@@ -3,13 +3,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, Lock, LogOut, Settings, Trophy } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, FolderTree, Lock, LogOut, Settings, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
 import { clearUserLocalData } from "@/lib/userData";
 import { qk } from "@/lib/queryKeys";
-import { useProfile } from "@/lib/profile";
+import { useIsOwner, useProfile } from "@/lib/profile";
 import { displayName as personName } from "@/lib/profilesApi";
 import { ProfileAvatar } from "./ProfilePicker";
 import { notePrivateViewing, setPrivateViewing } from "@/lib/privateViewing";
@@ -35,6 +35,7 @@ export function UserMenu() {
 
   const { data: auth } = useQuery({ queryKey: qk.authStatus, queryFn: fetchAuthStatus });
   const { profile, switchProfile } = useProfile();
+  const isOwner = useIsOwner();
   const privateViewing = auth?.privateViewing === true;
   // The page's own history (recently viewed) follows the server's flag.
   useEffect(() => notePrivateViewing(privateViewing), [privateViewing]);
@@ -176,6 +177,17 @@ export function UserMenu() {
           </div>
 
           {/* Out of the sidebar: places you go now and then, not every visit. */}
+          {isOwner && (
+            <Link
+              to="/folders"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <FolderTree className="size-4" />
+              Folders on disk
+            </Link>
+          )}
           <Link
             to="/vault"
             role="menuitem"

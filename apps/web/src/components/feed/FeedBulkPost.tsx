@@ -77,7 +77,7 @@ export function FeedBulkPost({
         )}
       </header>
 
-      <div className="scrollbar-hide flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-1">
+      <div className="scrollbar-hide flex snap-x snap-mandatory scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1">
         {items.map((item) => {
           const duration = formatDuration(item.durationSeconds);
           return (

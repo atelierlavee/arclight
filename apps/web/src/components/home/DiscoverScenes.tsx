@@ -5,8 +5,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Play, Shuffle } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
+import { PerformerAvatar } from "../PerformerAvatar";
 import { PreviewClip } from "../PreviewClip";
-import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
+import { backdropSize, framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { qk } from "@/lib/queryKeys";
 import { cn, formatDuration } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -26,6 +27,8 @@ function Kicker({ label }: { label: string }) {
 /** How many moods to offer, and how many videos each deals beyond the big one. */
 const MOODS = 8;
 const MOOD_PICKS = 4;
+/** Seconds each video holds the picture before the next takes over. */
+const MOOD_CYCLE_SECONDS = 8;
 
 const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
@@ -72,11 +75,11 @@ function taglineFor(name: string): string {
 }
 
 /**
- * "What's the mood tonight?" as tabs over a bento grid. Your biggest tags
- * are the moods, in a row of pills with a highlight that glides to the one
- * you pick; under them, five of that mood's videos — one large, four beside
- * it — that play their clip only while pointed at. Switching mood or
- * shuffling deals five new ones, which settle in one after another.
+ * "What's the mood tonight?" as one full-bleed feature. Your biggest tags are
+ * the moods; the picked one's name is set huge over a video from it that
+ * fills the width, and the moods run along the bottom of the picture to
+ * switch. Four more from the mood sit at the side to swap in; shuffling or
+ * switching deals five new ones.
  */
 export function MoodPicker({
   tags,
@@ -91,11 +94,16 @@ export function MoodPicker({
     .slice(0, MOODS);
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [seed, setSeed] = useState(newSeed);
-  const [hovered, setHovered] = useState<number | null>(null);
+  const [featuredId, setFeaturedId] = useState<number | null>(null);
+  const [failedClips, setFailedClips] = useState<ReadonlySet<number>>(() => new Set());
+  // How far the playing preview has got, for the bar along the mood strip.
+  const [clipProgress, setClipProgress] = useState({ id: 0, fraction: 0 });
+  const [hovering, setHovering] = useState(false);
   const { hoverPreview, discreet } = useAppearance();
   const touch = useMediaQuery("(hover: none)");
   const previews = hoverPreview && !discreet && !touch;
   const mood = moods.find((tag) => tag.id === pickedId) ?? moods[0];
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const { data, isFetching } = useQuery({
     queryKey: qk.mediaItems.mood(mood?.name ?? "", seed),
@@ -108,27 +116,33 @@ export function MoodPicker({
         .slice(0, MOOD_PICKS + 1);
     },
     enabled: mood !== undefined,
-    // The last hand stays up while the next is fetched, so the grid never
-    // collapses to nothing between moods.
+    // The last hand stays up while the next is fetched, so the picture never
+    // drops to nothing between moods.
     placeholderData: (previous) => previous,
   });
   const picks = data ?? [];
 
-  // The gliding highlight: measured off the selected pill.
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const [glide, setGlide] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-mood="${mood?.id}"]`);
-    if (tab) setGlide({ left: tab.offsetLeft, width: tab.offsetWidth });
-  }, [mood?.id, moods.length]);
-
   if (moods.length < 3 || !mood) return null;
+
+  const featured = picks.find((item) => item.id === featuredId) ?? picks[0];
+  const featuredIndex = featured ? picks.indexOf(featured) : -1;
+  // The picture plays its preview by itself, and the next video takes over
+  // when it ends. One with no preview to play falls back on the timer.
+  const clipping = previews && featured !== undefined && !failedClips.has(featured.id);
+  // The next of the five, round and round; the progress bar's end calls it.
+  const advance = () => {
+    if (picks.length > 1) setFeaturedId(picks[(featuredIndex + 1) % picks.length].id);
+  };
+
+  function deal() {
+    setSeed(newSeed());
+    setFeaturedId(null);
+  }
 
   function choose(id: number) {
     setPickedId(id);
-    setHovered(null);
     // A fresh deal every time, even for the mood already on.
-    setSeed(newSeed());
+    deal();
   }
 
   function onTabKey(event: React.KeyboardEvent) {
@@ -141,136 +155,228 @@ export function MoodPicker({
   }
 
   const [lineFirst, ...lineRest] = taglineFor(mood.name).split(/(?<=\.)\s+/);
+  const meta = featured ? [featured.studio, formatDuration(featured.durationSeconds)].filter(Boolean).join(" · ") : "";
 
   return (
-    <section className="relative px-6 py-16 md:px-14 md:py-24">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
+    <section
+      aria-label="Pick a mood"
+      className="keep-dark relative isolate flex min-h-[560px] flex-col overflow-hidden bg-background text-foreground md:min-h-[78vh]"
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+    >
+      {/* The picture: the featured video, edge to edge. The section is at
+          least most of a screen tall and grows with what's in it, so the
+          buttons and the fifth thumbnail are never cut off. */}
+      {featured && (
+        <div
+          key={featured.id}
+          className="absolute inset-0 -z-10 animate-fade-in"
+          style={{ animationDuration: "600ms" }}
+        >
+          <img
+            src={thumbnailUrl(featured, backdropSize())}
+            alt=""
+            style={framingStyle(featured)}
+            className="sensitive animate-ken-burns absolute inset-0 size-full object-cover"
+          />
+          {clipping && (
+            <PreviewClip
+              itemId={featured.id}
+              onEnded={advance}
+              onProgress={(fraction) => setClipProgress({ id: featured.id, fraction })}
+              onError={() => setFailedClips((failed) => new Set(failed).add(featured.id))}
+            />
+          )}
+        </div>
+      )}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/45 to-black/10" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black via-transparent to-black/40" />
+      {/* The mood again, giant and outlined, sized so the whole word fits in
+          the space left of the side thumbnails (a capital in this face is
+          about 0.7em wide, so a long name gets smaller type), never under
+          them. Sized off that space with container units, not the window. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 left-0 right-0 -z-10 overflow-hidden [container-type:inline-size] lg:right-[calc(11rem+6rem)] xl:right-[calc(13rem+6rem)]"
+      >
+        <span
+          key={mood.id}
+          className="sensitive animate-fade-in absolute inset-x-0 top-1/2 -translate-y-1/2 whitespace-nowrap text-center font-black uppercase leading-none tracking-tighter text-transparent [-webkit-text-stroke:1.5px_rgb(255_255_255/0.14)]"
+          style={{
+            animationDuration: "900ms",
+            fontSize: `min(20cqw, ${(130 / Math.max(mood.name.length, 1)).toFixed(2)}cqw)`,
+          }}
+        >
+          {mood.name}
+        </span>
+      </div>
+
+      <div className="flex flex-1 items-end justify-between gap-10 px-6 pb-8 pt-20 md:px-14 md:pb-10">
+        <div className="min-w-0 max-w-3xl">
           <Kicker label="Pick a mood" />
-          <h2 className="mt-3 text-3xl font-black tracking-tight md:text-5xl">What’s the mood tonight?</h2>
-          <p key={mood.id} className="animate-fade-up mt-3 text-base text-muted-foreground md:text-lg">
+          {/* The mood's name is the outlined word behind the picture; this
+              heading is for screen readers. */}
+          <h2 className="sr-only">{mood.name}</h2>
+          <p key={`line-${mood.id}`} className="animate-fade-up mt-4 text-base text-white/70 md:text-lg">
             {lineFirst}
             {lineRest.length > 0 && <span className="text-primary"> {lineRest.join(" ")}</span>}
           </p>
+
+          {featured && (
+            <div key={`feature-${featured.id}`} className="animate-fade-up mt-8 space-y-4">
+              <div className="space-y-2.5">
+                <p className="sensitive line-clamp-2 text-xl font-bold leading-snug text-white md:text-2xl">
+                  {featured.title}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-white/70">
+                  {(featured.performers ?? []).length > 0 && (
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex -space-x-2">
+                        {(featured.performers ?? []).slice(0, 3).map((performer) => (
+                          <PerformerAvatar
+                            key={performer.id}
+                            name={performer.name}
+                            src={`/api/performers/${performer.id}/image?kind=avatar`}
+                            className="sensitive size-7 ring-2 ring-black"
+                            fallbackClassName="text-[11px]"
+                          />
+                        ))}
+                      </span>
+                      <span className="sensitive truncate font-medium text-white/90">
+                        {(featured.performers ?? [])
+                          .slice(0, 3)
+                          .map((performer) => performer.name)
+                          .join(", ")}
+                      </span>
+                    </span>
+                  )}
+                  {meta && <span className="sensitive">{meta}</span>}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onOpen(featured.id, true)}
+                  className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.03]"
+                >
+                  <Play className="size-4 fill-current" />
+                  Play
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpen(featured.id, false)}
+                  className="rounded-full bg-white/15 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition-colors hover:bg-white/25"
+                >
+                  Details
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* All five from the mood; the one in the picture is lit. */}
+        {picks.length > 1 && (
+          <div className="hidden w-44 shrink-0 space-y-2 lg:block xl:w-52">
+            {picks.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFeaturedId(item.id)}
+                aria-label={`Show ${item.title}`}
+                aria-current={item.id === featured?.id ? "true" : undefined}
+                style={{ animationDelay: `${index * 60}ms` }}
+                className={cn(
+                  "animate-soft-pop group relative block aspect-video w-full overflow-hidden rounded-xl transition motion-reduce:animate-none",
+                  item.id === featured?.id
+                    ? "ring-2 ring-primary"
+                    : "opacity-60 ring-1 ring-white/15 hover:opacity-100 hover:ring-white/50",
+                )}
+              >
+                <img
+                  src={thumbnailUrl(item, "medium")}
+                  alt=""
+                  loading="lazy"
+                  style={framingStyle(item)}
+                  className="sensitive absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* The moods along the bottom of the picture. The thin bar on its top
+          edge is the cycle: when it fills, the next video takes the picture.
+          It holds while you're over the section, and under reduced motion it
+          doesn't run, so nothing changes on its own. */}
+      <div className="relative flex items-center gap-4 border-t border-white/10 bg-black/30 px-6 backdrop-blur-md md:px-14">
+        {/* While a preview plays, the bar follows the clip instead. */}
+        {featured && clipping && (
+          <span
+            key={`clip-${featured.id}`}
+            aria-hidden
+            className="absolute inset-x-0 -top-px h-0.5 origin-left bg-primary transition-transform duration-300 ease-linear"
+            style={{ transform: `scaleX(${clipProgress.id === featured.id ? clipProgress.fraction : 0})` }}
+          />
+        )}
+        {featured && picks.length > 1 && !clipping && (
+          <span
+            key={`${seed}-${featured.id}`}
+            aria-hidden
+            onAnimationEnd={advance}
+            className="absolute inset-x-0 -top-px h-0.5 origin-left bg-primary motion-reduce:hidden"
+            style={{
+              animation: `slideshow-progress ${MOOD_CYCLE_SECONDS}s linear forwards`,
+              animationPlayState: hovering ? "paused" : "running",
+            }}
+          />
+        )}
+        {/* As wide as the shuffle button on the right, so the moods sit in
+            the true middle. */}
+        <span aria-hidden className="size-9 shrink-0" />
+        {/* Centred; when they run wider than the strip, the auto margins
+            fall to nothing and they scroll from the first. */}
+        <div className="scrollbar-hide flex min-w-0 flex-1 overflow-x-auto">
+          <div
+            ref={tabsRef}
+            role="tablist"
+            aria-label="Moods"
+            onKeyDown={onTabKey}
+            className="mx-auto flex w-max gap-7"
+          >
+            {moods.map((tag) => {
+              const active = tag.id === mood.id;
+              return (
+                <button
+                  key={tag.id}
+                  type="button"
+                  role="tab"
+                  data-mood={tag.id}
+                  aria-selected={active}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => choose(tag.id)}
+                  className={cn(
+                    "sensitive relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap py-4 text-sm font-semibold capitalize transition-colors",
+                    active ? "text-white" : "text-white/55 hover:text-white",
+                  )}
+                >
+                  {tag.name}
+                  <span className="text-[11px] tabular-nums text-white/45">{tag.itemCount}</span>
+                  {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <button
           type="button"
-          onClick={() => setSeed(newSeed())}
+          onClick={deal}
           aria-label="Shuffle"
           title="Five more in this mood"
-          className="flex size-11 items-center justify-center rounded-full bg-foreground/[0.06] text-foreground/80 ring-1 ring-foreground/10 backdrop-blur transition-colors hover:bg-foreground/10 hover:text-foreground"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white"
         >
-          <Shuffle className={cn("size-[18px]", isFetching && "animate-spin")} />
+          <Shuffle className={cn("size-4", isFetching && "animate-spin")} />
         </button>
-      </div>
-
-      {/* The moods: a row of pills, the picked one under a gliding highlight. */}
-      <div className="-mx-6 mt-8 overflow-x-auto px-6 [scrollbar-width:none] md:mx-0 md:px-0">
-        <div
-          ref={tabsRef}
-          role="tablist"
-          aria-label="Moods"
-          onKeyDown={onTabKey}
-          className="relative inline-flex gap-1 rounded-full bg-foreground/[0.04] p-1 ring-1 ring-foreground/10 backdrop-blur-md"
-        >
-          {glide && (
-            <span
-              aria-hidden
-              className="absolute inset-y-1 rounded-full bg-primary shadow-[0_6px_24px_-6px_var(--primary)] transition-[left,width] duration-300 ease-out motion-reduce:transition-none"
-              style={{ left: glide.left, width: glide.width }}
-            />
-          )}
-          {moods.map((tag) => {
-            const active = tag.id === mood.id;
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                role="tab"
-                data-mood={tag.id}
-                aria-selected={active}
-                tabIndex={active ? 0 : -1}
-                onClick={() => choose(tag.id)}
-                className={cn(
-                  "sensitive relative z-10 flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold capitalize transition-colors duration-300",
-                  active ? "text-primary-foreground" : "text-foreground/65 hover:text-foreground",
-                )}
-              >
-                {tag.name}
-                <span className={cn("text-[11px] tabular-nums", active ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                  {tag.itemCount}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* The bento: one large, four beside it. */}
-      <div
-        role="tabpanel"
-        aria-label={`${mood.name} videos`}
-        className="mt-8 grid gap-3 md:mt-10 md:grid-cols-4 md:grid-rows-2 md:gap-4"
-        onMouseLeave={() => setHovered(null)}
-      >
-        {picks.map((item, index) => {
-          const big = index === 0;
-          const lit = hovered === item.id;
-          const meta = [item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join(" · ");
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onOpen(item.id, false)}
-              onMouseEnter={() => setHovered(item.id)}
-              onFocus={() => setHovered(item.id)}
-              onBlur={() => setHovered(null)}
-              aria-label={item.title}
-              className={cn(
-                "animate-soft-pop group relative overflow-hidden rounded-2xl bg-secondary text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.9)] hover:ring-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:animate-none motion-reduce:hover:translate-y-0",
-                big ? "aspect-video md:col-span-2 md:row-span-2 md:aspect-auto" : "aspect-video",
-              )}
-              style={{ animationDelay: `${index * 60}ms` }}
-            >
-              <img
-                src={thumbnailUrl(item, big ? "large" : "medium")}
-                alt=""
-                loading="lazy"
-                style={framingStyle(item)}
-                className="sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
-              />
-              {previews && lit && <PreviewClip itemId={item.id} />}
-              <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-              <span className={cn("absolute inset-x-0 bottom-0 flex items-end justify-between gap-3", big ? "p-5 md:p-7" : "p-3.5")}>
-                <span className="min-w-0">
-                  <span
-                    className={cn(
-                      "sensitive line-clamp-2 block font-bold leading-snug text-white",
-                      big ? "text-xl md:text-3xl" : "text-sm",
-                    )}
-                  >
-                    {item.title}
-                  </span>
-                  {meta && (
-                    <span className={cn("sensitive mt-1 block truncate text-white/65", big ? "text-sm" : "text-xs")}>
-                      {meta}
-                    </span>
-                  )}
-                </span>
-                <span
-                  aria-hidden
-                  className={cn(
-                    "flex shrink-0 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition-[opacity,transform] duration-300",
-                    big ? "size-12" : "size-8",
-                    lit ? "scale-100 opacity-100" : "scale-90 opacity-0",
-                  )}
-                >
-                  <Play className={cn("fill-current", big ? "ml-0.5 size-5" : "ml-px size-3.5")} />
-                </span>
-              </span>
-            </button>
-          );
-        })}
       </div>
     </section>
   );

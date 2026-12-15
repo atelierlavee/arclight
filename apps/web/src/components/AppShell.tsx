@@ -32,6 +32,7 @@ import { NotificationCenter } from "./NotificationCenter";
 import { CardShortcutProvider } from "@/lib/cardShortcuts";
 import type { PlayItemDetail } from "@/lib/appEvents";
 import { useAchievementWatcher } from "@/lib/useAchievementWatcher";
+import { useQuestWatcher } from "@/lib/useQuestWatcher";
 import { useScrollLock } from "@/lib/scrollLock";
 
 /**
@@ -133,6 +134,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   // the slim bar as you scroll.
   const { ref: mastheadRef, expanded: mastheadExpanded } = useMasthead(!isMobile);
   useAchievementWatcher();
+  useQuestWatcher();
   const [drawerRequested, setDrawerRequested] = useState(false);
   // Derived rather than reset by an effect, so growing past `md` with the
   // drawer open can never leave a stale overlay over the desktop layout.

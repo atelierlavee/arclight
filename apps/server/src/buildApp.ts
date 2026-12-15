@@ -51,6 +51,9 @@ import { inboxRoutes } from "./api/inbox.js";
 import { vaultRoutes } from "./api/vault.js";
 import { insightsRoutes } from "./api/insights.js";
 import { achievementRoutes } from "./api/achievements.js";
+import { questRoutes } from "./api/quests.js";
+import { channelRoutes } from "./api/channels.js";
+import { diskRoutes } from "./api/disk.js";
 import { profileRoutes } from "./api/profiles.js";
 import { registerAuthGuard } from "./auth/guard.js";
 import { decodedPath, isApiUrl } from "./auth/paths.js";
@@ -261,6 +264,9 @@ export async function buildApp({
   await app.register(vaultRoutes);
   await app.register(insightsRoutes);
   await app.register(achievementRoutes);
+  await app.register(questRoutes);
+  await app.register(channelRoutes);
+  await app.register(diskRoutes);
 
   // In the production Docker image the built frontend is copied to ../web-dist
   // (see Dockerfile). In local dev that directory doesn't exist — the Vite dev

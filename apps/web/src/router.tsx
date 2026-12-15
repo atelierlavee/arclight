@@ -31,6 +31,8 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { SeriesPage } from "@/pages/SeriesPage";
 import { SeriesPageIndex } from "@/pages/SeriesPageIndex";
 import { WatchPage } from "@/pages/WatchPage";
+import { ChannelsPage } from "@/pages/ChannelsPage";
+import { FoldersPage } from "@/pages/FoldersPage";
 import type { NetworkView } from "@/lib/performerApi";
 
 // The shell lives here, once, rather than in each page: a page-owned shell
@@ -192,6 +194,31 @@ const watchRoute = createRoute({
     resume: search.resume === true || search.resume === "true" || undefined,
   }),
   component: WatchPage,
+});
+
+// The library as live TV. `c` is the channel tuned to; none means the first.
+const channelsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/channels",
+  validateSearch: (search: Record<string, unknown>): { c?: string } => ({
+    c: typeof search.c === "string" && search.c.length <= 100 ? search.c : undefined,
+  }),
+  component: ChannelsPage,
+});
+
+// The library as laid out on disk. `root` is a scan folder's id, `path` a
+// folder under it; neither means the first scan folder's top.
+const foldersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/folders",
+  validateSearch: (search: Record<string, unknown>): { root?: number; path?: string } => {
+    const root = Number(search.root);
+    return {
+      root: Number.isInteger(root) && root > 0 ? root : undefined,
+      path: typeof search.path === "string" && search.path.length <= 4000 ? search.path : undefined,
+    };
+  },
+  component: FoldersPage,
 });
 
 const albumRoute = createRoute({
@@ -358,6 +385,8 @@ const routeTree = rootRoute.addChildren([
   seriesIndexRoute,
   seriesRoute,
   watchRoute,
+  channelsRoute,
+  foldersRoute,
   albumRoute,
   studiosRoute,
   tagsRoute,

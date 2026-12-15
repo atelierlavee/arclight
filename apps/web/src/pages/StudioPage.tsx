@@ -4,8 +4,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FollowButton } from "@/components/FollowButton";
-import { getRouteApi } from "@tanstack/react-router";
-import { Building2, Link2 } from "lucide-react";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { channelLink } from "@/lib/channelsApi";
+import { Building2, Link2, Tv } from "lucide-react";
 import { StashDbStudioDialog } from "@/components/StashDbStudioDialog";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { useLightTheme } from "@/lib/appearance";
@@ -174,6 +175,22 @@ export function StudioPage() {
                     await queryClient.invalidateQueries({ queryKey: qk.studio.detail(studio.id) });
                   }}
                 />
+              )}
+              {/* The studio, and its sites if it's a network, as a live channel. */}
+              {studio && (
+                <Link
+                  {...channelLink("studio", studio.id)}
+                  aria-label={`Watch ${studio.name} as a channel`}
+                  title="Watch as a channel"
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-full transition-colors",
+                    light
+                      ? "text-foreground/70 hover:bg-foreground/10 hover:text-foreground"
+                      : "text-white/70 hover:bg-white/10 hover:text-white",
+                  )}
+                >
+                  <Tv className="size-5" />
+                </Link>
               )}
               {studio && isOwner && stashDb?.configured && (
                 <button

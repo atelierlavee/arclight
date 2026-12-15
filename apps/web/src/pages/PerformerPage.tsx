@@ -24,10 +24,12 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Tv,
   X,
 } from "lucide-react";
 import { FramingEditor, type FramingValue } from "@/components/FramingEditor";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { channelLink } from "@/lib/channelsApi";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
 import { AlbumRow } from "@/components/AlbumRow";
@@ -1267,6 +1269,15 @@ export function PerformerPage() {
                   invalidatePerformer(queryClient, performer.id);
                 }}
               />
+              {/* Everything of theirs as a live channel, followed or not. */}
+              <Link
+                {...channelLink("performer", performer.id)}
+                aria-label={`Watch ${performer.name} as a channel`}
+                title="Watch as a channel"
+                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+              >
+                <Tv className="size-5" />
+              </Link>
               {isOwner && stashDb?.configured && (
                 <button
                   type="button"

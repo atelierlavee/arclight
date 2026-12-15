@@ -135,6 +135,21 @@ export function ShortcutList() {
           <Row keys={["Esc"]}>Close the video. Your position is saved.</Row>
         </Group>
 
+        <Group title="Watching Channels">
+          <Row keys={["↑", "↓"]}>
+            Channel up or down. Page Up and Page Down do the same, and so does swiping up or down on a phone.
+          </Row>
+          <Row keys={["0–9"]}>Go straight to a channel by its number.</Row>
+          <Row keys={["Backspace", "L"]}>Back to the channel you were on before.</Row>
+          <Row keys={["G"]}>
+            The guide: every channel across the next couple of hours, with a preview of the one you're on.
+          </Row>
+          <Row keys={["S"]}>Sleep timer: 15, 30, 60 or 90 minutes, then off. Press again to step through.</Row>
+          <Row keys={["Enter"]}>Leave for the full player, from the start of what's on.</Row>
+          <Row keys={["M"]}>Mute or unmute.</Row>
+          <Row keys={["Esc"]}>Switch off.</Row>
+        </Group>
+
         <Group title="In the feed">
           <Row keys={["J", "K"]}>Next or previous post.</Row>
           <Row keys={["L"]}>Favourite the post you're on. Double-clicking its video does the same.</Row>

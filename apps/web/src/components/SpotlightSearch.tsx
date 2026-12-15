@@ -11,6 +11,7 @@ import {
   Clock,
   EyeOff,
   Flame,
+  FolderTree,
   Focus,
   Heart,
   Home,
@@ -31,6 +32,8 @@ import {
   Settings,
   Shield,
   Sparkles,
+  Target,
+  Tv,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -246,6 +249,8 @@ export function SpotlightSearch() {
           { id: "series", label: "Series", icon: ListVideo, keywords: "episodes", link: { to: "/series" } },
           { id: "tags", label: "Tags", icon: Tag, keywords: "categories moods", link: { to: "/tags" } },
           { id: "wanted", label: "Wanted", icon: SearchIcon2, keywords: "missing stashdb scenes don't have collect hunt", link: { to: "/wanted" } },
+          { id: "channels", label: "Channels", icon: Tv, keywords: "tv live television lean back channel surf guide", link: { to: "/channels" } },
+          { id: "quests", label: "Weekly quests", icon: Target, keywords: "quests challenges goals week", link: { to: "/stats", hash: "quests" } },
           { id: "stats", label: "Your stats", icon: BarChart3, keywords: "statistics numbers wrapped", link: { to: "/stats" } },
           { id: "diary", label: "Sin Journal", icon: Flame, keywords: "diary activity history log", link: { to: "/diary" } },
           { id: "tiers", label: "Tier list", icon: Trophy, keywords: "ranking", link: { to: "/tiers" } },
@@ -267,6 +272,7 @@ export function SpotlightSearch() {
         ? (
             [
               { id: "inbox", label: "Inbox", icon: Inbox, keywords: "new files organise", link: { to: "/inbox" } },
+              { id: "folders", label: "Folders on disk", icon: FolderTree, keywords: "folder tree hdd drive disk files paths directories structure", link: { to: "/folders" } },
               { id: "missing", label: "Missing files", icon: TriangleAlert, keywords: "health broken", link: { to: "/missing" } },
               { id: "settings-library", label: "Library settings", icon: Settings, keywords: "folders health", link: { to: "/settings", search: { tab: "library" } } },
               { id: "settings-backup", label: "Backup & data", icon: Settings, keywords: "restore export", link: { to: "/settings", search: { tab: "backup" } } },

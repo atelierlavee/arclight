@@ -74,6 +74,8 @@ const ENUM_KEYS: Record<string, string[]> = {
   density: ["spacious", "comfortable", "compact", "dense"],
   motion: ["full", "reduced", "none"],
   theme: ["dark", "light", "system"],
+  homeOpeningLight: ["tiles", "banner"],
+  homeOpeningDark: ["tiles", "banner"],
   screensaverSource: ["all", "favourites", "unwatched", "topRated"],
 };
 

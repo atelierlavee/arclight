@@ -47,6 +47,9 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/library/cache/clear",
   "POST /api/scan",
   "GET /api/missing",
+  // The folder layout on disk, as the scanner found it.
+  "GET /api/disk/tree",
+  "GET /api/disk/files",
   "POST /api/missing/forget",
   "POST /api/missing/forget-all",
 
@@ -215,6 +218,9 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/vault/unlock",
   "POST /api/vault/lock",
   "GET /api/achievements",
+  // Quests and the channel dial, both empty for a decoy (below).
+  "GET /api/quests",
+  "GET /api/channels",
   "POST /api/achievements/unlock",
   "GET /api/webauthn/credentials",
   "GET /api/settings",
@@ -270,6 +276,10 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
 export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // A decoy has no favourites and no history; an empty reel, not a 404.
   "GET /api/best-bits": { clips: [] },
+  // A decoy has no history to set quests from, and the channel names would be
+  // the owner's categories and follows.
+  "GET /api/quests": { week: null, start: null, ends: null, quests: [], fresh: [], weeksCleared: 0 },
+  "GET /api/channels": { channels: [] },
   "GET /api/stashdb/releases": { configured: false, checkedAt: null, releases: [], unlinked: [] },
   // Names the owner's performers; a decoy has none.
   "GET /api/stashdb/missing": { configured: false, checkedAt: null, total: 0, performers: [] },

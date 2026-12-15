@@ -33,6 +33,8 @@ export const PROFILE_LOCAL_KEYS = [
   "feed-last-seen",
   "released-last-seen",
   "dismissed-hints",
+  // The channel last watched on Channels.
+  "channels-last",
 ] as const;
 
 /** Per-person keys in sessionStorage. */

@@ -241,6 +241,7 @@ const SECTIONS: Section[] = [
             ["Wanted", <>Scenes on StashDB from performers you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
             ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
+            ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any performer, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. See <To to="/channels">Channels</To>.</>],
           ]}
         />
         <Tip>StashDB's catalogues are fetched in the background and refreshed weekly, so Wanted and Releases open instantly.</Tip>
@@ -262,6 +263,7 @@ const SECTIONS: Section[] = [
             ["Stats", <>Your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/stats">Stats</To>.</>],
             ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
             ["Tier list", <>Rank performers or videos your own way, from S to D, by dragging them into rows. See <To to="/tiers">Tiers</To>.</>],
+            ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a few moments to bookmark. Finish all three to clear the week. They're on <To to="/stats">Stats</To>, above the trophies.</>],
           ]}
         />
       </>

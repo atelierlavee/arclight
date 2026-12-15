@@ -59,9 +59,11 @@ export function EditorialHome({
   /** Under "Keep watching": the clear-the-list control. */
   resumeAction?: React.ReactNode;
 }) {
-  const { hoverPreview, discreet, motion } = useAppearance();
+  const { hoverPreview, discreet, motion, homeOpeningLight, homeOpeningDark } = useAppearance();
   const osReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const light = useLightTheme();
+  // Settings > Home picks the opening for each theme on its own.
+  const shelf = (light ? homeOpeningLight : homeOpeningDark) === "tiles";
   const previews = hoverPreview && !discreet;
 
   const used = new Set<number>();
@@ -96,7 +98,7 @@ export function EditorialHome({
     // Scenes run edge to edge, so the page's own gutters are cancelled here.
     <div className="-mx-4 -mt-[72px] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]">
       {lead &&
-        (light ? (
+        (shelf ? (
           <OpeningShelf
             item={lead}
             preview={previews}
@@ -125,8 +127,8 @@ export function EditorialHome({
           <LibraryScene />
         </div>
       </Reveal>
-      {/* In light mode the opening already holds these, as its strip. */}
-      {resume.length > 0 && !light && (
+      {/* The shelf opening already holds these, as its strip. */}
+      {resume.length > 0 && !shelf && (
         <Reveal>
           <KeepWatching
             items={resume}
@@ -321,9 +323,13 @@ function OpeningShot({
   const wordsRef = useRef<HTMLDivElement>(null);
 
   // Parallax: as the page scrolls, the picture moves at under half the
-  // speed of the page and darkens, and the words drift and fade a little —
-  // the camera pulling away. Written straight to the elements once a frame,
-  // so scrolling never re-renders the page.
+  // speed of the page and darkens, and the words fade — the camera pulling
+  // away. Written straight to the elements once a frame, so scrolling never
+  // re-renders the page.
+  //
+  // The words only fade; they don't move. Drifting them down pushed the
+  // feature's bottom row past the section's clipped edge, so the Play button
+  // was sliced in half while the title was still half-visible above it.
   useEffect(() => {
     if (!parallax) return;
     const image = imageRef.current;
@@ -337,10 +343,9 @@ function OpeningShot({
       const progress = y / height;
       if (image) image.style.transform = `translate3d(0, ${y * 0.4}px, 0)`;
       if (shade) shade.style.opacity = String(progress * 0.75);
-      if (words) {
-        words.style.transform = `translate3d(0, ${y * 0.15}px, 0)`;
-        words.style.opacity = String(Math.max(0, 1 - progress * 1.4));
-      }
+      // Fully readable for the first fifth of the scroll, gone by about
+      // three-quarters, by which point the next section has the screen.
+      if (words) words.style.opacity = String(Math.min(1, Math.max(0, 1 - (progress - 0.2) * 1.8)));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -385,7 +390,7 @@ function OpeningShot({
       {/* In the flow rather than pinned to the corners: the welcome at the
           top and the feature at the bottom, with the section growing rather
           than the two running into each other. */}
-      <div ref={wordsRef} className="relative flex w-full flex-col justify-between gap-10 md:will-change-transform">
+      <div ref={wordsRef} className="relative flex w-full flex-col justify-between gap-10 md:will-change-[opacity]">
         {/* The welcome, top left, clear of the header — of the taller
             masthead too, which the scene now runs up under. */}
         <div className="px-6 pt-20 md:px-14 md:pt-[calc(7rem+var(--masthead-room))]">
@@ -625,7 +630,9 @@ function ShelfPoster({
           "relative block aspect-[9/16] overflow-hidden rounded-2xl bg-muted shadow-[0_24px_48px_-28px_rgba(0,0,0,0.5)] md:aspect-auto md:min-h-0 md:flex-1",
         )}
       >
-        <Backdrop item={item} />
+        {/* Full size: a tall poster crops a narrow slice out of a wide still,
+            so a 640px thumbnail ends up stretched several times over. */}
+        <Backdrop item={item} size={backdropSize()} />
         {playing && <PreviewClip itemId={item.id} />}
         {featured && (
           <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary-foreground shadow">

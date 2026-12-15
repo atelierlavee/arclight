@@ -247,13 +247,12 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
                   <nav aria-label="Months">
                     <ol className="space-y-1 border-l border-white/10">
                       {months.map((month) => {
-                        const fresh = newIn(month);
                         return (
                           <li key={month}>
                             <button
                               type="button"
                               aria-current={month === active ? "true" : undefined}
-                              aria-label={fresh > 0 ? `${monthTitle(month)}, ${fresh} new` : monthTitle(month)}
+                              aria-label={monthTitle(month)}
                               onClick={() => jumpTo(month)}
                               className={cn(
                                 "-ml-px flex items-center gap-1.5 border-l-2 py-1.5 pl-3 text-left text-xs font-semibold uppercase tracking-[0.2em] transition-colors",
@@ -264,11 +263,6 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
                               )}
                             >
                               {monthShort(month)}
-                              {fresh > 0 && (
-                                <span className="rounded-full bg-primary px-1 text-[9px] font-bold tracking-normal text-primary-foreground tabular-nums">
-                                  {fresh}
-                                </span>
-                              )}
                             </button>
                           </li>
                         );

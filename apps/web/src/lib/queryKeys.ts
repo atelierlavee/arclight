@@ -264,6 +264,17 @@ export const qk = {
     byType: (type: unknown) => ["activity", type] as const,
   },
   achievements: ["achievements"] as const,
+  quests: (week: string) => ["quests", week] as const,
+  /** The folder layout on disk (owner only); see api/disk.ts. */
+  disk: {
+    all: ["disk"] as const,
+    tree: ["disk", "tree"] as const,
+    files: (root: number | null, path: string) => ["disk", "files", root, path] as const,
+  },
+  channels: {
+    all: ["channels"] as const,
+    lineup: (key: string) => ["channels", "lineup", key] as const,
+  },
   insights: ["insights"] as const,
   streak: ["streak"] as const,
   funStat: ["fun-stat"] as const,

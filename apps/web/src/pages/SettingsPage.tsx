@@ -39,6 +39,7 @@ import { AccentColorSection } from "@/components/AccentColorSection";
 import { ThemeSection } from "@/components/ThemeSection";
 import { DisguiseSection } from "@/components/DisguiseSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
+import { HomeOpeningSection } from "@/components/HomeOpeningSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -589,6 +590,7 @@ function Chapter({
       )}
       {id === "home" && (
         <SettingsGroup>
+          <HomeOpeningSection />
           <HomeBannerSection />
         </SettingsGroup>
       )}
