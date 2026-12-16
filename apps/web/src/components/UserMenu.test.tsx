@@ -44,7 +44,7 @@ function renderAccount() {
 }
 
 describe("UserMenu logout", () => {
-  it("shows the login form immediately and removes cached library data", async () => {
+  it("shows the signed-out landing immediately and removes cached library data", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
     const client = renderAccount();
@@ -53,7 +53,7 @@ describe("UserMenu logout", () => {
     await user.click(await screen.findByRole("button", { name: "Account" }));
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
 
-    await screen.findByRole("heading", { name: "Welcome back" });
+    await screen.findByRole("heading", { level: 1, name: /in its best light/ });
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
     expect(client.getQueryData(qk.mediaItems.all)).toBeUndefined();
     expect(client.getQueryData(qk.authStatus)).toEqual({

@@ -13,6 +13,12 @@ export type ScanJob = {
   error: string | null;
 };
 
+/** A running scan's share done, 0 to 1, or null while the total isn't known yet. */
+export function scanShare(job: Pick<ScanJob, "filesScanned" | "filesTotal">): number | null {
+  if (!job.filesTotal) return null;
+  return Math.min(1, job.filesScanned / job.filesTotal);
+}
+
 export async function startScan(): Promise<{ id: number }> {
   const res = await fetch("/api/scan", { method: "POST" });
   if (!res.ok) {
@@ -34,7 +40,7 @@ export async function fetchScanJob(id: number): Promise<ScanJob> {
  * the scan (a remounted settings page, a reload, the auto-check, the command
  * palette) find one in flight and show its progress.
  */
-export async function fetchLatestScanJob(): Promise<{ job: ScanJob | null }> {
+export async function fetchLatestScanJob(): Promise<{ job: ScanJob | null; artworkPending?: number }> {
   const res = await fetch("/api/scan/latest");
   if (!res.ok) {
     throw new Error(`Failed to fetch latest scan: ${res.status}`);
@@ -73,10 +79,7 @@ export function invalidateAfterScan(queryClient: QueryClient): void {
  * command palette closes as soon as the command runs — and refreshes the
  * library once it ends, as the settings button does.
  */
-export async function followScan(
-  queryClient: QueryClient,
-  id: number,
-): Promise<ScanJob | null> {
+export async function followScan(queryClient: QueryClient, id: number): Promise<ScanJob | null> {
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     let job: ScanJob;

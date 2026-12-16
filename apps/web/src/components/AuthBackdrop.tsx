@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * sign-in anyway, and this is the screen most likely to be seen by someone
  * looking over your shoulder.
  */
-function CinemaArt({ className }: { className?: string }) {
+export function CinemaArt({ className }: { className?: string }) {
   return (
     <div aria-hidden className={cn("pointer-events-none overflow-hidden bg-[#07040a]", className)}>
       {/* The dusk: crimson low on one side, violet high on the other. */}

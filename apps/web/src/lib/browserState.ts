@@ -28,6 +28,8 @@ const PERSONAL = new Set<string>([...PROFILE_LOCAL_KEYS, "slideshow-seconds"]);
 const CHOICES = new Set<string>([
   "sort-preference",
   "performers-sort",
+  "folders-sort",
+  "folders-files-view",
   "performer-video-wall",
   "sidebar-collapsed",
   "sidebar-library-open",

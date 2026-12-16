@@ -50,6 +50,7 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   // The folder layout on disk, as the scanner found it.
   "GET /api/disk/tree",
   "GET /api/disk/files",
+  "GET /api/disk/videos",
   "POST /api/missing/forget",
   "POST /api/missing/forget-all",
 

@@ -35,6 +35,8 @@ export const PROFILE_LOCAL_KEYS = [
   "dismissed-hints",
   // The channel last watched on Channels.
   "channels-last",
+  // Folders on disk pinned to the front.
+  "folders-pinned",
 ] as const;
 
 /** Per-person keys in sessionStorage. */

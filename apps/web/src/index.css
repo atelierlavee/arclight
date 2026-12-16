@@ -1078,3 +1078,200 @@ video.custom-seek::-webkit-media-controls-timeline {
 :root[data-motion] .channel-static {
   animation: none !important;
 }
+
+/* Folders treemap (components/folders/FolderTreemap.tsx): each tile of a
+   new wall arrives a moment after the one before it. */
+.folder-tile {
+  /* backwards, not both: the end state must not stick, or it would override
+     the dimming on hover (an animation's held value beats a class). */
+  animation: folder-tile-in 260ms ease-out backwards;
+}
+@keyframes folder-tile-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+/* A scan with no total yet: a short bar sweeping across the top bar's edge. */
+.scan-sweep {
+  animation: scan-sweep 1.4s ease-in-out infinite;
+}
+@keyframes scan-sweep {
+  from { left: -33%; }
+  to { left: 100%; }
+}
+:root[data-motion] .scan-sweep {
+  animation: none;
+  left: 0;
+}
+
+/* The space strip sweeps in from the left when a folder opens. */
+.strip-in {
+  transform-origin: left;
+  animation: strip-in 650ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes strip-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+:root[data-motion] .folder-tile,
+:root[data-motion] .strip-in {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-tile,
+  .strip-in {
+    animation: none;
+  }
+}
+
+/* The landing page (components/Landing.tsx): glass over moving light. */
+.glass {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.15),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition:
+    opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.landing-reveal-in { opacity: 1; transform: none; }
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(32px); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.landing-rise { animation: landing-rise 1000ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* The light page's panels: white paper with a hairline and a soft shadow. */
+.paper {
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 12px 40px -12px rgb(0 0 0 / 0.12);
+}
+
+/* Ink for the light page: the brand's pink into violet, slowly moving. */
+.landing-ink {
+  background-image: linear-gradient(90deg, #e11d74, #9333ea, #f97316, #9333ea, #e11d74);
+  background-size: 200% 100%;
+  animation: landing-shine 8s linear infinite;
+}
+
+/* The tour's preview changing chapter: in from a little below and behind. */
+@keyframes landing-swap {
+  from { opacity: 0; transform: translateY(24px) scale(0.97); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.landing-swap { animation: landing-swap 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* The landing's stage changing chapter: the new screen sweeps in from the
+   right, turning into place; the chapter's big number fades up behind it. */
+@keyframes landing-stage-in {
+  from { opacity: 0; transform: translateX(12%) rotateY(-14deg) scale(0.96); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.landing-stage-in { animation: landing-stage-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes landing-ghost {
+  from { opacity: 0; transform: translateY(6%); }
+  to { opacity: 1; transform: none; }
+}
+.landing-ghost { animation: landing-ghost 1200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* The stage's notes pop in once the screen has landed. */
+@keyframes landing-callout {
+  from { opacity: 0; transform: translateY(12px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.landing-callout { animation: landing-callout 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* Inside it, the covers land one after another. */
+@keyframes landing-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.landing-swap [data-pop],
+.landing-stage-in [data-pop] {
+  animation: landing-pop 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 200ms);
+}
+
+/* Text lit by a band of light passing across it. */
+@keyframes landing-shine {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+.landing-shine {
+  background-image: linear-gradient(90deg, #ff8cc6, #c084fc, #ffffff, #c084fc, #ff8cc6);
+  background-size: 200% 100%;
+  animation: landing-shine 6s linear infinite;
+}
+
+@keyframes landing-blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(8%, 10%) scale(1.15); }
+  66% { transform: translate(-6%, 4%) scale(0.9); }
+}
+.landing-blob { animation: landing-blob 22s ease-in-out infinite; }
+
+@keyframes landing-ring {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(-360deg); }
+}
+.landing-ring { animation: landing-ring 60s linear infinite; }
+
+@keyframes landing-orbit {
+  to { transform: rotate(360deg); }
+}
+.landing-orbit { animation: landing-orbit 30s linear infinite; }
+
+@keyframes landing-slide-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes landing-slide-right {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.landing-slide-left { animation: landing-slide-left 80s linear infinite; }
+.landing-slide-right { animation: landing-slide-right 80s linear infinite; }
+
+@keyframes landing-discreet {
+  0%, 35% { filter: none; }
+  45%, 85% { filter: blur(10px) saturate(0.6); }
+  95%, 100% { filter: none; }
+}
+.landing-discreet { animation: landing-discreet 7s ease-in-out infinite; }
+@keyframes landing-toggle {
+  0%, 35% { left: 2px; }
+  45%, 85% { left: 12px; }
+  95%, 100% { left: 2px; }
+}
+.landing-toggle { animation: landing-toggle 7s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-discreet,
+  .landing-toggle,
+  .landing-rise,
+  .landing-swap,
+  .landing-swap [data-pop],
+  .landing-stage-in,
+  .landing-stage-in [data-pop],
+  .landing-ghost,
+  .landing-callout,
+  .landing-ink,
+  .landing-shine,
+  .landing-blob,
+  .landing-ring,
+  .landing-orbit,
+  .landing-slide-left,
+  .landing-slide-right {
+    animation: none;
+  }
+  .landing-reveal { opacity: 1; transform: none; transition: none; }
+}

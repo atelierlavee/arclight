@@ -21,8 +21,7 @@ import { fileByStudio } from "../library/studioCategory.js";
 import { probeMetadata, probeVideo } from "../metadata/videoProbe.js";
 import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill.js";
 import { probePhoto } from "../metadata/photoExif.js";
-import { ensurePosterFrame, generatePosterFrame } from "../media/poster.js";
-import { ensurePreviewClip } from "../media/preview.js";
+import { kickArtworkQueue } from "./artworkQueue.js";
 import {
   classifyByExtension,
   mimeTypeFor,
@@ -39,7 +38,10 @@ import { partialContentHash } from "./hash.js";
 import { walk } from "./walk.js";
 import { logActivity } from "../activity/log.js";
 
-const CONCURRENCY = 4;
+// Files indexed at once. Low on purpose: on a spinning disk, several files
+// read in parallel measured slower in total than one after another, the head
+// seeking between them. Raise it for an SSD.
+const CONCURRENCY = Math.max(1, Number(process.env.SCAN_CONCURRENCY) || 2);
 
 // -1 is a synchronous "reserved" placeholder, distinct from both null (idle)
 // and a real job id — see the race-condition note in startScan below.
@@ -142,19 +144,24 @@ async function runScan(jobId: number): Promise<void> {
     // whole library as gone.
     const unreadable = new Set<string>();
 
+    // The whole walk first, then the files: listing folders takes seconds
+    // even on a large drive, and knowing the total up front is what lets the
+    // progress bar show a share instead of only a count.
+    const found: { filePath: string; kind: MediaKind; root: (typeof roots)[number] }[] = [];
     for (const root of roots) {
       for await (const filePath of walk(root.path, unreadable)) {
         const kind = classifyByExtension(filePath);
         if (!kind) continue;
-
         seenPaths.add(filePath);
-
-        tasks.push(
-          limit(() =>
-            scanOneFile(jobId, filePath, kind, root, itemTypeIdByKind),
-          ),
-        );
+        found.push({ filePath, kind, root });
       }
+    }
+    await db.update(scanJobs).set({ filesTotal: found.length }).where(eq(scanJobs.id, jobId));
+
+    for (const { filePath, kind, root } of found) {
+      tasks.push(
+        limit(() => scanOneFile(jobId, filePath, kind, root, itemTypeIdByKind)),
+      );
     }
 
     await Promise.all(tasks);
@@ -201,6 +208,8 @@ async function runScan(jobId: number): Promise<void> {
       skipped: finished?.itemsSkipped ?? 0,
       failed: finished?.itemsFailed ?? 0,
     });
+    // Posters and previews for whatever the scan found, in the background.
+    kickArtworkQueue();
   } catch (err) {
     // Never rejects (scanOneFile catches its own errors), so this only waits.
     await Promise.allSettled(tasks);
@@ -314,20 +323,14 @@ async function processFile(
         if (item && needsAudioCodec(item.extraMetadata)) {
           await backfillAudioCodec(existingFile.mediaItemId);
         }
-        await ensureArtworkForItem(
-          existingFile.mediaItemId,
-          filePath,
-          existingFile.contentHash,
-        );
+        await backfillProbe(existingFile.mediaItemId, filePath);
       }
       return "skipped";
     }
 
-    // The file was rewritten in place (re-encoded, trimmed, replaced). The
-    // new hash is saved *before* any artwork is built: artwork is keyed by
-    // hash, so building it first used the stale one — a poster and preview of
-    // the old content, filed under a name nothing would look up again once
-    // the hash below landed, while the real one was never generated.
+    // The file was rewritten in place (re-encoded, trimmed, replaced). Artwork
+    // is keyed by hash, so the new one has the artwork queue build a fresh
+    // poster and preview after the scan.
     const contentHash = await partialContentHash(filePath, stats.size);
     await db
       .update(mediaFiles)
@@ -336,10 +339,9 @@ async function processFile(
 
     if (kind === "video") {
       // Duration and codec describe the old encode too. Re-probed here rather
-      // than left to ensureArtworkForItem, which only fills a *missing*
-      // duration — and the preview offsets are computed from this one.
+      // than left to backfillProbe, which only fills a *missing* duration —
+      // and the preview offsets are computed from this one.
       await reprobeVideo(existingFile.mediaItemId, filePath);
-      await ensureArtworkForItem(existingFile.mediaItemId, filePath, contentHash);
     }
     return "updated";
   }
@@ -414,11 +416,6 @@ async function processFile(
   // A new video goes straight into the first home tile; setting its studio
   // later (StashDB or by hand) refiles it.
   await fileByStudio([item.id]);
-
-  if (kind === "video") {
-    await generatePosterFrame(filePath, item.id, contentHash, durationSeconds);
-    await ensurePreviewClip(filePath, item.id, contentHash, durationSeconds);
-  }
 
   await logActivity("add", `Added "${title}"`, { kind }, item.id);
 
@@ -694,14 +691,10 @@ async function assignAlbums(roots: { path: string }[]): Promise<void> {
 }
 
 /**
- * Rebuilds a video's poster frame and preview clip if either isn't cached
- * (e.g. after the cache directory is cleared).
+ * Fills probe fields an older scan didn't record. Posters and previews are
+ * the artwork queue's job (artworkQueue.ts), after the scan.
  */
-async function ensureArtworkForItem(
-  mediaItemId: number,
-  filePath: string,
-  contentHash: string | null,
-): Promise<void> {
+async function backfillProbe(mediaItemId: number, filePath: string): Promise<void> {
   const [item] = await db
     .select()
     .from(mediaItems)
@@ -736,9 +729,6 @@ async function ensureArtworkForItem(
         .where(eq(mediaItems.id, mediaItemId));
     }
   }
-
-  await ensurePosterFrame(filePath, mediaItemId, contentHash, durationSeconds);
-  await ensurePreviewClip(filePath, mediaItemId, contentHash, durationSeconds);
 }
 
 async function clearMissingSince(mediaItemId: number): Promise<void> {

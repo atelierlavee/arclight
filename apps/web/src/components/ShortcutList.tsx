@@ -46,8 +46,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
  * Every keyboard shortcut in the app, in one place: the last section of
  * the Guide, which /help now opens on.
  *
- * Worth a page of its own because two of them have no button at all — the
- * appearance panel lost its header icon, and discreet mode is meant to be
+ * Worth a page of its own because the appearance panel has no button at
+ * all, and discreet mode, though it has one in the top bar, is meant to be
  * reachable without looking. A shortcut nobody can find is the same as no
  * shortcut.
  */

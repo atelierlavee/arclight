@@ -24,6 +24,11 @@ services:
       BROWSE_ROOTS: /media,/host/home,/host/volumes
       BACKUP_DIR: /app/backups
       APP_DATA_DIR: /app/app-data
+      # Files a scan reads at once, and posters/previews built at once after
+      # it. Low for a spinning disk, where parallel reads fight over the head;
+      # raise both for an SSD.
+      SCAN_CONCURRENCY: ${SCAN_CONCURRENCY:-2}
+      ARTWORK_CONCURRENCY: ${ARTWORK_CONCURRENCY:-1}
       WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://localhost:5173,http://localhost:3000}
       # This machine's address on the wifi, for Settings → Privacy to show a
       # phone. Filled in by docker/with-lan-host.sh when started through

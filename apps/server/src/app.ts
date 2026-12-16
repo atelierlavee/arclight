@@ -5,6 +5,7 @@ import "dotenv/config";
 import { buildApp } from "./buildApp.js";
 import { purgeExpiredSessions } from "./auth/sessions.js";
 import { failInterruptedScans } from "./scanner/pipeline.js";
+import { enableArtworkQueue } from "./scanner/artworkQueue.js";
 import { startScanSchedule } from "./scanner/schedule.js";
 import { startBackupSchedule } from "./backup/schedule.js";
 import { startReleaseSchedule } from "./library/stashdbReleases.js";
@@ -55,6 +56,8 @@ await seed();
 await seedCategories();
 await purgeExpiredSessions();
 await failInterruptedScans();
+// Picks up posters and previews a restart interrupted, then those of every scan.
+enableArtworkQueue();
 await startScanSchedule();
 startBackupSchedule();
 startReleaseSchedule();

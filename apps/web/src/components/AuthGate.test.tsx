@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loginWithPasskey } from "@/lib/webauthnApi";
@@ -20,7 +20,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The signed-out gate, past its landing page and on the form. */
 function renderGate(needsSetup = false, recovery = { authenticator: false }) {
+  const client = renderLanding(needsSetup, recovery);
+  fireEvent.click(screen.getAllByRole("button", { name: needsSetup ? "Set up Arc Light" : "Sign in" })[0]);
+  return client;
+}
+
+function renderLanding(needsSetup = false, recovery = { authenticator: false }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -34,6 +41,28 @@ function renderGate(needsSetup = false, recovery = { authenticator: false }) {
   );
   return client;
 }
+
+describe("landing page", () => {
+  it("comes before the sign-in form, and the form leads back to it", async () => {
+    const client = renderLanding();
+    const user = userEvent.setup();
+    expect(screen.getByRole("heading", { level: 1, name: /in its best light/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Sign in" })[0]);
+    expect(screen.getByLabelText("Username")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "About Arc Light" }));
+    expect(screen.getByRole("heading", { level: 1, name: /in its best light/ })).toBeInTheDocument();
+    client.clear();
+  });
+
+  it("offers setup on a new server", () => {
+    const client = renderLanding(true);
+    expect(screen.getAllByRole("button", { name: "Set up Arc Light" }).length).toBeGreaterThan(0);
+    client.clear();
+  });
+});
 
 describe("passkey login screen", () => {
   it("signs in without username or password and refreshes auth status", async () => {

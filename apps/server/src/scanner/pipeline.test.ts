@@ -113,6 +113,16 @@ describe("scanning", () => {
     expect(await db.select().from(series)).toEqual([]);
   });
 
+  it("knows how many files it will look at, for the progress bar", async () => {
+    await put("Alice/one.mp4");
+    await put("Alice/two.mp4");
+    await put("Alice/notes.txt");
+    await scan();
+    const job = await latestJob();
+    expect(job.filesTotal).toBe(2);
+    expect(job.filesScanned).toBe(2);
+  });
+
   it("is idempotent: a second scan changes nothing", async () => {
     await put("Alice/Shared.mp4");
     await scan();

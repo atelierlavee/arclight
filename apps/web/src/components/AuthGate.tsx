@@ -22,6 +22,8 @@ import { ProfileProvider } from "./ProfileProvider";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 import { CinemaPanel } from "./AuthBackdrop";
+import { Landing } from "./Landing";
+import { thumbnailUrl } from "@/lib/mediaItemApi";
 import { DEFAULT_COVER, fromTabLook, syncDisguise, useDisguise } from "@/lib/disguise";
 import { CoverApp } from "./cover/CoverApp";
 
@@ -57,6 +59,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status && !status.user) clearAppOpenUnlock();
   }, [status]);
+
+  // Signed out, the landing comes first (Landing.tsx), then the form. Never
+  // under a disguise: a page about Arc Light would say what this is.
+  const [entering, setEntering] = useState(false);
+  const showLanding = disguise.id === "none" && !entering;
+
+  // Development only: /?landing shows the landing page while signed in, to
+  // see it while adding its pictures without signing out.
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("landing")) {
+    return <LandingPreview />;
+  }
 
   if (isLoading) {
     return (
@@ -113,9 +126,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (showLanding) {
+    return <Landing setup={status?.needsSetup ?? false} onEnter={() => setEntering(true)} />;
+  }
+
   return (
     <AuthForm
       mode={status?.needsSetup ? "setup" : "login"}
+      onBack={disguise.id === "none" ? () => setEntering(false) : undefined}
       authenticator={status?.recovery?.authenticator ?? false}
       onSuccess={() => {
         clearAppOpenUnlock();
@@ -123,6 +141,29 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       }}
     />
   );
+}
+
+/**
+ * Development only (/?landing): the landing page while signed in, drawn with
+ * a random handful of the library's own thumbnails. Signed out it can't be:
+ * the server serves no library images before sign-in.
+ */
+function LandingPreview() {
+  const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
+  // ?landing=plain: as a signed-out visitor sees it, with no thumbnails.
+  const plain = new URLSearchParams(window.location.search).get("landing") === "plain";
+  const { data } = useQuery({
+    enabled: !plain,
+    queryKey: qk.landingPreview(seed),
+    queryFn: async () => {
+      const res = await fetch(`/api/media-items?sort=random&seed=${seed}&pageSize=80`);
+      if (!res.ok) return [];
+      const body = (await res.json()) as { items: { id: number; itemType?: string; thumbnailFile?: string | null }[] };
+      return body.items.filter((i) => i.itemType === "video").map((i) => thumbnailUrl(i, "medium"));
+    },
+    staleTime: Infinity,
+  });
+  return <Landing setup={false} stills={data ?? []} onEnter={() => window.location.assign("/")} />;
 }
 
 function LanBlocked() {
@@ -142,10 +183,13 @@ function LanBlocked() {
 
 function AuthForm({
   mode,
+  onBack,
   authenticator,
   onSuccess,
 }: {
   mode: "setup" | "login";
+  /** Back to the landing page, when there is one. */
+  onBack?: () => void;
   /** Whether an authenticator app is set up, for "Forgot password?". */
   authenticator: boolean;
   onSuccess: () => void;
@@ -196,6 +240,16 @@ function AuthForm({
       {/* The poster: a short banner on a phone, the whole left side on a wide screen. */}
       {disguise.id === "none" ? (
         <CinemaPanel>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="group absolute left-6 top-10 flex items-center gap-1.5 text-sm font-medium text-white/60 transition-colors hover:text-white sm:left-10 lg:left-16"
+            >
+              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" />
+              About Arc Light
+            </button>
+          )}
           <div className="relative px-6 pb-12 pt-28 sm:px-10 lg:px-16 lg:pb-20">
             <BrandLogo size="hero" />
             <p className="mt-6 hidden max-w-md text-base leading-relaxed text-white/60 lg:block">

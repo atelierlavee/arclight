@@ -22,6 +22,7 @@ import { SpotlightSearch, openSpotlight } from "./SpotlightSearch";
 import { AppFooter } from "./AppFooter";
 import { Sidebar } from "./Sidebar";
 import { HealthIndicator, TopNav } from "./TopNav";
+import { DiscreetToggle, QueueButton, ScanLine, ScanPill } from "./NavExtras";
 import { useMasthead } from "./useMasthead";
 import { UserMenu } from "./UserMenu";
 import { cn } from "@/lib/utils";
@@ -302,6 +303,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             )}
           >
             <span aria-hidden className="masthead-rule hidden md:block" />
+            <ScanLine />
 
             {/* On phones the sidebar is behind a button, so the header carries
                 the only way to reach it — and the page title with it. */}
@@ -332,8 +334,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               {/* The current page's actions are portalled in here. `contents`
                   so they sit in this row's flex layout as if written inline. */}
               <div ref={setActionsSlot} className="contents" />
+              <ScanPill />
+              <QueueButton />
               {!isMobile && <HealthIndicator />}
               <NotificationCenter />
+              <DiscreetToggle />
               <ThemeToggle />
               <button
                 type="button"
