@@ -29,23 +29,7 @@ export function CinemaArt({ className }: { className?: string }) {
   );
 }
 
-/** The full-screen form, dimmed, behind the profile picker and the unlock screen. */
+/** The art, dimmed, behind the profile picker and the unlock screen. */
 export function AuthBackdrop() {
   return <CinemaArt className="fixed inset-0 opacity-70" />;
-}
-
-/**
- * The poster half of the sign-in screen: the art edge to edge, with the
- * title set low on it like a film's credit block.
- */
-export function CinemaPanel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="keep-dark relative isolate flex flex-col justify-end overflow-hidden text-foreground">
-      <CinemaArt className="absolute inset-0 -z-10" />
-      {/* Letterbox: a hairline at top and bottom, as on a projected frame. */}
-      <span aria-hidden className="absolute inset-x-0 top-6 h-px bg-white/10" />
-      <span aria-hidden className="absolute inset-x-0 bottom-6 h-px bg-white/10" />
-      {children}
-    </div>
-  );
 }

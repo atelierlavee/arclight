@@ -1133,85 +1133,66 @@ video.custom-seek::-webkit-media-controls-timeline {
     inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
-.landing-reveal {
-  opacity: 0;
-  transform: translateY(32px);
-  transition:
-    opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.landing-reveal-in { opacity: 1; transform: none; }
+/* ── The landing page (components/Landing.tsx) ─────────────────────────── */
 
+/* Rising into place: the hero on load, everything else as it scrolls in. */
 @keyframes landing-rise {
   from { opacity: 0; transform: translateY(32px); filter: blur(8px); }
   to { opacity: 1; transform: none; filter: none; }
 }
 .landing-rise { animation: landing-rise 1000ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* The light page's panels: white paper with a hairline and a soft shadow. */
-.paper {
-  background: #ffffff;
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.06),
-    0 1px 2px rgb(0 0 0 / 0.04),
-    0 12px 40px -12px rgb(0 0 0 / 0.12);
-}
-
-/* Ink for the light page: the brand's pink into violet, slowly moving. */
-.landing-ink {
-  background-image: linear-gradient(90deg, #e11d74, #9333ea, #f97316, #9333ea, #e11d74);
-  background-size: 200% 100%;
-  animation: landing-shine 8s linear infinite;
-}
-
-/* The tour's preview changing chapter: in from a little below and behind. */
-@keyframes landing-swap {
-  from { opacity: 0; transform: translateY(24px) scale(0.97); filter: blur(6px); }
+/* The hero's heading, a word at a time: up out of a blur, tipping forward. */
+@keyframes landing-word {
+  from { opacity: 0; transform: translateY(0.45em) rotateX(40deg); filter: blur(12px); }
   to { opacity: 1; transform: none; filter: none; }
 }
-.landing-swap { animation: landing-swap 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-/* The landing's stage changing chapter: the new screen sweeps in from the
-   right, turning into place; the chapter's big number fades up behind it. */
-@keyframes landing-stage-in {
-  from { opacity: 0; transform: translateX(12%) rotateY(-14deg) scale(0.96); filter: blur(8px); }
-  to { opacity: 1; transform: none; filter: none; }
+.landing-word {
+  animation: landing-word 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--w, 0) * 90ms + 80ms);
+  transform-origin: 50% 100%;
 }
-.landing-stage-in { animation: landing-stage-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes landing-ghost {
-  from { opacity: 0; transform: translateY(6%); }
-  to { opacity: 1; transform: none; }
+/* The coloured words keep their flowing light once they've landed. */
+.landing-word.brand-flow {
+  animation:
+    landing-word 900ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--w, 0) * 90ms + 80ms) both,
+    brand-flow 6s linear infinite,
+    brand-glow 4s ease-in-out infinite;
 }
-.landing-ghost { animation: landing-ghost 1200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* The stage's notes pop in once the screen has landed. */
-@keyframes landing-callout {
-  from { opacity: 0; transform: translateY(12px) scale(0.9); }
-  to { opacity: 1; transform: none; }
-}
-.landing-callout { animation: landing-callout 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-
-/* Inside it, the covers land one after another. */
+/* Inside a screen that has just risen, the covers land one after another. */
 @keyframes landing-pop {
   from { opacity: 0; transform: translateY(10px) scale(0.94); }
   to { opacity: 1; transform: none; }
 }
-.landing-swap [data-pop],
-.landing-stage-in [data-pop] {
+.landing-rise [data-pop] {
   animation: landing-pop 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 200ms);
+  animation-delay: calc(var(--i, 0) * 70ms + 300ms);
 }
 
-/* Text lit by a band of light passing across it. */
-@keyframes landing-shine {
-  from { background-position: 0% 50%; }
-  to { background-position: 200% 50%; }
-}
-.landing-shine {
-  background-image: linear-gradient(90deg, #ff8cc6, #c084fc, #ffffff, #c084fc, #ff8cc6);
-  background-size: 200% 100%;
-  animation: landing-shine 6s linear infinite;
+/* A feature's three points, ticking in one after another. */
+.landing-rise .landing-point {
+  animation: landing-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 350ms);
 }
 
+/* The notes beside a screen pop in once it has landed, then drift. */
+@keyframes landing-callout {
+  from { opacity: 0; transform: translateY(12px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.landing-callout { opacity: 0; }
+.landing-rise .landing-callout {
+  animation:
+    landing-callout 700ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--delay, 700ms) both,
+    landing-float 6s ease-in-out calc(var(--delay, 700ms) + 700ms) infinite;
+}
+
+/* The hero's light: two soft clouds of colour, slowly drifting. */
 @keyframes landing-blob {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(8%, 10%) scale(1.15); }
@@ -1219,28 +1200,103 @@ video.custom-seek::-webkit-media-controls-timeline {
 }
 .landing-blob { animation: landing-blob 22s ease-in-out infinite; }
 
-@keyframes landing-ring {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(-360deg); }
+/* The hero's screen leans back, and stands up as you scroll to it.
+   --hero (0 → 1) is set on the page by Landing as it scrolls. */
+.landing-tilt {
+  transform: perspective(1800px) rotateX(calc((1 - var(--hero, 0)) * 9deg)) scale(calc(0.95 + var(--hero, 0) * 0.05));
+  transform-origin: 50% 0;
+  will-change: transform;
 }
-.landing-ring { animation: landing-ring 60s linear infinite; }
 
-@keyframes landing-orbit {
-  to { transform: rotate(360deg); }
+/* A band of light across a white button, on hover. */
+.landing-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 45 149 / 0.22) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
-.landing-orbit { animation: landing-orbit 30s linear infinite; }
+.landing-sheen:hover::after { transform: translateX(120%); }
 
-@keyframes landing-slide-left {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+/* The line joining the three steps, drawn in as they arrive. */
+@keyframes landing-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
-@keyframes landing-slide-right {
-  from { transform: translateX(-50%); }
-  to { transform: translateX(0); }
-}
-.landing-slide-left { animation: landing-slide-left 80s linear infinite; }
-.landing-slide-right { animation: landing-slide-right 80s linear infinite; }
+.landing-draw { transform: scaleX(0); }
+.landing-rise .landing-draw { animation: landing-draw 1400ms cubic-bezier(0.65, 0, 0.35, 1) 300ms both; }
 
+/* The small-things cards: a soft light that follows the pointer. */
+.landing-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(360px circle at var(--x, 50%) var(--y, 0%), rgb(255 45 149 / 0.09), transparent 60%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+.landing-card:hover::before { opacity: 1; }
+
+/* Search, typed out a letter at a time, with a blinking caret. */
+@keyframes landing-type {
+  from { width: 0; }
+  to { width: calc(var(--n) * 1ch); }
+}
+.landing-type { animation: landing-type 800ms steps(var(--n)) 150ms both; }
+@keyframes landing-caret {
+  50% { opacity: 0; }
+}
+.landing-caret { animation: landing-caret 1s steps(1) infinite; }
+
+/* Channels: a burst of static over the change of picture. */
+@keyframes landing-static {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+.landing-static {
+  animation:
+    channel-static 0.12s steps(3) infinite,
+    landing-static 550ms ease-out both;
+}
+
+/* Profiles: the faces bob, each a beat after the last. */
+.landing-bob {
+  display: inline-block;
+  animation: landing-float 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.8s);
+}
+
+/* Wanted: a band of light passing down the list. */
+@keyframes landing-shimmer {
+  0%, 60% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.landing-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.06) 50%, transparent 70%);
+  animation: landing-shimmer 3.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.25s);
+  pointer-events: none;
+}
+
+/* The sign-in box opening over the page. */
+@keyframes signin-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes signin-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.signin-backdrop { animation: signin-backdrop 250ms ease-out both; }
+.signin-in { animation: signin-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Discreet mode, shown: the covers blur and clear, the switch flips. */
 @keyframes landing-discreet {
   0%, 35% { filter: none; }
   45%, 85% { filter: blur(10px) saturate(0.6); }
@@ -1258,20 +1314,25 @@ video.custom-seek::-webkit-media-controls-timeline {
   .landing-discreet,
   .landing-toggle,
   .landing-rise,
-  .landing-swap,
-  .landing-swap [data-pop],
-  .landing-stage-in,
-  .landing-stage-in [data-pop],
-  .landing-ghost,
-  .landing-callout,
-  .landing-ink,
-  .landing-shine,
+  .landing-word,
+  .landing-word.brand-flow,
+  .landing-rise [data-pop],
+  .landing-rise .landing-point,
   .landing-blob,
-  .landing-ring,
-  .landing-orbit,
-  .landing-slide-left,
-  .landing-slide-right {
+  .landing-type,
+  .landing-caret,
+  .landing-static,
+  .landing-bob,
+  .landing-shimmer::after,
+  .signin-backdrop,
+  .signin-in {
     animation: none;
   }
-  .landing-reveal { opacity: 1; transform: none; transition: none; }
+  .landing-rise .landing-callout { animation: none; opacity: 1; }
+  .landing-tilt { transform: none; }
+  .landing-draw,
+  .landing-rise .landing-draw { animation: none; transform: none; }
+  .landing-type { width: auto; }
+  .landing-static { opacity: 0; }
+  .landing-sheen::after { display: none; }
 }

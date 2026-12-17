@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Fingerprint, Loader2, Lock, Server, Smartphone, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Fingerprint, Loader2, Lock, Server, Smartphone, WifiOff, X } from "lucide-react";
 import {
   LanBlockedError,
   fetchAuthStatus,
@@ -21,7 +21,7 @@ import { ProfilePicker } from "./ProfilePicker";
 import { ProfileProvider } from "./ProfileProvider";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { CinemaPanel } from "./AuthBackdrop";
+import { Portal } from "./Portal";
 import { Landing } from "./Landing";
 import { thumbnailUrl } from "@/lib/mediaItemApi";
 import { DEFAULT_COVER, fromTabLook, syncDisguise, useDisguise } from "@/lib/disguise";
@@ -60,10 +60,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (status && !status.user) clearAppOpenUnlock();
   }, [status]);
 
-  // Signed out, the landing comes first (Landing.tsx), then the form. Never
-  // under a disguise: a page about Arc Light would say what this is.
+  // Signed out, the landing page (Landing.tsx), whose Sign in opens the form
+  // over it. Never under a disguise: a page about Arc Light would say what
+  // this is, so a disguised server shows the plain form page instead.
   const [entering, setEntering] = useState(false);
-  const showLanding = disguise.id === "none" && !entering;
 
   // Development only: /?landing shows the landing page while signed in, to
   // see it while adding its pictures without signing out.
@@ -126,21 +126,30 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (showLanding) {
-    return <Landing setup={status?.needsSetup ?? false} onEnter={() => setEntering(true)} />;
+  const mode = status?.needsSetup ? "setup" : "login";
+  const authenticator = status?.recovery?.authenticator ?? false;
+  const onSuccess = () => {
+    clearAppOpenUnlock();
+    return queryClient.invalidateQueries({ queryKey: qk.authStatus });
+  };
+
+  if (disguise.id === "none") {
+    return (
+      <>
+        <Landing setup={mode === "setup"} onEnter={() => setEntering(true)} />
+        {entering && (
+          <SignInDialog
+            mode={mode}
+            authenticator={authenticator}
+            onSuccess={onSuccess}
+            onClose={() => setEntering(false)}
+          />
+        )}
+      </>
+    );
   }
 
-  return (
-    <AuthForm
-      mode={status?.needsSetup ? "setup" : "login"}
-      onBack={disguise.id === "none" ? () => setEntering(false) : undefined}
-      authenticator={status?.recovery?.authenticator ?? false}
-      onSuccess={() => {
-        clearAppOpenUnlock();
-        return queryClient.invalidateQueries({ queryKey: qk.authStatus });
-      }}
-    />
-  );
+  return <AuthForm mode={mode} authenticator={authenticator} onSuccess={onSuccess} />;
 }
 
 /**
@@ -181,20 +190,80 @@ function LanBlocked() {
   );
 }
 
-function AuthForm({
-  mode,
-  onBack,
-  authenticator,
-  onSuccess,
-}: {
+type AuthFieldsProps = {
   mode: "setup" | "login";
-  /** Back to the landing page, when there is one. */
-  onBack?: () => void;
   /** Whether an authenticator app is set up, for "Forgot password?". */
   authenticator: boolean;
   onSuccess: () => void;
-}) {
+};
+
+/**
+ * Signed out under a disguise: a plain page with that app's name and icon,
+ * and nothing that says what this really is (lib/disguise.ts).
+ */
+function AuthForm(props: AuthFieldsProps) {
   const disguise = useDisguise();
+  return (
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[1.25fr_1fr]">
+      <div className="flex items-end gap-4 bg-secondary/30 px-6 pb-10 pt-24 sm:px-10 lg:items-center lg:px-16 lg:pb-0 lg:pt-0">
+        <img src={disguise.icon} alt="" className="size-14 lg:size-20" />
+        <span className="text-4xl font-semibold tracking-tight lg:text-6xl">{disguise.name}</span>
+      </div>
+
+      <main className="flex flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">
+        <AuthFields {...props} />
+        <p className="mx-auto mt-16 flex w-full max-w-sm items-center gap-1.5 text-[11px] text-muted-foreground/60">
+          <Lock className="size-3" />
+          Private server · your library never leaves it
+        </p>
+      </main>
+    </div>
+  );
+}
+
+/**
+ * Sign in (or first-time setup) over the landing page, so there is no
+ * separate page to go to and back from. Escape or a click outside closes it.
+ */
+function SignInDialog({ onClose, ...props }: AuthFieldsProps & { onClose: () => void }) {
+  return (
+    <Portal>
+      <div
+        className="signin-backdrop keep-dark fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={props.mode === "setup" ? "Create your account" : "Sign in"}
+          className="signin-in relative my-auto w-full max-w-md rounded-2xl border border-white/10 bg-[#111114]/95 px-6 py-8 text-foreground shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9),0_0_90px_-30px_rgb(255_45_149/0.4)] sm:px-10 sm:py-10"
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute right-3 top-3 rounded-md p-2 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+          <AuthFields {...props} />
+          <p className="mx-auto mt-8 flex w-full max-w-sm items-center gap-1.5 text-[11px] text-muted-foreground/60">
+            <Lock className="size-3" />
+            Private server · your library never leaves it
+          </p>
+        </div>
+      </div>
+    </Portal>
+  );
+}
+
+/** The sign-in or setup form, or "Forgot password?" once chosen. */
+function AuthFields({ mode, authenticator, onSuccess }: AuthFieldsProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -236,168 +305,131 @@ function AuthForm({
     ?? (submit.error instanceof Error ? submit.error.message : null);
 
   return (
-    <div className="grid min-h-dvh bg-background lg:grid-cols-[1.25fr_1fr]">
-      {/* The poster: a short banner on a phone, the whole left side on a wide screen. */}
-      {disguise.id === "none" ? (
-        <CinemaPanel>
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="group absolute left-6 top-10 flex items-center gap-1.5 text-sm font-medium text-white/60 transition-colors hover:text-white sm:left-10 lg:left-16"
-            >
-              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" />
-              About Arc Light
-            </button>
-          )}
-          <div className="relative px-6 pb-12 pt-28 sm:px-10 lg:px-16 lg:pb-20">
-            <BrandLogo size="hero" />
-            <p className="mt-6 hidden max-w-md text-base leading-relaxed text-white/60 lg:block">
-              Your private collection, on your own server. Nobody else holds the key.
-            </p>
-          </div>
-        </CinemaPanel>
-      ) : (
-        // Disguised (lib/disguise.ts): a plain panel with that app's name and
-        // icon, and nothing that says what this really is.
-        <div className="flex items-end gap-4 bg-secondary/30 px-6 pb-10 pt-24 sm:px-10 lg:items-center lg:px-16 lg:pb-0 lg:pt-0">
-          <img src={disguise.icon} alt="" className="size-14 lg:size-20" />
-          <span className="text-4xl font-semibold tracking-tight lg:text-6xl">{disguise.name}</span>
-        </div>
-      )}
+    <>
+    {recovering ? (
+      <RecoverForm authenticator={authenticator} onBack={() => setRecovering(false)} onSuccess={onSuccess} />
+    ) : (
+    <form onSubmit={handleSubmit} className="mx-auto w-full max-w-sm animate-fade-in space-y-7">
+      <div className="space-y-1.5">
+        <h1 className="text-3xl font-semibold tracking-tight">
+          {isSetup ? "Create your account" : "Welcome back"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {isSetup
+            ? "This is the only account — it's created once and the setup page then closes for good."
+            : "Sign in to your library."}
+        </p>
+      </div>
 
-      {/* The form: a plain, solid panel, so the poster does the talking. */}
-      <main className="flex flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">
-        {recovering ? (
-          <RecoverForm authenticator={authenticator} onBack={() => setRecovering(false)} onSuccess={onSuccess} />
-        ) : (
-        <form onSubmit={handleSubmit} className="mx-auto w-full max-w-sm animate-fade-in space-y-7">
-          <div className="space-y-1.5">
-            <h1 className="text-3xl font-semibold tracking-tight">
-              {isSetup ? "Create your account" : "Welcome back"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {isSetup
-                ? "This is the only account — it's created once and the setup page then closes for good."
-                : "Sign in to your library."}
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <label className="block space-y-1.5">
-              <span className={labelClass}>Username</span>
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                autoFocus
-                className={inputClass}
-              />
+      <div className="space-y-4">
+        <label className="block space-y-1.5">
+          <span className={labelClass}>Username</span>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            autoFocus
+            className={inputClass}
+          />
+        </label>
+        {/* A div, not a label around everything: "Forgot password?" must
+            not become part of the field's name. */}
+        <div className="space-y-1.5">
+          <span className="flex items-baseline justify-between">
+            <label htmlFor="auth-password" className={labelClass}>
+              Password
             </label>
-            {/* A div, not a label around everything: "Forgot password?" must
-                not become part of the field's name. */}
-            <div className="space-y-1.5">
-              <span className="flex items-baseline justify-between">
-                <label htmlFor="auth-password" className={labelClass}>
-                  Password
-                </label>
-                {!isSetup && (
-                  <button
-                    type="button"
-                    onClick={() => setRecovering(true)}
-                    className="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline"
-                  >
-                    Forgot password?
-                  </button>
-                )}
-              </span>
-              <span className="relative block">
-                <input
-                  id="auth-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={isSetup ? "new-password" : "current-password"}
-                  className={cn(inputClass, "pr-11")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((shown) => !shown)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </span>
-            </div>
-            {isSetup && (
-              <label className="block space-y-1.5">
-                <span className={labelClass}>Confirm password</span>
-                <input
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  className={inputClass}
-                />
-              </label>
-            )}
-          </div>
-
-          {isSetup && !error && (
-            <p className="text-xs text-muted-foreground">
-              {password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-                ? `${MIN_PASSWORD_LENGTH - password.length} more character${
-                    MIN_PASSWORD_LENGTH - password.length === 1 ? "" : "s"
-                  } needed`
-                : confirm.length > 0 && password !== confirm
-                  ? "Passwords don’t match yet"
-                  : `At least ${MIN_PASSWORD_LENGTH} characters, and confirm it below.`}
-            </p>
-          )}
-
-          {error && (
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </p>
-          )}
-
-          <div className="space-y-4">
-            <button
-              type="submit"
-              disabled={submit.isPending || passkey.isPending || !username || !password || (isSetup && !confirm)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
-            >
-              {submit.isPending && <Loader2 className="size-4 animate-spin" />}
-              {isSetup ? "Create account" : "Sign in"}
-            </button>
-
             {!isSetup && (
               <button
                 type="button"
-                disabled={submit.isPending || passkey.isPending}
-                onClick={() => {
-                  setLocalError(null);
-                  submit.reset();
-                  passkey.mutate();
-                }}
-                className="group flex w-full items-center justify-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                onClick={() => setRecovering(true)}
+                className="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline"
               >
-                {passkey.isPending ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
-                Use a passkey instead
-                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                Forgot password?
               </button>
             )}
-          </div>
-        </form>
+          </span>
+          <span className="relative block">
+            <input
+              id="auth-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              type={showPassword ? "text" : "password"}
+              autoComplete={isSetup ? "new-password" : "current-password"}
+              className={cn(inputClass, "pr-11")}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((shown) => !shown)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </span>
+        </div>
+        {isSetup && (
+          <label className="block space-y-1.5">
+            <span className={labelClass}>Confirm password</span>
+            <input
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              className={inputClass}
+            />
+          </label>
         )}
+      </div>
 
-        <p className="mx-auto mt-16 flex w-full max-w-sm items-center gap-1.5 text-[11px] text-muted-foreground/60">
-          <Lock className="size-3" />
-          Private server · your library never leaves it
+      {isSetup && !error && (
+        <p className="text-xs text-muted-foreground">
+          {password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+            ? `${MIN_PASSWORD_LENGTH - password.length} more character${
+                MIN_PASSWORD_LENGTH - password.length === 1 ? "" : "s"
+              } needed`
+            : confirm.length > 0 && password !== confirm
+              ? "Passwords don’t match yet"
+              : `At least ${MIN_PASSWORD_LENGTH} characters, and confirm it below.`}
         </p>
-      </main>
-    </div>
+      )}
+
+      {error && (
+        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <div className="space-y-4">
+        <button
+          type="submit"
+          disabled={submit.isPending || passkey.isPending || !username || !password || (isSetup && !confirm)}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-md bg-foreground px-4 font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
+        >
+          {submit.isPending && <Loader2 className="size-4 animate-spin" />}
+          {isSetup ? "Create account" : "Sign in"}
+        </button>
+
+        {!isSetup && (
+          <button
+            type="button"
+            disabled={submit.isPending || passkey.isPending}
+            onClick={() => {
+              setLocalError(null);
+              submit.reset();
+              passkey.mutate();
+            }}
+            className="group flex w-full items-center justify-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+          >
+            {passkey.isPending ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />}
+            Use a passkey instead
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        )}
+      </div>
+    </form>
+    )}
+    </>
   );
 }
 

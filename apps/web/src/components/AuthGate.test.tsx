@@ -43,17 +43,20 @@ function renderLanding(needsSetup = false, recovery = { authenticator: false }) 
 }
 
 describe("landing page", () => {
-  it("comes before the sign-in form, and the form leads back to it", async () => {
+  it("opens the sign-in form over itself, and closes it again", async () => {
     const client = renderLanding();
     const user = userEvent.setup();
-    expect(screen.getByRole("heading", { level: 1, name: /in its best light/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Own your fantasies/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Sign in" })[0]);
+    expect(screen.getByRole("dialog", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
+    // The landing page stays underneath.
+    expect(screen.getByRole("heading", { level: 1, name: /Own your fantasies/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "About Arc Light" }));
-    expect(screen.getByRole("heading", { level: 1, name: /in its best light/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     client.clear();
   });
 
