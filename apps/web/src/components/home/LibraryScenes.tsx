@@ -67,7 +67,7 @@ export function LibraryScene() {
       <PageRibbon />
 
       <div className="mb-10 flex justify-center md:mb-12">
-        <Kicker>In the library</Kicker>
+        <Kicker>Your filthiest secrets</Kicker>
       </div>
 
       <ul className="grid grid-cols-2 justify-items-center gap-6 sm:flex sm:justify-center sm:gap-0">
@@ -187,9 +187,9 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
       <section className="space-y-6 py-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-3">
-            <Kicker>The cast</Kicker>
+            <Kicker>The bodies that own you</Kicker>
             <p className="text-2xl font-black leading-tight tracking-tight md:text-3xl">
-              Beauty in every curve. <span className="text-primary">Temptation in every glance.</span>
+              Every curve a confession. <span className="text-primary">Every glance a dare.</span>
             </p>
           </div>
           <Link
@@ -247,13 +247,13 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
 
       {/* The section's own words, which stay put while the spotlight moves. */}
       <div className="relative max-w-2xl space-y-3 px-6 pt-14 md:px-14 md:pt-16">
-        <Kicker>The cast</Kicker>
+        <Kicker>The bodies that own you</Kicker>
         <p className="text-2xl font-black leading-tight tracking-tight md:text-3xl">
-          Beauty in every curve. <span className="text-primary">Temptation in every glance.</span>
+          Every curve a confession. <span className="text-primary">Every glance a dare.</span>
         </p>
         <p className="text-muted-foreground">
-          Discover stunning performers, captivating bodies, and irresistible beauty. Find the faces and
-          personalities that catch your eye.
+          The bodies you can’t shake and the faces that keep you up at night. Pick one. Lose
+          yourself.
         </p>
       </div>
 
@@ -443,9 +443,9 @@ export function StudiosScene() {
       <PageRibbon />
       <div className="flex flex-wrap items-end justify-between gap-4 px-6 md:px-14">
         <div className="space-y-3">
-          <Kicker>The studios</Kicker>
+          <Kicker>Where your sins are made</Kicker>
           <p className="max-w-2xl text-2xl font-black leading-tight tracking-tight md:text-3xl">
-            Irresistible women. <span className="text-primary">Untamed fantasies.</span>
+            Lights. Camera. <span className="text-primary">Sin.</span>
           </p>
         </div>
         <div className="flex items-center gap-5">

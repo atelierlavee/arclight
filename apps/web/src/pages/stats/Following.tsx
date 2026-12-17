@@ -42,13 +42,13 @@ export function Following({ stats }: { stats: FollowingStats }) {
         <Figure label="Following" value={String(stats.following.performers + stats.following.studios)} />
       </dl>
       <p className="-mt-6 max-w-prose text-sm text-muted-foreground">
-        Of the time you've watched, the share that was someone or some studio you follow.
+        How much of your watching belongs to the ones you follow, performers and studios alike.
       </p>
 
       <div className="grid gap-10 md:grid-cols-2">
         {top.length > 0 && (
           <div>
-            <Heading>Most watched this month</Heading>
+            <Heading>Who had you this month</Heading>
             <ol className="divide-y divide-border border-y border-border">
               {top.map((row, index) => (
                 <li key={`${row.kind}${row.id}`} className="flex items-baseline gap-4 py-2.5">
@@ -63,7 +63,7 @@ export function Following({ stats }: { stats: FollowingStats }) {
 
         {quiet.length > 0 && (
           <div>
-            <Heading>Gone quiet</Heading>
+            <Heading>Gone cold</Heading>
             <p className="-mt-1 mb-3 text-xs text-muted-foreground">
               Followed, but not watched in over {stats.quietDays} days.
             </p>

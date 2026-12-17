@@ -41,7 +41,7 @@ export function PerformerContinueWatching({
 
   return (
     <MediaRow
-      title="Continue watching"
+      title="Unfinished business"
       items={data?.items ?? []}
       loading={isLoading}
       onSelectItem={(id) => onSelect(id, false)}

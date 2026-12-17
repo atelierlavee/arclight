@@ -58,7 +58,7 @@ export function RelatedItems({
   return (
     <div className="border-t border-border px-4 py-6 md:px-6">
       <MediaRow
-        title="More Like This"
+        title="More of the same sin"
         items={items}
         loading={isLoading}
         onSelectItem={onSelect}

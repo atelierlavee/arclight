@@ -236,7 +236,7 @@ export function Trophies({ list, unlocked }: { list: Achievement[]; unlocked: Re
           </div>
         </div>
         {earned.length === 0 ? (
-          <p className="text-muted-foreground">None yet — your first one is an hour of watching away.</p>
+          <p className="text-muted-foreground">None yet. Give in for one hour and the first is yours.</p>
         ) : (
           <div className="flex flex-wrap gap-x-6 gap-y-8">
             {earned.map((badge, i) => (
@@ -248,7 +248,7 @@ export function Trophies({ list, unlocked }: { list: Achievement[]; unlocked: Re
 
       {locked.length > 0 && (
         <div>
-          <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Still to unlock</p>
+          <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Still out of reach</p>
           <ul className="grid gap-x-10 gap-y-1 md:grid-cols-2">
             {locked.map((badge, i) => (
               <LockedBadge key={badge.id} badge={badge} index={i} visible={visible} />

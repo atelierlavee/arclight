@@ -147,7 +147,7 @@ export function PerformerCareer({
           <span className="h-px w-8 bg-primary/60" />
           Roulette
         </h2>
-        <p className="text-sm text-muted-foreground">Spin, and let fate pick tonight&rsquo;s scene.</p>
+        <p className="text-sm text-muted-foreground">Spin. Surrender. Let fate pick tonight&rsquo;s sin.</p>
       </div>
 
       <div>

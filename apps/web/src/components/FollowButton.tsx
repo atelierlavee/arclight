@@ -46,7 +46,7 @@ export function FollowButton({
       void queryClient.invalidateQueries({ queryKey: qk.studios.all });
       toast({
         title: followed ? `Unfollowed ${name}` : `Following ${name}`,
-        description: followed ? undefined : "Their new videos will show on your home page.",
+        description: followed ? undefined : "Every new video they make lands on your home page, first.",
       });
     } catch (error) {
       toast({

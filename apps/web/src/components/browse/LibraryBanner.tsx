@@ -97,22 +97,22 @@ export function LibraryBanner({ docked = false }: { docked?: boolean }) {
           <div ref={textRef} className="flex max-w-3xl flex-col items-center space-y-7 will-change-transform">
             <div className="space-y-4">
               <h1 className="text-4xl font-black leading-[0.95] tracking-tighter text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)] md:text-6xl lg:text-5xl xl:text-6xl">
-                <span className="bl-shimmer pr-[0.08em] italic">Desire</span> has a home
+                <span className="bl-shimmer pr-[0.08em] italic">Sin</span> lives here
               </h1>
               {/* The line's own words, unchanged: the four desires lifted out in
                   white, the closing sentence set apart in the accent. */}
               <div className="space-y-4">
                 <p className="text-balance text-base font-light leading-relaxed text-white/60 md:text-lg">
-                  A private collection of{" "}
-                  <em className="font-medium not-italic text-white">seductive encounters</em>,{" "}
-                  <em className="font-medium not-italic text-white">irresistible attractions</em>,{" "}
-                  <em className="font-medium not-italic text-white">wild imaginations</em>, and{" "}
-                  <em className="font-medium not-italic text-white">guilty pleasures</em>. From hidden
-                  gems to all-time favourites, keep every captivating discovery close.
+                  A locked room full of{" "}
+                  <em className="font-medium not-italic text-white">sweat-soaked encounters</em>,{" "}
+                  <em className="font-medium not-italic text-white">forbidden attractions</em>,{" "}
+                  <em className="font-medium not-italic text-white">filthy imaginations</em>, and{" "}
+                  <em className="font-medium not-italic text-white">pleasures you’d never confess</em>. From hidden
+                  gems to all-time favourites, every last one stays locked in here with you.
                 </p>
                 <p className="flex items-center justify-center gap-3 text-sm font-medium italic tracking-wide text-primary md:text-base">
                   <span aria-hidden className="h-px w-8 bg-gradient-to-r from-transparent to-primary/70" />
-                  Because some things are simply worth keeping.
+                  Some hungers never get old.
                   <span aria-hidden className="h-px w-8 bg-gradient-to-l from-transparent to-primary/70" />
                 </p>
               </div>
@@ -201,7 +201,7 @@ function FreshStrip({
   return (
     <div className="flex max-w-full flex-col items-center space-y-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/60">
-        Fresh
+        Just dropped
       </p>
       {/* Five fit side by side; on a phone they scroll. */}
       <div className="scrollbar-hide -my-2 flex max-w-full snap-x gap-2.5 overflow-x-auto py-2">

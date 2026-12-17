@@ -316,7 +316,7 @@ export function PeekPanel({
                 </p>
               ) : (
                 <p className="text-sm text-muted-foreground/60">
-                  No description yet.
+                  No words yet. The pictures say enough.
                 </p>
               )}
             </section>
@@ -326,7 +326,7 @@ export function PeekPanel({
                 Tags
               </h3>
               {item.tags.length === 0 && !editing ? (
-                <p className="text-sm text-muted-foreground/60">No tags yet.</p>
+                <p className="text-sm text-muted-foreground/60">Untagged. For now.</p>
               ) : (
                 <TagEditor
                   itemId={item.id}

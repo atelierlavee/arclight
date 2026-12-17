@@ -335,7 +335,7 @@ export function PerformerPanel({
         </>
       ) : (
         <p className="mt-4 text-xs text-muted-foreground">
-          No connections with the current filters.
+          No one’s tangled up here. Loosen the filters to see more connections.
         </p>
       )}
     </aside>

@@ -236,14 +236,14 @@ export function PlaySurface({
               type="button"
               role="menuitem"
               onClick={() => void bestBits()}
-              title="Your favourite chapters, then the most replayed parts of loved videos"
+              title="The chapters you favourited, then the parts of loved videos you can’t stop replaying"
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
             >
               <Sparkles className="size-3.5" /> Best bits
             </button>
             {noBestBits && (
               <p className="px-3 pb-1.5 text-xs text-muted-foreground">
-                None here yet: favourite some chapters, or love and rate videos you rewatch.
+                No best bits yet. Favourite the moments that push you over the edge, or love the videos you can’t stop going back to.
               </p>
             )}
           </div>

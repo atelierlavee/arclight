@@ -68,10 +68,10 @@ export function PerformerWanted({ performerId, bare = false }: { performerId: nu
         </p>
         <h2 className="text-2xl font-black tracking-tight md:text-3xl">
           <span className="tabular-nums text-primary">{count.toLocaleString()}</span>{" "}
-          {count === 1 ? "scene" : "scenes"} you don't have
+          {count === 1 ? "scene" : "scenes"} you haven't had yet
         </h2>
         <p className="text-sm text-muted-foreground">
-          From every studio.{" "}
+          From every studio. Still out of reach.{" "}
           <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
             Everyone you're missing <ArrowRight className="size-3.5" />
           </Link>

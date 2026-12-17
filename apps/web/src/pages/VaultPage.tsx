@@ -224,7 +224,7 @@ function Unlocked({ count }: { count: number | null }) {
 
       {!isLoading && items.length === 0 && (
         <p className="py-16 text-center text-sm text-muted-foreground">
-          Nothing is hidden. Use “Hide” in a tile’s menu to put something here.
+          Every appetite has a basement. Choose “Hide” on any tile and lock it down here, where nobody else will ever look.
         </p>
       )}
 
@@ -309,7 +309,7 @@ export function VaultPage() {
   }, [queryClient]);
 
   return (
-    <AppShell title="Vault" subtitle="Videos kept out of every other page. Unlocks with your password or PIN.">
+    <AppShell title="Vault" subtitle="What you’d never confess, locked out of every other page. Only your password or PIN gets you back in.">
       <PageBody width="wide">
         {isLoading || !data ? (
           <div className="flex justify-center py-24">
@@ -318,7 +318,7 @@ export function VaultPage() {
         ) : !data.hasPin ? (
           <PinForm
             title="Set a vault PIN"
-            hint="Hidden videos stay out of search, lists, the inbox and the activity log. The PIN is what brings them back."
+            hint="Your darkest secrets vanish from search, lists, the inbox and the activity log. Only the PIN brings them back."
             withAccountPassword
             submitLabel="Create vault"
             pending={create.isPending}
@@ -328,7 +328,7 @@ export function VaultPage() {
         ) : !data.unlocked ? (
           <PinForm
             title="Vault locked"
-            hint="Use your PIN or a registered passkey to see what is hidden."
+            hint="Locked tight. Your PIN or a registered passkey opens it."
             withAccountPassword={false}
             submitLabel="Unlock"
             pending={unlock.isPending || passkeyUnlock.isPending}

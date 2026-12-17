@@ -275,6 +275,6 @@ describe("PeekPanel description", () => {
 
   it("says so rather than showing an empty section", async () => {
     await renderPanel();
-    expect(screen.getByText("No description yet.")).toBeInTheDocument();
+    expect(screen.getByText("No words yet. The pictures say enough.")).toBeInTheDocument();
   });
 });

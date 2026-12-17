@@ -206,7 +206,7 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
           )}
           {data?.configured && !data.following && (
             <p className="mx-auto max-w-xl text-center text-muted-foreground">
-              Follow performers or studios that are linked to StashDB, and their releases show here.
+              No one to wait up for. Follow performers or studios linked to StashDB and their releases show here.
             </p>
           )}
 
@@ -587,7 +587,7 @@ function MonthReleases({
   isNew: (scene: CalendarScene) => boolean;
 }) {
   if (days.length === 0) {
-    return <p className="text-muted-foreground">Nothing here this month.</p>;
+    return <p className="text-muted-foreground">A dry month. Nothing released.</p>;
   }
   return (
     <div className="space-y-6">

@@ -56,7 +56,7 @@ export function ScanSummary() {
         <FileClock className="size-4 shrink-0 text-muted-foreground" />
         {changes.length === 0 ? (
           <span className="text-muted-foreground">
-            Nothing changed in the last scan.
+            Nothing new crept in. The last scan changed nothing.
           </span>
         ) : (
           changes.map((entry) => (

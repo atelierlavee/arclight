@@ -48,12 +48,12 @@ export function TagsPage() {
   return (
     <AppShell
       title="Tags"
-      subtitle={tags.length > 0 ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"}` : undefined}
+      subtitle={tags.length > 0 ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"} · Every kink, named` : undefined}
     >
       <PageBody width="reading">
         {!isLoading && tags.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No tags yet. Add them to a video from its details.
+            No tags yet. Name your kinks, every filthy one: add them from any video’s details, or sync them from StashDB.
           </p>
         )}
         <ul className="space-y-0.5">

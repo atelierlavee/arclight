@@ -520,7 +520,7 @@ export function ChannelsPage() {
             onClick={() => void wake()}
             className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-4 bg-black text-center"
           >
-            <span className="text-6xl font-black tracking-tighter md:text-8xl">Good night.</span>
+            <span className="text-6xl font-black tracking-tighter md:text-8xl">Sweet dreams. Dirty ones.</span>
             <span className="text-sm text-white/50">
               Switched off at {asleep.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Press any key
               to switch back on.
@@ -773,7 +773,7 @@ function OffAir() {
       <div aria-hidden className="channel-static absolute inset-0 opacity-30" />
       <p className="relative text-5xl font-black uppercase tracking-tighter md:text-8xl">Off air</p>
       <p className="relative max-w-md text-white/60">
-        Channels are your favourites, your top rated, what you haven't watched, each category, and up to a dozen
+        Nothing on, and you’re wide awake. Channels are your favourites, your top rated, what you haven't watched, each category, and up to a dozen
         performers and studios you follow. Rate, favourite or follow something and there'll be something on — or
         open any performer, studio or tag and press Channel.
       </p>

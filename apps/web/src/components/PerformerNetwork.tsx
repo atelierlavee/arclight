@@ -311,10 +311,10 @@ export function PerformerNetwork({
     totalEdges > 0 && focusedNode
       ? `${focusedNode.name} has no links here with these filters.`
       : totalEdges > 0
-        ? "Nobody left to show with these filters."
+        ? "No one left standing. Loosen the filters."
         : mode === "studios"
-          ? "No two performers have worked for the same studio yet."
-          : "No two performers share a video yet. Links appear once a file's name credits more than one performer.";
+          ? "No one has crossed paths at a studio yet."
+          : "No one has shared a scene yet. Links appear once a video credits more than one performer, from a StashDB sync or by hand.";
 
   // No early return while loading: the canvas has to exist on the first
   // render, or the effects that attach to it (sizing, wheel zoom) run against

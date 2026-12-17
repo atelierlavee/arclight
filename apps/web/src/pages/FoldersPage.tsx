@@ -204,7 +204,7 @@ function FoldersContent() {
           <Gone onBack={() => open("")} />
         ) : root.files + root.photos === 0 ? (
           <p className="py-24 text-center text-sm text-muted-foreground">
-            Nothing in this scan folder yet. Run a scan and it fills in.
+            Bare, for now. Run a scan and watch it fill up.
           </p>
         ) : (
           <>
@@ -1174,7 +1174,7 @@ function FileCard({ file, onOpen }: { file: DiskFile; onOpen: (path: string) => 
 function NoRoots() {
   return (
     <div className="py-32 text-center">
-      <p className="text-4xl font-black tracking-tight">No folders yet.</p>
+      <p className="text-4xl font-black tracking-tight">Nowhere to hide anything yet.</p>
       <p className="mt-3 text-sm text-muted-foreground">
         Add a scan folder in{" "}
         <Link to="/settings" search={{ tab: "library" }} className="text-foreground underline underline-offset-2">
@@ -1189,7 +1189,7 @@ function NoRoots() {
 function Gone({ onBack }: { onBack: () => void }) {
   return (
     <div className="py-24">
-      <p className="text-3xl font-bold tracking-tight">That folder's gone.</p>
+      <p className="text-3xl font-bold tracking-tight">Vanished without a trace.</p>
       <p className="mt-2 text-sm text-muted-foreground">
         It may have been renamed or emptied since the last scan.{" "}
         <button type="button" onClick={onBack} className="text-foreground underline underline-offset-2">

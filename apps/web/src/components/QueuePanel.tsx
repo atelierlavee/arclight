@@ -78,8 +78,8 @@ export function QueuePanel({
             side && "p-4 leading-relaxed",
           )}
         >
-          Nothing queued yet. Videos you queue will show up here, and play in
-          order after this one.
+          Nothing lined up. Stack them up and go from one straight into the
+          next. No breaks. No mercy.
         </p>
       ) : (
         // min-h-0 is what lets this scroll rather than stretch its parent: a

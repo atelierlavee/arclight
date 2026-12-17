@@ -80,7 +80,7 @@ export function NotificationCenter() {
       ? [
           {
             id: `wanted:${wanted.newest}:${wanted.count}`,
-            label: `${wanted.count} new scene${wanted.count === 1 ? "" : "s"} you don't have`,
+            label: `${wanted.count} new scene${wanted.count === 1 ? "" : "s"} you haven't had yet`,
             icon: Telescope,
             href: "/wanted" as const,
             search: {},

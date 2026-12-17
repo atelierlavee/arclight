@@ -51,7 +51,7 @@ export function PerformerStats({ performer }: { performer: PerformerDetail }) {
       <div className="space-y-3">
         <h2 className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.35em] text-primary">
           <span className="h-px w-8 bg-primary/60" />
-          Their collection
+          Everything of theirs you own
         </h2>
         <p className="text-sm text-muted-foreground">
           {totals.map(([value, label], index) => (

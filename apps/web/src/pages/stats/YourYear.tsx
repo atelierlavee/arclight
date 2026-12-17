@@ -69,9 +69,9 @@ function MonthStory({
     return (
       <div className="flex flex-col justify-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">{name}</p>
-        <p className="mt-3 text-2xl font-bold text-muted-foreground">A quiet month — nothing watched yet.</p>
+        <p className="mt-3 text-2xl font-bold text-muted-foreground">A chaste month. So far.</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Watch a few minutes and this month's story writes itself here: how long, who and which studio.
+          Give in for a few minutes and this month’s confession writes itself: how long, who and which studio.
         </p>
       </div>
     );

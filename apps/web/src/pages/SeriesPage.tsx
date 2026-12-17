@@ -179,7 +179,7 @@ function RelatedSeriesRow({ seriesId }: { seriesId: number }) {
   if (related.length === 0) return null;
   return (
     <section className="space-y-5">
-      <h2 className="text-xl font-bold tracking-[-0.01em]">More series like this</h2>
+      <h2 className="text-xl font-bold tracking-[-0.01em]">If this one hooked you</h2>
       <div className="scrollbar-hide -mx-1 flex snap-x gap-5 overflow-x-auto px-1 pb-1">
         {related.map((entry) => (
           <Link

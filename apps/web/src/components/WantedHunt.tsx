@@ -73,7 +73,7 @@ export function WantedHunt({ data }: { data: LibraryWanted }) {
             The hunt
           </h2>
           <p className="text-sm text-muted-foreground">
-            How much of each one's work you have, at studios you collect.
+            How much of each obsession you already own, at the studios you collect.
             {done > 0 && (
               <>
                 {" "}

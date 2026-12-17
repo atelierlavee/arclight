@@ -47,7 +47,7 @@ export function FeedSidebar() {
       <ComingUp />
       {trending ? (
         trending.tags.length > 0 && (
-          <Card title={trending.recent ? "Trending" : "Popular with who you follow"} icon={Hash}>
+          <Card title={trending.recent ? "Trending" : "What everyone you follow is hooked on"} icon={Hash}>
             {trending.recent && (
               <p className="-mt-1 mb-2 text-xs text-muted-foreground">
                 Across what arrived in the last {trending.days} days
@@ -156,7 +156,7 @@ function Suggested() {
 
   return (
     <Card
-      title="Suggested for you"
+      title="Your next obsession"
       icon={Sparkles}
       action={
         <Link to="/feed" search={{ manage: true }} className="text-xs text-muted-foreground hover:text-foreground">
@@ -229,7 +229,7 @@ function ComingUp() {
   if (!isOwner || !data || data.count === 0) return null;
   return (
     <Card
-      title="Coming up"
+      title="Coming soon. Brace yourself."
       icon={Inbox}
       action={
         <Link to="/inbox" className="text-xs text-muted-foreground hover:text-foreground">

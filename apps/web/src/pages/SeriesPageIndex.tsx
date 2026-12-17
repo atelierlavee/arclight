@@ -143,9 +143,9 @@ function Suggestions() {
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 text-xl font-bold tracking-[-0.01em]">
           <Sparkles className="size-5 text-primary" />
-          Suggested stories
+          Stories begging to be told
         </h2>
-        <p className="text-[13px] text-muted-foreground">Videos from one studio numbered as parts of the same story.</p>
+        <p className="text-[13px] text-muted-foreground">Scenes from one studio, numbered as parts of the same story. Take them in order.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {shown.map((suggestion) => {
@@ -313,10 +313,10 @@ export function SeriesPageIndex() {
             ) : all.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-16 text-center">
                 <Film className="size-8 text-muted-foreground" />
-                <p className="text-base font-semibold">No stories yet</p>
+                <p className="text-base font-semibold">Every good story builds to a climax.</p>
                 <p className="max-w-sm text-sm text-muted-foreground">
-                  Create one from the videos of a saga, or take a suggestion above. Files named like S01E01 are grouped
-                  when scanning too.
+                  Some scenes deserve to be devoured in order. Gather a saga into one, or start with a
+                  suggestion above.
                 </p>
               </div>
             ) : visible.length === 0 ? (

@@ -61,7 +61,7 @@ export function TiersPage() {
           <header className="space-y-5">
             <div className="space-y-3">
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Tier list</p>
-              <h1 className="text-5xl font-black leading-[0.9] tracking-tighter md:text-7xl">Your tier list</h1>
+              <h1 className="text-5xl font-black leading-[0.9] tracking-tighter md:text-7xl">Rank your obsessions</h1>
               <p className="text-sm text-muted-foreground md:text-base">
                 {data ? (
                   <>
@@ -69,7 +69,7 @@ export function TiersPage() {
                     <span className="tabular-nums">{total}</span> {noun}. Drag, or tap a tile then tap a row.
                   </>
                 ) : (
-                  "Your own ranking. Drag, or tap a tile then tap a row."
+                  "Who owns you most? Drag, or tap a tile then tap a row."
                 )}
               </p>
             </div>

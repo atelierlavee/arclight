@@ -180,7 +180,7 @@ function StatsStory({
 
         {/* Always shown — an empty calendar is a goal to fill, not a gap. */}
         <Scene full={false}>
-          <SceneTitle kicker="Month by month">
+          <SceneTitle kicker="Month by month, sin by sin">
             Your <span className={GRADIENT}>year.</span>
           </SceneTitle>
           <YourYear
@@ -193,7 +193,7 @@ function StatsStory({
 
         {hasHistory && (
           <Scene full={false}>
-            <SceneTitle kicker="All-time bests">
+            <SceneTitle kicker="Your most shameless records">
               Personal <span className={GRADIENT}>records.</span>
             </SceneTitle>
             <Records data={data} onOpenItem={onOpenItem} />
@@ -202,7 +202,7 @@ function StatsStory({
 
         {hasHistory && (
           <Scene full={false}>
-            <SceneTitle kicker="Library milestones">
+            <SceneTitle kicker="How deep you’ve gone">
               Your <span className={GRADIENT}>journey.</span>
             </SceneTitle>
             <MilestonesTimeline data={data} />
@@ -222,7 +222,7 @@ function StatsStory({
 
         {hasFollowing && (
           <Scene full={false}>
-            <SceneTitle kicker="Who you keep up with">
+            <SceneTitle kicker="Who you can’t stop watching">
               <span className={GRADIENT}>Following.</span>
             </SceneTitle>
             <Following stats={followingStats} />
@@ -233,7 +233,7 @@ function StatsStory({
         <Quests onOpenItem={onOpenItem} />
 
         <Scene id="trophies" full={false}>
-          <SceneTitle kicker="Achievements">
+          <SceneTitle kicker="Trophies of excess">
             Your <span className={GRADIENT}>trophies.</span>
           </SceneTitle>
           <Trophies

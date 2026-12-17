@@ -442,12 +442,12 @@ export function ActivityLog() {
           ) : days.length === 0 ? (
             <div className="py-24">
               <p className="text-3xl font-black tracking-tight md:text-5xl">
-                Nothing here yet.
+                A clean record. For now.
               </p>
               <p className="mt-3 max-w-md text-lg text-muted-foreground">
                 {activeType
-                  ? "Nothing of this kind has happened yet."
-                  : "Plays, edits, scans and sign-ins show up here as they happen."}
+                  ? "Nothing of this kind. Yet."
+                  : "Every play, edit, scan and sign-in leaves a mark here, the moment it happens."}
               </p>
             </div>
           ) : (

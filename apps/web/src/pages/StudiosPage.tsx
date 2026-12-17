@@ -69,7 +69,7 @@ export function StudiosPage() {
         title="Studios"
         subtitle={
           studios.length > 0
-            ? `${studios.length} ${studios.length === 1 ? "studio" : "studios"}`
+            ? `${studios.length} ${studios.length === 1 ? "studio" : "studios"} · Where it all goes down`
             : undefined
         }
       >
@@ -120,8 +120,8 @@ export function StudiosPage() {
 
           {!isLoading && visibleStudios.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No studios yet. They're picked up from a filename's leading [Studio]
-              tag, or from the folder above your videos, when you scan.
+              No studios yet. Sync your first scene from StashDB and the people
+              who make your sins come with it.
             </p>
           )}
 
@@ -150,7 +150,7 @@ export function StudiosPage() {
           {visibleEmpty.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-sm font-semibold tracking-tight text-muted-foreground">
-                No videos right now
+                Gone quiet.
               </h2>
               <p className="max-w-prose text-xs text-muted-foreground/70">
                 Their folder isn't currently being scanned. Nothing about them is

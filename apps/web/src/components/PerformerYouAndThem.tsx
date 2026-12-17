@@ -115,7 +115,7 @@ export function PerformerYouAndThem({
           <span className="h-px w-8 bg-primary/60" />
           You and <span className="sensitive">{name}</span>
         </h2>
-        <p className="text-sm text-muted-foreground">Your history together, from what you've watched.</p>
+        <p className="text-sm text-muted-foreground">Every night you&rsquo;ve spent together, counted.</p>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">

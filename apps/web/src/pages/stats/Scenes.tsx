@@ -220,11 +220,11 @@ export function HoursScene({
       ) : (
         <>
           <h1 className="mt-6 max-w-4xl text-6xl font-black leading-[0.9] tracking-tighter sm:text-8xl">
-            Your story <span className={GRADIENT}>starts here.</span>
+            Your sins <span className={GRADIENT}>start here.</span>
           </h1>
           <p className="mt-8 max-w-xl text-xl text-muted-foreground">
-            Watch, finish and rate videos and this page writes itself — your
-            obsessions, your hours, your habits and a shelf of trophies.
+            Watch, finish and rate, and this page writes your confession: every
+            obsession, every hour, every habit, and a shelf of trophies to show for it.
           </p>
         </>
       )}
@@ -368,7 +368,7 @@ export function PerformerScene({
         {runners.length > 0 && (
           <div className="mt-12">
             <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
-              Close behind
+              Hot on its heels
             </p>
             <ol
               className="mt-5 flex flex-wrap gap-x-8 gap-y-6"

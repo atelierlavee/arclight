@@ -159,7 +159,7 @@ export function Screensaver() {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
       {posters.length === 0 && (
         <p className="absolute inset-0 grid place-items-center text-sm text-white/50">
-          No posters to show for this choice.
+          Nothing to stare at for this choice.
         </p>
       )}
       {screensaverClock && (

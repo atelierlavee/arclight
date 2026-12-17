@@ -36,7 +36,7 @@ export function SeriesAssignment({ item }: { item: MediaItemDetail }) {
       setName("");
       setCreating(false);
       save.mutate({ seriesId: created.id, seasonNumber: item.seasonNumber ?? 1, episodeNumber: item.episodeNumber ?? 1 });
-      toast({ title: `Created series "${created.name}"`, variant: "success" });
+      toast({ title: `"${created.name}" begins.`, variant: "success" });
     },
     onError: (error) => {
       toast({

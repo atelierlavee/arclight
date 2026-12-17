@@ -36,8 +36,8 @@ export function ClearContinueWatching() {
       // The row empties itself, which shows that *something* happened but not
       // how much. The server counts the rows it removed, so say so.
       toast({
-        title: "Continue Watching cleared",
-        description: `${cleared} resume point${cleared === 1 ? "" : "s"} removed. Play counts and watched state are untouched.`,
+        title: "Clean slate.",
+        description: `${cleared} resume point${cleared === 1 ? "" : "s"} wiped. Play counts and watched state are untouched.`,
         variant: "success",
       });
     },

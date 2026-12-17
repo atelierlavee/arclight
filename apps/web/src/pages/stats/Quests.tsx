@@ -26,7 +26,7 @@ export function Quests({ onOpenItem }: { onOpenItem: (id: number) => void }) {
       <div className="space-y-10">
         <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">
-            {done === data.quests.length ? "Week cleared." : `${done} of ${data.quests.length} done`}
+            {done === data.quests.length ? "Week conquered." : `${done} of ${data.quests.length} done`}
           </span>
           {left && <span>{left}</span>}
           {data.weeksCleared > 0 && (

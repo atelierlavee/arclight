@@ -31,7 +31,7 @@ export function useQuestWatcher() {
       announced.add(key);
       const quest = data.quests.find((candidate) => candidate.id === id);
       if (!quest) continue;
-      toast({ variant: "achievement", title: `Quest done: ${quest.title}`, description: quest.description, action: view });
+      toast({ variant: "achievement", title: `Conquered: ${quest.title}`, description: quest.description, action: view });
     }
     const clearedKey = `${data.week}:cleared`;
     if (data.quests.length > 0 && data.quests.every((quest) => quest.completedAt) && !announced.has(clearedKey)) {

@@ -33,7 +33,7 @@ export function BookmarkList({
     if (touch) {
       return (
         <p className="text-xs text-muted-foreground">
-          None yet. Tap the bookmark button on the video to mark a moment.
+          Found the moment that made you lose it? Bookmark it. Replay it until you’re done.
         </p>
       );
     }

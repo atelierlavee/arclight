@@ -136,10 +136,10 @@ export function FollowingManager() {
       <div className="space-y-8">
         {nothingFollowed && (
           <div className="max-w-prose space-y-1 text-sm text-muted-foreground">
-            <p>You aren't following anyone yet.</p>
+            <p>No one has you hooked yet.</p>
             <p>
-              Follow a performer or a studio from their page — or from the suggestions below — and
-              their new videos show up here in the feed.
+              Follow a performer or a studio from their page, or from the suggestions below, and every
+              new video they make lands here in the feed.
             </p>
           </div>
         )}
@@ -183,10 +183,10 @@ export function FollowingManager() {
             <div>
               <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
                 <Sparkles className="size-3.5 text-amber-400" />
-                You might want to follow
+                Who you’ll want next
               </h2>
               <p className="text-xs text-muted-foreground">
-                From what you already watch, count and favourite — never anyone else's history.
+                Read from your own habits: what you watch, count and favourite. Never anyone else’s.
               </p>
             </div>
             <ul className="grid gap-2">

@@ -235,7 +235,7 @@ function TagLine({ tags, lines = 2 }: { tags: string[]; lines?: number }) {
     setMeasured({ key, fit: next });
   });
 
-  if (tags.length === 0) return <p className="text-sm text-muted-foreground">No tags yet.</p>;
+  if (tags.length === 0) return <p className="text-sm text-muted-foreground">Untagged. For now.</p>;
   const shown = expanded || fit === null ? tags : tags.slice(0, fit);
   const chip = "rounded-full px-3 py-1 text-[13px]";
   return (
@@ -476,7 +476,7 @@ export function DetailsPanel({
                     className="sensitive text-[15px] leading-[1.75] text-foreground/80 md:text-base"
                   />
                 ) : (
-                  <p className="text-[15px] text-muted-foreground">No description yet.</p>
+                  <p className="text-[15px] text-muted-foreground">No words yet. The pictures say enough.</p>
                 )}
                 {!isVideo && (
                   <div className="mt-8">

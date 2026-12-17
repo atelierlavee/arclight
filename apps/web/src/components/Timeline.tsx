@@ -104,7 +104,7 @@ export function Timeline({
         <div className="animate-soft-pop absolute left-0 top-full z-30 mt-2 max-h-80 w-56 overflow-y-auto rounded-lg border border-border bg-card p-1.5 shadow-2xl">
           {years.length === 0 ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">
-              No release dates yet. A scan fills these in from filenames.
+              Time stands still here. Sync a video from StashDB and its release date comes with it.
             </p>
           ) : (
             <>

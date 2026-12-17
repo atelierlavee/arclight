@@ -18,7 +18,7 @@ import type { CoPerformer } from "@/lib/performerApi";
  */
 export function PerformerCoPerformers({
   performers,
-  title = "Appears with",
+  title = "In bed with",
 }: {
   performers: CoPerformer[];
   /** A studio page says "Featuring" — same tiles, different relationship. */

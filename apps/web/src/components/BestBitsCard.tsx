@@ -54,7 +54,7 @@ export function BestBitsCard() {
         </h2>
         <p className="text-sm text-muted-foreground">
           {bits.length} {bits.length === 1 ? "clip" : "clips"} from {videos.size}{" "}
-          {videos.size === 1 ? "video" : "videos"}: your favourite chapters and the parts you replay most.
+          {videos.size === 1 ? "video" : "videos"}: the chapters you favourited and the parts you can&rsquo;t stop replaying.
         </p>
       </div>
       <button

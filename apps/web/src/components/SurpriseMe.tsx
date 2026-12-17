@@ -225,8 +225,8 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
 
           {empty && (
             <p className="text-xs text-muted-foreground">
-              Nothing matched those constraints. Try widening the length, or
-              allowing things you&rsquo;ve already played.
+              Too picky, even for you. Widen the length, or allow things
+              you&rsquo;ve already played.
             </p>
           )}
 

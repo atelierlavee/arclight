@@ -61,7 +61,7 @@ const SECTIONS: Section[] = [
   {
     id: "folders",
     title: "Add your folders",
-    lead: "Create your account, then point Arc Light at where your videos already live.",
+    lead: "Create your account. Then show Arc Light where you keep them.",
     body: (
       <>
         <P>
@@ -72,7 +72,7 @@ const SECTIONS: Section[] = [
         <Points
           items={[
             ["Where", <>Open <To to="/settings">Settings</To> → Library and add each folder. Add more, or remove one, whenever you like. Removing a folder takes its videos out of the library; it never deletes a file.</>],
-            ["Untouched", "Your files stay exactly where they are. Arc Light never moves, renames, changes or uploads them. Everything you add, such as ratings, tags and notes, lives in Arc Light's own database, next to the files and never inside them."],
+            ["Hands off", "Your files stay exactly where they are. Arc Light never moves, changes or uploads them; the one thing it does is rename a video's file, in the same folder, when you mark it done in the Inbox. Everything you add, such as ratings, tags and notes, lives in Arc Light's own database, next to the files and never inside them."],
             ["Self-hosted", "It runs in Docker on your own machine. Nothing leaves it unless you ask for a lookup, and even then only the scene being looked up is sent."],
             ["Several drives", "Folders can be on different drives. If a drive is unplugged, its videos show as missing rather than being forgotten, and come back as they were when it returns."],
           ]}
@@ -83,7 +83,7 @@ const SECTIONS: Section[] = [
   {
     id: "scan",
     title: "Scan",
-    lead: "Arc Light reads every folder and finds your videos and photos.",
+    lead: "Every folder, searched. Every video and photo, found.",
     body: (
       <>
         <P>
@@ -108,7 +108,7 @@ const SECTIONS: Section[] = [
   {
     id: "inbox",
     title: "Inbox and Sync",
-    lead: "Where new videos wait, and where one click fills in everything about them.",
+    lead: "Where new arrivals wait to be stripped down and named. One click fills in everything about them.",
     body: (
       <>
         <P>
@@ -121,8 +121,8 @@ const SECTIONS: Section[] = [
             ["Sync", "Matches the video to its scene on StashDB and brings in the title, release date, description, cover and tags; the performers, with their photos and profiles; the studio, with its network; and the scene's chapters from ThePornDB."],
             ["Check before saving", "The match is shown before anything is written, so a wrong scene can be skipped. You can also fill in or correct any detail by hand."],
             ["Remembered", "Once a video is matched, the match is kept, so syncing it again later to pick up new details is one click."],
-            ["Approve", "Marking a video done moves it into the library. Done too early? Move it back to the Inbox from its menu."],
-            ["File names", "Details are never read from file names, so name files however you like. Hover the file name in the Inbox to see a tidy suggested name built from the synced details, and click to copy it if you want to rename the file yourself."],
+            ["Approve", "Marking a video done renames its file and moves it into the library. Done too early? Move it back to the Inbox from its menu."],
+            ["File names", "Details are never read from file names. The File name field in the Inbox shows the name the file gets when you mark it done, built from the synced details as [Studio] Performers - date - Title; edit it first if you like. The file stays in its folder, and subtitles beside it are renamed with it. A video with no studio keeps its name."],
           ]}
         />
         <Tip>
@@ -135,7 +135,7 @@ const SECTIONS: Section[] = [
   {
     id: "library",
     title: "Browse the library",
-    lead: "Every video you've approved, twenty to a page, with everything to narrow it down beside it.",
+    lead: "Everything you've let in, twenty to a page, and every way to narrow it down to exactly what you need.",
     body: (
       <>
         <P>
@@ -167,7 +167,7 @@ const SECTIONS: Section[] = [
   {
     id: "watching",
     title: "Watch",
-    lead: "A full-page player that remembers where you were.",
+    lead: "A full-page player that never forgets where you stopped.",
     body: (
       <>
         <P>
@@ -198,7 +198,7 @@ const SECTIONS: Section[] = [
   {
     id: "organise",
     title: "Make it yours",
-    lead: "Mark, group and annotate what you have, the way you think about it.",
+    lead: "Mark it. Rank it. Arrange your obsessions exactly the way your mind does.",
     body: (
       <>
         <P>
@@ -226,7 +226,7 @@ const SECTIONS: Section[] = [
   {
     id: "discover",
     title: "Follow and discover",
-    lead: "Follow who you like, and see what's new from them, here and on StashDB.",
+    lead: "Follow the ones who keep you up at night, and never miss what they do next, here or on StashDB.",
     body: (
       <>
         <P>
@@ -251,7 +251,7 @@ const SECTIONS: Section[] = [
   {
     id: "you",
     title: "Look back",
-    lead: "What you've watched, kept your way.",
+    lead: "Every guilty hour, remembered. Your way.",
     body: (
       <>
         <P>
@@ -272,7 +272,7 @@ const SECTIONS: Section[] = [
   {
     id: "privacy",
     title: "Keep it private",
-    lead: "Built for a collection you'd rather nobody else saw.",
+    lead: "For the collection nobody else must ever see.",
     body: (
       <>
         <P>
@@ -297,7 +297,7 @@ const SECTIONS: Section[] = [
   {
     id: "settings",
     title: "Settings and backups",
-    lead: "How it looks, where it reaches, and keeping it safe.",
+    lead: "How it looks, where it reaches, and how it keeps your secrets safe.",
     body: (
       <>
         <P>
@@ -321,7 +321,7 @@ const SECTIONS: Section[] = [
   {
     id: "keys",
     title: "Keyboard",
-    lead: "Almost everything has a key.",
+    lead: "Almost everything has a key. Keep one hand free.",
     body: (
       <>
         <P>
@@ -350,7 +350,7 @@ const SECTIONS: Section[] = [
 /** What Arc Light is, in a few words each, above the journey. */
 const FACTS: [string, string][] = [
   ["Self-hosted", "Runs on your own computer"],
-  ["Read-only", "Never touches your files"],
+  ["Hands off", "Only renames what you approve"],
   ["Anywhere at home", "Phone or TV over your wifi"],
   ["Optional lookups", "StashDB and ThePornDB, with your keys"],
 ];
@@ -402,11 +402,12 @@ export function GuidePage() {
           <h1 className="text-5xl font-black leading-[0.9] tracking-tighter md:text-7xl">
             The life of
             <br />
-            <span className="text-primary">a video.</span>
+            <span className="text-primary">a guilty pleasure.</span>
           </h1>
           <p className="mx-auto max-w-2xl text-base text-muted-foreground md:text-lg">
-            A private library and player for your own collection. Follow one video from the folder
-            it sits in to the moment you press play, and everything Arc Light does along the way.
+            A private library and player for the collection you keep to yourself. Follow one video
+            from the folder it hides in to the moment you press play, and everything Arc Light does
+            to it along the way.
           </p>
           <dl className="mx-auto grid max-w-3xl grid-cols-2 gap-x-8 gap-y-5 pt-4 md:grid-cols-4">
             {FACTS.map(([name, text]) => (
