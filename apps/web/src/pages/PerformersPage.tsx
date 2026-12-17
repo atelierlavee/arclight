@@ -12,6 +12,7 @@ import {
 } from "@/components/PerformerCard";
 import { PerformerNetwork } from "@/components/PerformerNetwork";
 import { PerformerCredits } from "@/components/PerformerCredits";
+import { MuseHallOfFame } from "@/components/MuseHallOfFame";
 import { pinsChangedEvent, readPins } from "@/lib/pinned";
 import { tileWidthPx, useAppearance, PageScope } from "@/lib/appearance";
 import { cardLayout } from "@/lib/layout";
@@ -397,7 +398,7 @@ export function PerformersPage() {
         title="Performers"
         subtitle={
           performers.length > 0
-            ? `${performers.length} ${performers.length === 1 ? "performer" : "performers"}`
+            ? `${performers.length} ${performers.length === 1 ? "performer" : "performers"} · Every one of them a weakness`
             : undefined
         }
         actions={
@@ -428,8 +429,8 @@ export function PerformersPage() {
           {visiblePerformers.length === 0 && archived.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {performers.length === 0
-                ? "No performers yet. They're added when you look a video up on StashDB, or when you add one to a video."
-                : "Nobody matches that."}
+                ? "No bodies here yet. Sync a video from StashDB and whoever has you aching arrives with it."
+                : "No one by that name. Not yet."}
             </p>
           )}
 
@@ -450,16 +451,18 @@ export function PerformersPage() {
             </section>
           )}
 
+          {!filtering && <MuseHallOfFame />}
+
           {newFaces.length > 0 && (
             <section className="space-y-5">
-              <Kicker label="New faces" />
+              <Kicker label="New obsessions" />
               <CardRow performers={newFaces} onOpen={openPerformer} isNew={() => true} />
             </section>
           )}
 
           {visibleFavorites.length > 0 && (
             <section className="space-y-5">
-              <Kicker label="Favourites" />
+              <Kicker label="The ones you can’t quit" />
               <PerformerList
                 performers={visibleFavorites}
                 onOpen={openPerformer}
@@ -470,7 +473,7 @@ export function PerformersPage() {
 
           {visibleWithVideos.length > 0 && (
             <section className="space-y-5">
-              <Kicker label={filtering ? "Matches" : "Everyone"} />
+              <Kicker label={filtering ? "Matches" : "Every last body"} />
               <PerformerList
                 performers={visibleWithVideos}
                 onOpen={openPerformer}
@@ -481,7 +484,7 @@ export function PerformersPage() {
 
           {visibleEmpty.length > 0 && (
             <section className="space-y-5">
-              <Kicker label="No videos right now" />
+              <Kicker label="Out of sight. Not out of mind." />
               <p className="max-w-prose text-xs text-muted-foreground/70">
                 Either added by hand, or their folder isn't currently being
                 scanned. Their details are kept either way.
@@ -520,8 +523,8 @@ export function PerformersPage() {
               {showArchived && (
                 <>
                   <p className="max-w-prose text-xs text-muted-foreground/70">
-                    Kept out of the home row, search and the network. Their
-                    videos are untouched. Open one to restore them.
+                    Locked away from the home row, search and the network. Their
+                    videos are untouched. Open one to let them back out.
                   </p>
                   <div className="opacity-60 transition-opacity hover:opacity-100">
                     <PerformerList

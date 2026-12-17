@@ -22,6 +22,8 @@ export type PlayerKeyboardOptions = {
   toggleMuted: () => void;
   togglePictureInPicture: () => Promise<void>;
   addBookmark: () => void;
+  /** The fire button: marks the current moment as hot. */
+  addFireMark?: () => void;
   countO: () => void;
   cycleSubtitles: () => void;
   jumpToBestPart: () => void;
@@ -56,6 +58,7 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
       toggleMuted,
       togglePictureInPicture,
       addBookmark,
+      addFireMark,
       countO,
       cycleSubtitles,
       jumpToBestPart,
@@ -113,6 +116,7 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
         e.key !== "c" &&
         e.key !== "i" &&
         e.key !== "b" &&
+        e.key !== "x" &&
         e.key !== "o" &&
         e.key !== "s" &&
         e.key !== "h" &&
@@ -161,6 +165,9 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
           break;
         case "b":
           addBookmark();
+          break;
+        case "x":
+          addFireMark?.();
           break;
         case "o":
           countO();

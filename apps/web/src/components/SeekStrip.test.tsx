@@ -73,3 +73,17 @@ describe("SeekStrip heatmap curve", () => {
     expect(points[20][1]).toBe(100);
   });
 });
+
+describe("SeekStrip fire marks", () => {
+  it("draws the fire strip once something is marked hot", () => {
+    const fire = flat();
+    fire[10] = 1;
+    strip({ fire });
+    expect(screen.getByTestId("fire-strip")).toBeInTheDocument();
+  });
+
+  it("draws nothing with no marks", () => {
+    strip({ fire: flat() });
+    expect(screen.queryByTestId("fire-strip")).toBeNull();
+  });
+});

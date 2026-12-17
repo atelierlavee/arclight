@@ -125,6 +125,8 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
  * thought about it".
  */
 export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
+  "POST /api/progress/ack": "per profile: marks this profile's rank and season moments as seen",
+  "POST /api/progress/finish": "per profile: chooses one of this profile's unlocked accent finishes",
   "POST /api/auth/setup": "public: first-run setup, before any profile exists",
   "POST /api/auth/login": "public: signing in comes before picking a profile",
   "POST /api/auth/recover": "public: resetting a forgotten password comes before signing in",
@@ -137,6 +139,12 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/webauthn/auth/options": "unlocks the current profile's vault/privacy with its own passkey",
   "POST /api/webauthn/auth": "unlocks the current profile's vault/privacy with its own passkey",
   "DELETE /api/webauthn/credentials/:id": "a profile removes its own passkeys (owner: any)",
+  "POST /api/webauthn/desktop/login/options": "public: Touch ID sign-in in the Mac app",
+  "POST /api/webauthn/desktop/login": "public: Touch ID sign-in in the Mac app",
+  "POST /api/webauthn/desktop/register/options": "enrols Touch ID for the current profile (PIN or account password proof)",
+  "POST /api/webauthn/desktop/register": "enrols Touch ID for the current profile",
+  "POST /api/webauthn/desktop/auth/options": "unlocks the current profile's vault/privacy with its own Touch ID",
+  "POST /api/webauthn/desktop/auth": "unlocks the current profile's vault/privacy with its own Touch ID",
   "POST /api/profiles/:id/select": "picking who is watching (PIN-checked)",
   "POST /api/profiles/deselect": "back to the picker",
   "PATCH /api/profiles/:id": "self may rename/recolour; anyone else's is checked in the handler (owner)",
@@ -165,7 +173,11 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "DELETE /api/transcodes/:sessionId": "stops this profile's temporary video transcode",
   "PATCH /api/bookmarks/:id": "per-profile bookmarks",
   "DELETE /api/bookmarks/:id": "per-profile bookmarks",
+  "POST /api/media-items/:id/fire-marks": "per-profile fire marks",
+  "DELETE /api/fire-marks/:id": "per-profile fire marks",
   "POST /api/achievements/unlock": "per-profile trophies",
+  "POST /api/muse/reroll": "redraws this profile's own muse of the week",
+  "POST /api/muse/pick": "chooses this profile's own muse of the week",
   "POST /api/media-items/:id/o": "per-profile O-counter",
   "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
   "PUT /api/cover": "the cover app's notes, which the decoy and the panic key show; holds nothing of the library",
@@ -222,6 +234,13 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   // Quests and the channel dial, both empty for a decoy (below).
   "GET /api/quests",
   "GET /api/channels",
+  // Ranks and seasons, answered as hidden for a decoy (below).
+  "GET /api/progress",
+  // Muse of the week and the Feed's moments, both empty for a decoy (below).
+  "GET /api/muse",
+  "GET /api/muse/current",
+  "GET /api/muse/history",
+  "GET /api/feed/moments",
   "POST /api/achievements/unlock",
   "GET /api/webauthn/credentials",
   "GET /api/settings",
@@ -281,6 +300,13 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // the owner's categories and follows.
   "GET /api/quests": { week: null, start: null, ends: null, quests: [], fresh: [], weeksCleared: 0 },
   "GET /api/channels": { channels: [] },
+  // A rank of any kind would say somebody has been here.
+  "GET /api/progress": { hidden: true },
+  // A decoy follows and favourites no one, so has no muse and no moments.
+  "GET /api/muse": { muse: null },
+  "GET /api/muse/current": { performerId: null, week: null },
+  "GET /api/muse/history": { muses: [] },
+  "GET /api/feed/moments": { moments: [] },
   "GET /api/stashdb/releases": { configured: false, checkedAt: null, releases: [], unlinked: [] },
   // Names the owner's performers; a decoy has none.
   "GET /api/stashdb/missing": { configured: false, checkedAt: null, total: 0, performers: [] },

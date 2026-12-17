@@ -9,6 +9,7 @@ import { profileId } from "../auth/profileContext.js";
 import { getProfileSetting, setProfileSetting } from "../library/profileSettings.js";
 import { visibleItemsSql } from "../library/visibility.js";
 import { itemNotHidden } from "../library/profileState.js";
+import { creditQuests } from "../library/sin.js";
 
 /**
  * Weekly quests: three small goals a week, different for each profile.
@@ -475,6 +476,10 @@ export async function questRoutes(app: FastifyInstance): Promise<void> {
       const visible = visibleItemsSql("mi", profile);
 
       if (!stored || stored.week !== window.week) {
+        // The outgoing week's completions are about to be forgotten; pay its
+        // sin first (library/sin.ts), or a week with one or two quests done
+        // and never synced since would earn nothing.
+        if (stored) await creditQuests(profile, stored);
         const baseline = await currentCounts(profile);
         const ctx: Ctx = { profile, start: window.start, end: new Date(window.start.getTime() + WEEK_MS), baseline, visible };
         const eligible: string[] = [];

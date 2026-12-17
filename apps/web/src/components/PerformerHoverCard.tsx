@@ -10,6 +10,7 @@ import { flyoutBox } from "@/lib/hoverCard";
 import { Portal } from "./Portal";
 import type { PerformerSummary } from "./PerformerCard";
 import { qk } from "@/lib/queryKeys";
+import { HoverSizzle } from "@/components/SizzleReel";
 
 function formatDuration(seconds: number): string | null {
   if (!seconds) return null;
@@ -179,6 +180,7 @@ export function PerformerHoverCard({
               {performer.name.trim()[0]?.toUpperCase() ?? "?"}
             </div>
           )}
+          <HoverSizzle performerId={performer.id} name={performer.name} />
           <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
           <h2 className="sensitive absolute bottom-3 left-4 right-4 truncate text-lg font-bold text-white drop-shadow-md">
             {performer.name}

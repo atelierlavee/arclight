@@ -10,11 +10,15 @@ export async function fetchAchievements(): Promise<AchievementRecord> {
   return res.json();
 }
 
-export async function unlockAchievements(ids: string[]): Promise<AchievementRecord> {
+/**
+ * `tiers` says which are bronze (1), silver (2) or gold (3), for ranks and
+ * seasons: the server only ever sees ids, and a gold trophy is worth more sin.
+ */
+export async function unlockAchievements(ids: string[], tiers: Record<string, number> = {}): Promise<AchievementRecord> {
   const res = await fetch("/api/achievements/unlock", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, tiers }),
   });
   if (!res.ok) throw new Error(`Failed to save trophies: ${res.status}`);
   return res.json();

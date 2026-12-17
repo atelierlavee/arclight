@@ -108,6 +108,18 @@ export const qk = {
   /** The bell's count of new videos from who this profile follows. */
   followingSummary: ["following-summary"] as const,
   heroItems: ["hero-items"] as const,
+  /** Muse of the week: the takeover, who it is (badges), who could be, and past muses. */
+  muse: {
+    all: ["muse"] as const,
+    week: (week: string) => ["muse", "week", week] as const,
+    current: ["muse", "current"] as const,
+    candidates: ["muse", "candidates"] as const,
+    history: ["muse", "history"] as const,
+  },
+  /** The Feed's moments: birthdays, first-scene anniversaries, milestones, new sets, the muse. */
+  feedMoments: (today: string) => ["feed-moments", today] as const,
+  /** Every day's moments, for invalidating after the muse changes. */
+  feedMomentsAll: ["feed-moments"] as const,
   /** The settings page's editor for the home banner: the picked videos' titles, and its search. */
   homeBanner: {
     picked: ["home-banner", "picked"] as const,
@@ -139,6 +151,9 @@ export const qk = {
   bookmarks: (id: Id) => ["bookmarks", id] as const,
   markers: (id: Id) => ["markers", id] as const,
   heatmap: (id: Id) => ["heatmap", id] as const,
+  fireMarks: (id: Id) => ["fire-marks", id] as const,
+  /** The peep wall's draw for one visit. */
+  peepWall: (seed: number) => ["peep-wall", seed] as const,
   scrubSprite: (id: Id) => ["scrub-sprite", id] as const,
   subtitles: (id: Id) => ["subtitles", id] as const,
   castLink: (id: Id) => ["cast-link", id] as const,
@@ -150,6 +165,8 @@ export const qk = {
     sharedVideos: (a: string | undefined, b: string | undefined) =>
       ["performers", "shared-videos", a, b] as const,
     latestVideos: (name: string) => ["performers", "latest-videos", name] as const,
+    /** One performer's sizzle reel, reshuffled daily by `seed`. */
+    sizzle: (id: Id, seed: number) => ["performers", "sizzle", id, seed] as const,
   },
   performer: {
     all: ["performer"] as const,
@@ -191,6 +208,14 @@ export const qk = {
   album: {
     all: ["album"] as const,
     detail: (id: Id) => ["album", id] as const,
+  },
+  /** Gallery mode: favourite photos, and a performer's photos. */
+  stills: {
+    all: ["stills"] as const,
+    favourites: ["stills", "favourites"] as const,
+    /** The first page only, for the row on Home (a plain query, not the wall's infinite one). */
+    homeRow: ["stills", "favourites", "home"] as const,
+    performer: (id: Id) => ["stills", "performer", id] as const,
   },
   /** ["series"] is both the index list and the prefix of every series page. */
   series: {
@@ -267,6 +292,8 @@ export const qk = {
   },
   achievements: ["achievements"] as const,
   quests: (week: string) => ["quests", week] as const,
+  /** Ranks and seasons for this profile; see lib/progressApi.ts. */
+  progress: ["progress"] as const,
   /** The folder layout on disk (owner only); see api/disk.ts. */
   disk: {
     all: ["disk"] as const,
@@ -291,6 +318,7 @@ export function itemScopedKeys(id: Id) {
     qk.mediaItem.detail(id),
     qk.gallery(id),
     qk.bookmarks(id),
+    qk.fireMarks(id),
     qk.markers(id),
     qk.heatmap(id),
     qk.scrubSprite(id),

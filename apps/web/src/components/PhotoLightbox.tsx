@@ -5,15 +5,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Heart,
   Maximize,
   Minimize,
   Pause,
   Play,
+  Shuffle,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { qk } from "@/lib/queryKeys";
+import { setPhotoFavourite } from "@/lib/stillsApi";
 import {
   clampPan,
   isPannable,
@@ -32,7 +38,24 @@ import {
   SLIDESHOW_SPEED_KEY,
 } from "@/lib/slideshow";
 
-export type LightboxPhoto = { id: number; title: string };
+export type LightboxPhoto = {
+  id: number;
+  title: string;
+  /** Gallery mode: the heart's starting state. */
+  isFavorite?: boolean;
+  /** When set (and `showAlbumLink`), the viewer links back to the photo's album. */
+  albumId?: number | null;
+  albumTitle?: string | null;
+};
+
+/** How long one photo takes to dissolve into the next during a slideshow. */
+const CROSSFADE_MS = 900;
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
+}
 
 /**
  * Full-screen photo viewer, shared by the in-video gallery strip and the
@@ -54,6 +77,8 @@ export function PhotoLightbox({
   onClose,
   onReachEnd,
   startSlideshow = false,
+  startShuffled = false,
+  showAlbumLink = false,
 }: {
   photos: LightboxPhoto[];
   index: number;
@@ -67,9 +92,20 @@ export function PhotoLightbox({
   onReachEnd?: () => void;
   /** Open already playing the slideshow, fullscreen — the album page's Slideshow button. */
   startSlideshow?: boolean;
+  /** Start the slideshow in shuffle order (the Stills wall's "Shuffle" button). */
+  startShuffled?: boolean;
+  /** Show "From <album>" for photos gathered from many albums. */
+  showAlbumLink?: boolean;
 }) {
   const [zoom, setZoom] = useState<ZoomState>(ZOOM_RESET);
   const [slideshow, setSlideshow] = useState(startSlideshow);
+  const [shuffle, setShuffle] = useState(startShuffled);
+  // Hearts changed in this viewer, by photo, over what the caller passed in.
+  const [hearts, setHearts] = useState<Record<number, boolean>>({});
+  // The photo being dissolved away during a slideshow crossfade.
+  const [leaving, setLeaving] = useState<LightboxPhoto | null>(null);
+  const shownRef = useRef<LightboxPhoto | null>(null);
+  const queryClient = useQueryClient();
   const [slideshowSeconds, setSlideshowSeconds] = useState(readSlideshowSeconds);
   const [fullscreen, setFullscreen] = useState(false);
   const [showStrip, setShowStrip] = useState(false);
@@ -122,6 +158,7 @@ export function PhotoLightbox({
         setSlideshow((value) => !value);
       }
       if (event.key === "f") void toggleFullscreen();
+      if (event.key === "s") setShuffle((value) => !value);
       if (event.key === "t") setShowStrip((value) => !value);
     }
 
@@ -143,9 +180,39 @@ export function PhotoLightbox({
   // rather than whatever was left of the previous one.
   useEffect(() => {
     if (!slideshow || photos.length < 2) return;
-    const timer = setTimeout(() => step(1), slideshowSeconds * 1000);
+    const timer = setTimeout(() => {
+      if (!shuffle) return step(1);
+      // Any photo but this one, so shuffle never looks like it stalled.
+      const jump = 1 + Math.floor(Math.random() * (photos.length - 1));
+      onIndexChange((index + jump) % photos.length);
+    }, slideshowSeconds * 1000);
     return () => clearTimeout(timer);
-  }, [slideshow, slideshowSeconds, index, photos.length, step]);
+  }, [slideshow, shuffle, slideshowSeconds, index, photos.length, step, onIndexChange]);
+
+  // A slideshow dissolves from one photo to the next rather than cutting.
+  // Only then: stepping by hand should answer at once.
+  useEffect(() => {
+    const previous = shownRef.current;
+    shownRef.current = photos[index] ?? null;
+    if (!slideshow || !previous || previous.id === photos[index]?.id || prefersReducedMotion()) return;
+    setLeaving(previous);
+    const timer = setTimeout(() => setLeaving(null), CROSSFADE_MS);
+    return () => clearTimeout(timer);
+    // Keyed on the photo shown, not the array, which grows as pages load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photos[index]?.id]);
+
+  async function toggleHeart(photo: LightboxPhoto) {
+    const next = !(hearts[photo.id] ?? photo.isFavorite ?? false);
+    setHearts((current) => ({ ...current, [photo.id]: next }));
+    try {
+      await setPhotoFavourite(photo.id, next);
+      void queryClient.invalidateQueries({ queryKey: qk.stills.all });
+      void queryClient.invalidateQueries({ queryKey: qk.album.all });
+    } catch {
+      setHearts((current) => ({ ...current, [photo.id]: !next }));
+    }
+  }
 
   function cycleSlideshowSpeed() {
     const next = nextSlideshowSpeed(slideshowSeconds);
@@ -249,6 +316,13 @@ export function PhotoLightbox({
   const neighbours = [photos[index + 1], photos[index - 1]].filter(Boolean);
 
   const zoomed = zoom.scale > MIN_SCALE;
+  const hearted = hearts[photo.id] ?? photo.isFavorite ?? false;
+  // The slow pan and zoom, only while the slideshow plays unmagnified.
+  const kenBurns = slideshow && !zoomed && !prefersReducedMotion();
+  const drift = (id: number) =>
+    kenBurns
+      ? `ken-burns-${id % 2 === 0 ? "in" : "out"} ${slideshowSeconds + CROSSFADE_MS / 1000}s ease-out forwards`
+      : undefined;
   const buttonClass =
     "flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80 disabled:opacity-40";
 
@@ -268,6 +342,24 @@ export function PhotoLightbox({
         aria-modal="true"
         aria-label="Photo"
       >
+        {leaving && (
+          <div
+            key={`leaving-${leaving.id}`}
+            aria-hidden
+            className="pointer-events-none absolute inset-4 flex items-center justify-center"
+            style={{ animation: `lightbox-fade-out ${CROSSFADE_MS}ms ease-in-out forwards` }}
+          >
+            <div className="flex h-full w-full items-center justify-center" style={{ animation: drift(leaving.id) }}>
+              <img src={`/api/stream/${leaving.id}`} alt="" className="max-h-full max-w-full rounded object-contain" />
+            </div>
+          </div>
+        )}
+        <div
+          key={photo.id}
+          className="pointer-events-none absolute inset-4 flex items-center justify-center"
+          style={leaving ? { animation: `lightbox-fade-in ${CROSSFADE_MS}ms ease-in-out` } : undefined}
+        >
+        <div className="flex h-full w-full items-center justify-center" style={{ animation: drift(photo.id) }}>
         {/* The full file, not the thumbnail. */}
         <img
           src={`/api/stream/${photo.id}`}
@@ -295,8 +387,10 @@ export function PhotoLightbox({
             transition: dragStart.current ? "none" : "transform 150ms ease-out",
             cursor: zoomed ? "grab" : "default",
           }}
-          className="max-h-full max-w-full rounded object-contain"
+          className="pointer-events-auto max-h-full max-w-full rounded object-contain"
         />
+        </div>
+        </div>
 
         {/* How long until the next photo. Keyed on the photo and the speed so
             the bar restarts with the timer it shows. */}
@@ -323,6 +417,16 @@ export function PhotoLightbox({
           className="absolute right-4 top-4 flex items-center gap-2"
           onClick={(e) => e.stopPropagation()}
         >
+          <button
+            type="button"
+            onClick={() => void toggleHeart(photo)}
+            aria-pressed={hearted}
+            aria-label={hearted ? "Remove from favourite stills" : "Add to favourite stills"}
+            title={hearted ? "Favourite still" : "Favourite this still"}
+            className={buttonClass}
+          >
+            <Heart className={cn("size-4", hearted && "fill-current text-rose-400")} />
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -367,6 +471,18 @@ export function PhotoLightbox({
               )}
             </button>
           )}
+          {photos.length > 2 && (
+            <button
+              type="button"
+              onClick={() => setShuffle((value) => !value)}
+              aria-pressed={shuffle}
+              aria-label={shuffle ? "Shuffle on" : "Shuffle off"}
+              title="Shuffle the slideshow (s)"
+              className={cn(buttonClass, shuffle && "bg-white/25")}
+            >
+              <Shuffle className="size-4" />
+            </button>
+          )}
           {photos.length > 1 && (
             <button
               type="button"
@@ -400,6 +516,20 @@ export function PhotoLightbox({
             <X className="size-5" />
           </button>
         </div>
+
+        {showAlbumLink && photo.albumId != null && (
+          <Link
+            to="/album/$albumId"
+            params={{ albumId: String(photo.albumId) }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="absolute bottom-5 left-4 max-w-[60vw] truncate rounded-full bg-black/60 px-3 py-1.5 text-xs text-white backdrop-blur-sm hover:bg-black/80"
+          >
+            From {photo.albumTitle ?? "its album"}
+          </Link>
+        )}
 
         {photos.length > 1 && (
           <>

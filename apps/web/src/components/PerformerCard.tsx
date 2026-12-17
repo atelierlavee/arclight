@@ -17,6 +17,7 @@ import {
 } from "@/lib/performerApi";
 import { isPinned, togglePin } from "@/lib/pinned";
 import { useToast } from "@/lib/toast";
+import { MuseBadge } from "./MuseBadge";
 import { PerformerHoverCard } from "./PerformerHoverCard";
 import { arrivedAgo } from "@/lib/followingApi";
 
@@ -144,6 +145,8 @@ export function PerformerCard({
               {performer.name.trim()[0]?.toUpperCase() ?? "?"}
             </span>
           )}
+
+          <MuseBadge performerId={performer.id} className="pointer-events-none absolute left-2 top-2" />
 
           {isNew && (
             <span className="pointer-events-none absolute bottom-[4.5rem] right-2 rounded-sm bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white shadow-[0_0_12px_rgba(255,45,149,0.6)]">

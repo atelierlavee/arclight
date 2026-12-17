@@ -15,6 +15,7 @@ import { useAppearance } from "@/lib/appearance";
 import { fetchItem, thumbnailUrl } from "@/lib/mediaItemApi";
 import { formatTimestamp } from "@/lib/bookmarkApi";
 import { bestPartSeconds } from "@/lib/heatmap";
+import { fireDensity } from "@/lib/fireMarksApi";
 import { cn, formatDuration } from "@/lib/utils";
 import { QueuePanel } from "./QueuePanel";
 import { SeekStrip } from "./SeekStrip";
@@ -148,7 +149,7 @@ export function MediaPlayer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const playerAreaRef = useRef<HTMLDivElement>(null);
 
-  const { bookmarks, markers, scrubSprite, heatmapBuckets, categories, addBookmark } =
+  const { bookmarks, markers, scrubSprite, heatmapBuckets, categories, addBookmark, fireMarks, addFireMark } =
     usePlayerData({ viewingId, item, mode, mini, videoRef });
   const { updateKind, toggleFavorite, saveFraming, toggleWatched, toggleOrganised, countO } =
     useItemActions({
@@ -365,6 +366,7 @@ export function MediaPlayer({
     setQueueChoice: queue.setQueueChoice,
     onClose,
     addBookmark,
+    addFireMark,
     countO,
     cycleSubtitles: subtitles.cycle,
     jumpToBestPart,
@@ -624,6 +626,11 @@ export function MediaPlayer({
                   bookmarks={bookmarks}
                   markers={markers}
                   heatmap={heatmapBuckets}
+                  fire={fireDensity(
+                    fireMarks,
+                    item.durationSeconds ?? videoRef.current?.duration ?? 0,
+                    heatmapBuckets?.length || 50,
+                  )}
                   visible={showPlayerControls}
                   onSeek={seekTo}
                   onJumpToBest={jumpToBestPart}
@@ -705,6 +712,7 @@ export function MediaPlayer({
                 onToggleSkipOptions={() => playback.setShowSkipOptions((v) => !v)}
                 onApplySkipSeconds={playback.applySkipSeconds}
                 onBookmark={addBookmark}
+                onFire={addFireMark}
                 oCount={item.oCount}
                 onCountO={countO}
                 subtitleLabel={subtitles.label}

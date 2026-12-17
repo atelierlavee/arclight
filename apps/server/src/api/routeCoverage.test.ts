@@ -112,6 +112,8 @@ const EXPECTED_PUBLIC = [
   "/api/auth/recover/code",
   "/api/webauthn/login/options",
   "/api/webauthn/login",
+  "/api/webauthn/desktop/login/options",
+  "/api/webauthn/desktop/login",
   "/api/health",
 ];
 
@@ -411,6 +413,7 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
   return {
     "/api/media-items/:id": item(),
     "/api/media-items/:id/bookmarks": item("/bookmarks"),
+    "/api/media-items/:id/fire-marks": item("/fire-marks"),
     "/api/media-items/:id/markers": item("/markers"),
     "/api/media-items/:id/cast": item("/cast"),
     "/api/media-items/:id/gallery": `/api/media-items/${s.visiblePhotoId}/gallery`,
@@ -429,6 +432,7 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
     "/api/performers/:id/career": `/api/performers/${s.performerId}/career`,
     "/api/performers/:id/history": `/api/performers/${s.performerId}/history`,
     "/api/performers/:id/missing-scenes": `/api/performers/${s.performerId}/missing-scenes`,
+    "/api/performers/:id/photos": `/api/performers/${s.performerId}/photos`,
     "/api/tiers/:kind": "/api/tiers/video",
     "/api/channels/:key/lineup": "/api/channels/favourites/lineup",
     "/api/studios/:id": `/api/studios/${s.studioId}`,
@@ -632,6 +636,7 @@ const GATED_DELETES: Record<string, string> = {
 /** DELETEs that need no privacy credential, each with why. */
 const UNGATED_DELETES: Record<string, string> = {
   "/api/bookmarks/:id": "one bookmark the user made; no library record or history goes",
+  "/api/fire-marks/:id": "one fire mark the user made; no library record or history goes",
   "/api/collections/:id": "a hand-made grouping; the items themselves are untouched",
   "/api/collections/:id/items/:mediaItemId": "takes an item out of a collection, not the library",
   "/api/categories/:id": "a home-page label; its items move to another category, none are deleted",

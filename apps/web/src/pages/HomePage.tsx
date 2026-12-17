@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { BestBitsCard } from "@/components/BestBitsCard";
+import { FavouriteStillsRow } from "@/components/home/FavouriteStillsRow";
+import { intenseItemsFirst, useNightShift } from "@/lib/nightShift";
 import { pkey } from "@/lib/profileStorage";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +11,8 @@ import { AppShell } from "@/components/AppShell";
 import { ClearContinueWatching } from "@/components/ClearContinueWatching";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
 import { CastScene } from "@/components/home/LibraryScenes";
+import { MuseTakeover } from "@/components/home/MuseTakeover";
+import { weekQuery } from "@/lib/museApi";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { PageScope } from "@/lib/appearance";
@@ -37,7 +41,11 @@ export function HomePage() {
   });
   const { data: heroData } = useQuery({
     queryKey: qk.heroItems,
-    queryFn: () => fetchJson<{ items: MediaCardItem[] }>("/api/hero-items"),
+    // The week goes along for the "muse" banner source, which draws per week.
+    queryFn: () =>
+      fetchJson<{ items: MediaCardItem[]; muse?: { performerId: number; name: string | null } }>(
+        `/api/hero-items?${weekQuery()}`,
+      ),
   });
   const { data: followingNew, isLoading: followingLoading } = useQuery({
     queryKey: qk.mediaItems.following,
@@ -74,6 +82,8 @@ export function HomePage() {
   const recentItems = withoutFolders(recent?.items ?? []);
   // Chosen by the hero setting, resolved server-side.
   const heroItems = heroData?.items ?? [];
+  // After midnight the hardest picks lead (lib/nightShift.ts).
+  const night = useNightShift();
 
   function openItem(id: number, autoPlay: boolean) {
     if (autoPlay) openWatchPage(id);
@@ -85,7 +95,7 @@ export function HomePage() {
       <AppShell>
         <div className="stagger space-y-6 px-4 pb-6 pt-[72px] md:space-y-9 md:px-6 md:pb-8 md:pt-[80px]">
           <EditorialHome
-            featured={withoutFolders(heroItems)}
+            featured={night ? intenseItemsFirst(withoutFolders(heroItems)) : withoutFolders(heroItems)}
             continueWatching={continueWatching?.items ?? []}
             newForYou={withoutFolders(followingNew?.items ?? [])}
             justAdded={recentItems}
@@ -95,8 +105,11 @@ export function HomePage() {
             loading={recentLoading || continueLoading || followingLoading}
             onOpen={openItem}
             resumeAction={<ClearContinueWatching />}
+            featureLabel={heroData?.muse?.name ? `This week's muse · ${heroData.muse.name}` : undefined}
           />
+          <MuseTakeover onOpen={openItem} />
           <BestBitsCard />
+          <FavouriteStillsRow />
           <CastScene onOpen={openItem} />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">

@@ -11,7 +11,7 @@ export type BestBit = {
   durationSeconds: number | null;
   startSeconds: number;
   endSeconds: number;
-  source: "chapter" | "replayed";
+  source: "chapter" | "fire" | "replayed";
   label: string | null;
 };
 

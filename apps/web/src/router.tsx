@@ -11,11 +11,13 @@ import { AppLayout } from "@/components/AppShell";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { AlbumPage } from "@/pages/AlbumPage";
 import { AlbumsPage } from "@/pages/AlbumsPage";
+import { StillsPage } from "@/pages/StillsPage";
 import { BrowsePage } from "@/pages/BrowsePage";
 import { GuidePage } from "@/pages/GuidePage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { FeedPage } from "./pages/FeedPage";
 import { TiersPage } from "./pages/TiersPage";
+import { SeasonPage } from "./pages/SeasonPage";
 import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
 import { VaultPage } from "@/pages/VaultPage";
@@ -32,6 +34,7 @@ import { SeriesPage } from "@/pages/SeriesPage";
 import { SeriesPageIndex } from "@/pages/SeriesPageIndex";
 import { WatchPage } from "@/pages/WatchPage";
 import { ChannelsPage } from "@/pages/ChannelsPage";
+import { PeepWallPage } from "./pages/PeepWallPage";
 import { FoldersPage } from "@/pages/FoldersPage";
 import type { NetworkView } from "@/lib/performerApi";
 
@@ -171,6 +174,12 @@ const albumsRoute = createRoute({
   component: AlbumsPage,
 });
 
+const stillsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/stills",
+  component: StillsPage,
+});
+
 const seriesIndexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/series",
@@ -194,6 +203,13 @@ const watchRoute = createRoute({
     resume: search.resume === true || search.resume === "true" || undefined,
   }),
   component: WatchPage,
+});
+
+// The whole library as a wall of looping previews.
+const peepRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/peep",
+  component: PeepWallPage,
 });
 
 // The library as live TV. `c` is the channel tuned to; none means the first.
@@ -366,6 +382,13 @@ const tiersRoute = createRoute({
   component: TiersPage,
 });
 
+// Ranks and seasons: your rank, this season's level, trials and rewards.
+const seasonRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/season",
+  component: SeasonPage,
+});
+
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
@@ -382,10 +405,12 @@ const routeTree = rootRoute.addChildren([
   performersRoute,
   statsRoute,
   albumsRoute,
+  stillsRoute,
   seriesIndexRoute,
   seriesRoute,
   watchRoute,
   channelsRoute,
+  peepRoute,
   foldersRoute,
   albumRoute,
   studiosRoute,
@@ -404,6 +429,7 @@ const routeTree = rootRoute.addChildren([
   feedRoute,
   diaryRoute,
   tiersRoute,
+  seasonRoute,
 ]);
 
 export const router = createRouter({

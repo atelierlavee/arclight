@@ -4,6 +4,7 @@
 import { parsePage } from "./mediaItemQueries.js";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { visibleItems } from "../library/visibility.js";
+import { itemIsFavorite } from "../library/profileState.js";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { studioIdsUnderName } from "../library/hierarchy.js";
@@ -142,6 +143,8 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
           title: mediaItems.title,
           itemType: mediaItemTypes.name,
           thumbnailFile: mediaItems.thumbnailFile,
+          // For the lightbox's heart: a photo is favourited like a video.
+          isFavorite: itemIsFavorite(profile, mediaItems.id),
         })
         .from(mediaItems)
         .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))

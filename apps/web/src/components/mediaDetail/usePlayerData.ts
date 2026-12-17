@@ -11,6 +11,7 @@ import {
 import { fetchCategories } from "@/lib/categoryApi";
 import { useAccentColor } from "@/lib/dominantColor";
 import { useMarkers } from "@/lib/markerApi";
+import { useFireMarkMutations, useFireMarks } from "@/lib/fireMarksApi";
 import { thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";
 import { useToast } from "@/lib/toast";
 import { qk } from "@/lib/queryKeys";
@@ -37,6 +38,8 @@ export function usePlayerData({
   const { data: bookmarks = [] } = useBookmarks(viewingId, isVideo);
   const bookmarkMutations = useBookmarkMutations(viewingId);
   const { data: markerData } = useMarkers(viewingId, isVideo && !mini);
+  const { data: fireMarks = [] } = useFireMarks(viewingId, isVideo && mode === "playing");
+  const fireMutations = useFireMarkMutations(viewingId);
   // Asked for as soon as real playback starts, not on hover: the first build
   // takes a few seconds, and by the time you reach for the bar it is there.
   const { data: scrubSprite } = useScrubSprite(
@@ -75,7 +78,28 @@ export function usePlayerData({
     );
   }
 
+  /**
+   * The fire button: marks this moment as hot. No naming, no dialog — it is
+   * pressed in the moment — but the toast offers an undo for a slip.
+   */
+  function addFireMark() {
+    const video = videoRef.current;
+    if (!video || mode !== "playing") return;
+    const at = video.currentTime;
+    fireMutations.add.mutate(at, {
+      onSuccess: (mark) =>
+        toast({
+          title: "🔥 Marked hot",
+          description: formatTimestamp(at),
+          variant: "success",
+          ...(mark ? { action: { label: "Undo", onClick: () => fireMutations.undo.mutate(mark.id) } } : {}),
+        }),
+    });
+  }
+
   return {
+    fireMarks,
+    addFireMark,
     bookmarks,
     markers: markerData ?? [],
     scrubSprite,

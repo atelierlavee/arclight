@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Droplets,
   FastForward,
+  Flame,
   Gauge,
   LayoutGrid,
   Lightbulb,
@@ -46,6 +47,7 @@ export function PlayerControls({
   onToggleSkipOptions,
   onApplySkipSeconds,
   onBookmark,
+  onFire,
   oCount,
   onCountO,
   subtitleLabel,
@@ -77,6 +79,8 @@ export function PlayerControls({
   onToggleSkipOptions: () => void;
   onApplySkipSeconds: (seconds: number) => void;
   onBookmark: () => void;
+  /** The fire button; the control is left out when not given. */
+  onFire?: () => void;
   /** The current profile's count for this item. */
   oCount: number;
   onCountO: () => void;
@@ -195,6 +199,17 @@ export function PlayerControls({
       >
         <BookmarkIcon className="size-4" />
       </button>
+      {onFire && (
+        <button
+          type="button"
+          onClick={onFire}
+          aria-label="Mark this moment hot"
+          title="Mark this moment hot (x)"
+          className="flex size-9 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-colors hover:bg-black/80"
+        >
+          <Flame className="size-4 text-orange-400" />
+        </button>
+      )}
       <button
         type="button"
         onClick={onCountO}

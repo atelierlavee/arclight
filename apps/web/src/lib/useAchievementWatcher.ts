@@ -58,7 +58,10 @@ export function useAchievementWatcher() {
 
     for (const badge of fresh) announced.add(badge.id);
     saving = true;
-    unlockAchievements(fresh.map((badge) => badge.id))
+    unlockAchievements(
+      fresh.map((badge) => badge.id),
+      Object.fromEntries(fresh.map((badge) => [badge.id, badge.tier ?? 1])),
+    )
       .then((next) => {
         queryClient.setQueryData(qk.achievements, next);
         if (seeded) announce(fresh);

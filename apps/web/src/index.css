@@ -116,6 +116,26 @@
   --tw-shadow-color: initial;
 }
 
+/* Night shift (lib/nightShift.ts): after midnight, the dark theme sinks into
+   oxblood. Surfaces pick up a faint red cast and the primary action turns
+   deep crimson. Doubled attribute so it wins over a chosen accent — at 2 a.m.
+   the room is red, whatever colour the day was. Never set on the light theme,
+   the cover app or the sign-in screens. */
+:root[data-night-shift][data-night-shift]:not([data-theme="light"]) {
+  --background: oklch(0.07 0.02 20);
+  --card: oklch(0.12 0.035 18);
+  --popover: oklch(0.11 0.03 18);
+  --secondary: oklch(0.18 0.045 18);
+  --muted: oklch(0.16 0.04 18);
+  --muted-foreground: oklch(0.68 0.04 15);
+  --accent: oklch(0.22 0.06 18);
+  --primary: oklch(0.6 0.21 22);
+  --primary-foreground: oklch(0.97 0.02 20);
+  --border: oklch(0.75 0.12 20 / 14%);
+  --input: oklch(0.75 0.12 20 / 18%);
+  --ring: oklch(0.6 0.2 22);
+}
+
 /* The accent (Settings > Look): a hue from the profile, a lightness from the
    theme. Bright on black; deeper on white, where the bright one washes out. */
 :root[data-accent] {
@@ -243,6 +263,42 @@
   }
   to {
     transform: scaleX(1);
+  }
+}
+
+/* Gallery mode's slideshow: a slow drift across each photo (alternating
+   direction so consecutive photos don't move the same way) and a dissolve
+   between them. PhotoLightbox skips both under reduced motion. */
+@keyframes ken-burns-in {
+  from {
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    transform: scale(1.12) translate(-2%, -1.5%);
+  }
+}
+@keyframes ken-burns-out {
+  from {
+    transform: scale(1.12) translate(2%, 1.5%);
+  }
+  to {
+    transform: scale(1) translate(0, 0);
+  }
+}
+@keyframes lightbox-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lightbox-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -1335,4 +1391,62 @@ video.custom-seek::-webkit-media-controls-timeline {
   .landing-type { width: auto; }
   .landing-static { opacity: 0; }
   .landing-sheen::after { display: none; }
+}
+
+/*
+ * Accent finishes, unlocked by season level (ranks and seasons; see
+ * lib/progressApi.ts). Set as data-finish on <html> by the rank badge. Each
+ * fixes a lightness and chroma the hue slider never gives — that is what
+ * makes them worth earning — and is written after the [data-accent] rules
+ * at the same specificity, so a chosen finish wins over the plain accent.
+ */
+:root[data-finish="finish-oxblood"] {
+  --primary: oklch(0.52 0.17 22);
+  --primary-foreground: oklch(0.96 0.02 22);
+  --ring: oklch(0.5 0.15 22);
+}
+:root[data-theme="light"][data-finish="finish-oxblood"] {
+  --primary: oklch(0.42 0.16 22);
+  --primary-foreground: oklch(0.97 0.01 22);
+  --ring: oklch(0.42 0.14 22);
+}
+:root[data-finish="finish-neon-rose"] {
+  --primary: oklch(0.72 0.29 355);
+  --primary-foreground: oklch(0.15 0.04 355);
+  --ring: oklch(0.65 0.25 355);
+}
+:root[data-theme="light"][data-finish="finish-neon-rose"] {
+  --primary: oklch(0.6 0.27 355);
+  --primary-foreground: oklch(0.98 0.01 355);
+  --ring: oklch(0.6 0.24 355);
+}
+:root[data-finish="finish-molten-gold"] {
+  --primary: oklch(0.83 0.17 85);
+  --primary-foreground: oklch(0.2 0.05 85);
+  --ring: oklch(0.72 0.15 85);
+}
+:root[data-theme="light"][data-finish="finish-molten-gold"] {
+  --primary: oklch(0.66 0.16 75);
+  --primary-foreground: oklch(0.15 0.03 75);
+  --ring: oklch(0.62 0.15 75);
+}
+:root[data-finish="finish-absinthe"] {
+  --primary: oklch(0.86 0.24 128);
+  --primary-foreground: oklch(0.2 0.06 128);
+  --ring: oklch(0.75 0.2 128);
+}
+:root[data-theme="light"][data-finish="finish-absinthe"] {
+  --primary: oklch(0.62 0.2 135);
+  --primary-foreground: oklch(0.98 0.02 135);
+  --ring: oklch(0.6 0.18 135);
+}
+:root[data-finish="finish-bruise"] {
+  --primary: oklch(0.58 0.21 305);
+  --primary-foreground: oklch(0.97 0.02 305);
+  --ring: oklch(0.55 0.19 305);
+}
+:root[data-theme="light"][data-finish="finish-bruise"] {
+  --primary: oklch(0.48 0.2 305);
+  --primary-foreground: oklch(0.98 0.01 305);
+  --ring: oklch(0.48 0.18 305);
 }

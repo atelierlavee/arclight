@@ -19,8 +19,12 @@ import {
 } from "../test/fixtures.js";
 import { db } from "../db/client.js";
 import {
+  albums,
+  mediaItemTypes,
+  profileItemState,
   profileSettings,
   bookmarks,
+  fireMarks,
   mediaItemPerformers,
   mediaItems,
   performers,
@@ -75,6 +79,11 @@ const get = (url: string, headers: Record<string, string> = {}) =>
   app.inject({ method: "GET", url, headers: { cookie, ...headers } });
 const send = (method: "POST" | "PUT" | "DELETE", url: string, payload?: unknown) =>
   app.inject({ method, url, headers: { cookie }, payload: payload as object });
+
+async function photoTypeId(): Promise<number> {
+  const [row] = await db.select({ id: mediaItemTypes.id }).from(mediaItemTypes).where(eq(mediaItemTypes.name, "photo"));
+  return row.id;
+}
 
 async function setPinAndLock(): Promise<void> {
   await send("PUT", "/api/vault/pin", { pin: "1234", accountPassword: "test-password" });
@@ -135,6 +144,17 @@ describe("hidden items stay out of aggregate views", () => {
     });
   });
 
+  it("best bits leave out fire marks on vault items", async () => {
+    const { shown, secret } = await pair();
+    const pid = await ownerProfileId();
+    await db.insert(fireMarks).values([
+      { profileId: pid, mediaItemId: shown, positionSeconds: 30 },
+      { profileId: pid, mediaItemId: secret, positionSeconds: 30 },
+    ]);
+    const ids = (await get("/api/best-bits")).json().clips.map((c: { itemId: number }) => c.itemId);
+    expect(ids).toEqual([shown]);
+  });
+
   it("storage insights", async () => {
     await pair();
     const body = (await get("/api/storage/insights")).json();
@@ -184,6 +204,34 @@ describe("hidden items stay out of aggregate views", () => {
   });
 });
 
+describe("gallery walls", () => {
+  it("favourite stills and a performer's photos skip vault photos and vault casts", async () => {
+    const { performerId, shown, secret } = await pair();
+    const pid = await ownerProfileId();
+    const [open] = await db.insert(albums).values({ path: path.join(dir, "open"), title: "Open" }).returning();
+    const [shut] = await db.insert(albums).values({ path: path.join(dir, "shut"), title: "Shut" }).returning();
+    await db.update(mediaItems).set({ albumId: open.id }).where(eq(mediaItems.id, shown));
+    await db.update(mediaItems).set({ albumId: shut.id }).where(eq(mediaItems.id, secret));
+    const photos: number[] = [];
+    for (const [album, name] of [[open.id, "open"], [shut.id, "shut"]] as const) {
+      const photo = await makeItem(libraryId, { title: name, itemTypeId: await photoTypeId(), albumId: album });
+      await attachFile(photo, rootId, path.join(dir, `${name}.jpg`));
+      await db.insert(profileItemState).values({ profileId: pid, mediaItemId: photo, isFavorite: true });
+      photos.push(photo);
+    }
+    // The shut album's own photo hidden too, so the stills wall has one to skip.
+    await db
+      .update(profileItemState)
+      .set({ hiddenAt: new Date() })
+      .where(eq(profileItemState.mediaItemId, photos[1]));
+
+    const stills = (await get("/api/stills")).json().photos.map((p: { id: number }) => p.id);
+    expect(stills).toEqual([photos[0]]);
+    const theirs = (await get(`/api/performers/${performerId}/photos`)).json().photos.map((p: { id: number }) => p.id);
+    expect(theirs).toEqual([photos[0]]);
+  });
+});
+
 describe("a hidden item by id", () => {
   async function hiddenWithFile() {
     const id = await makeItem(libraryId, { title: "Secret", hiddenAt: new Date() });
@@ -201,6 +249,7 @@ describe("a hidden item by id", () => {
       `/api/media-items/${id}/related`,
       `/api/media-items/${id}/gallery`,
       `/api/media-items/${id}/bookmarks`,
+      `/api/media-items/${id}/fire-marks`,
       `/api/media-items/${id}/cast`,
       `/api/media-items/${id}/thumbnail`,
       `/api/stream/${id}`,

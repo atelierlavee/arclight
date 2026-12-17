@@ -4,7 +4,7 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
-import { mediaItemMarkers, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
+import { fireMarks, mediaItemMarkers, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
 import { profileId } from "../auth/profileContext.js";
 import { visibleItems } from "../library/visibility.js";
 import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
@@ -13,11 +13,14 @@ import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
  * Best bits: the parts of videos worth watching again, as clips for the
  * lean-back player.
  *
- * Two kinds, in this order:
+ * Three kinds, in this order:
  * - the profile's favourite chapters, from where each starts to where the
  *   next one does (or the chapter's own end);
- * - for favourite or 4–5-star videos with no favourite chapter, the stretch
- *   replayed most, from the "most watched" heatmap.
+ * - for videos with fire marks and no favourite chapter, the stretch where
+ *   the marks crowd closest — the fire button is the most direct "this one"
+ *   there is, so it outranks anything inferred from replays;
+ * - for favourite or 4–5-star videos with neither, the stretch replayed
+ *   most, from the "most watched" heatmap.
  *
  * Vault items are left out like everywhere else. Which videos the page is
  * about (a studio, a performer) is the page's to narrow down: it already has
@@ -32,7 +35,7 @@ export type Clip = {
   durationSeconds: number | null;
   startSeconds: number;
   endSeconds: number;
-  source: "chapter" | "replayed";
+  source: "chapter" | "fire" | "replayed";
   label: string | null;
 };
 
@@ -63,6 +66,32 @@ export function replayedWindow(buckets: number[], duration: number, length = REP
   }
   const start = Math.floor(bestStart * bucketSeconds);
   return [start, Math.min(duration, start + length)];
+}
+
+/** How long a fire clip runs, and how far it starts before the marks. */
+const FIRE_SECONDS = 45;
+const FIRE_LEAD_IN = 8;
+
+/**
+ * The `length`-second stretch holding the most fire marks, started a little
+ * before the first of them so the moment has room to build. Null with no marks.
+ */
+export function fireWindow(positions: number[], duration: number | null, length = FIRE_SECONDS): [number, number] | null {
+  if (positions.length === 0) return null;
+  const sorted = [...positions].sort((a, b) => a - b);
+  let best = 0;
+  let bestStart = sorted[0];
+  let j = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    while (j < sorted.length && sorted[j] < sorted[i] + length) j++;
+    if (j - i > best) {
+      best = j - i;
+      bestStart = sorted[i];
+    }
+  }
+  const start = Math.max(0, bestStart - FIRE_LEAD_IN);
+  const end = duration ? Math.min(duration, start + length) : start + length;
+  return end - start >= MIN_CLIP ? [start, end] : [Math.max(0, end - MIN_CLIP), end];
 }
 
 export async function bestBitsRoutes(app: FastifyInstance): Promise<void> {
@@ -118,7 +147,47 @@ export async function bestBitsRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
-    // The most replayed stretch of loved videos without a favourite chapter.
+    // Where the fire marks crowd closest, for videos without a favourite chapter.
+    const fired = await db
+      .select({
+        itemId: fireMarks.mediaItemId,
+        positionSeconds: fireMarks.positionSeconds,
+        title: mediaItems.title,
+        thumbnailFile: mediaItems.thumbnailFile,
+        duration: mediaItems.durationSeconds,
+      })
+      .from(fireMarks)
+      .innerJoin(mediaItems, eq(mediaItems.id, fireMarks.mediaItemId))
+      .where(
+        and(
+          eq(fireMarks.profileId, profile),
+          visibleItems(profile),
+          withFavourite.length ? sql`${fireMarks.mediaItemId} not in (${sql.join(withFavourite.map((id) => sql`${id}`), sql`, `)})` : undefined,
+        ),
+      )
+      .limit(MAX_ITEMS * 20);
+    const byItem = new Map<number, typeof fired>();
+    for (const row of fired) (byItem.get(row.itemId) ?? byItem.set(row.itemId, []).get(row.itemId)!).push(row);
+    // Most-marked videos first, so a capped session leads with the hottest.
+    const firedItems = [...byItem.values()].sort((a, b) => b.length - a.length).slice(0, MAX_ITEMS);
+    for (const rows of firedItems) {
+      const first = rows[0];
+      const window = fireWindow(rows.map((r) => r.positionSeconds), first.duration);
+      if (!window) continue;
+      clips.push({
+        itemId: first.itemId,
+        title: first.title,
+        thumbnailFile: first.thumbnailFile,
+        durationSeconds: first.duration,
+        startSeconds: window[0],
+        endSeconds: window[1],
+        source: "fire",
+        label: rows.length === 1 ? "Marked hot once" : `Marked hot ${rows.length} times`,
+      });
+    }
+    const covered = [...withFavourite, ...firedItems.map((rows) => rows[0].itemId)];
+
+    // The most replayed stretch of loved videos with neither.
     const loved = await db
       .select({ id: mediaItems.id, duration: mediaItems.durationSeconds, title: mediaItems.title, thumbnailFile: mediaItems.thumbnailFile })
       .from(mediaItems)
@@ -126,7 +195,7 @@ export async function bestBitsRoutes(app: FastifyInstance): Promise<void> {
         and(
           visibleItems(profile),
           sql`(${itemFavoriteFilter(profile, mediaItems.id)} or coalesce(${itemRating(profile, mediaItems.id)}, 0) >= 4)`,
-          withFavourite.length ? sql`${mediaItems.id} not in (${sql.join(withFavourite.map((id) => sql`${id}`), sql`, `)})` : undefined,
+          covered.length ? sql`${mediaItems.id} not in (${sql.join(covered.map((id) => sql`${id}`), sql`, `)})` : undefined,
         ),
       )
       .limit(MAX_ITEMS);

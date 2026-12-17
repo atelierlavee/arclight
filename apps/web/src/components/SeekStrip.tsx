@@ -77,6 +77,7 @@ export function SeekStrip({
   bookmarks,
   markers = [],
   heatmap,
+  fire,
   visible,
   onSeek,
   onJumpToBest,
@@ -89,6 +90,13 @@ export function SeekStrip({
   /** Named positions, shown by name in the hover label. */
   markers?: Marker[];
   heatmap?: number[];
+  /**
+   * Fire-mark density over the same buckets as the heatmap (see
+   * fireDensity). Drawn as an orange swell under the replay curve, and kept
+   * faintly visible even when the bar isn't hovered: unlike replays, these
+   * are moments you chose, and seeing them is the point.
+   */
+  fire?: number[];
   visible: boolean;
   onSeek: (seconds: number) => void;
   /** Jumps to the most replayed part; the button only shows once there is one. */
@@ -101,6 +109,7 @@ export function SeekStrip({
   const [dragging, setDragging] = useState(false);
 
   const heatmapMax = heatmap ? Math.max(...heatmap) : 0;
+  const fireMax = fire ? Math.max(...fire) : 0;
   // Not drawn on the line; only named in the hover label.
   const segments = layoutMarkers(markers, duration);
 
@@ -251,6 +260,23 @@ export function SeekStrip({
               className="stroke-white/45"
               strokeWidth={1.25}
             />
+          </svg>
+        )}
+        {fireMax > 0 && fire && (
+          <svg
+            aria-hidden
+            data-testid="fire-strip"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-1/2 h-6 w-full opacity-60 transition-opacity group-hover:opacity-100"
+          >
+            <defs>
+              <linearGradient id="fire-strip-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="rgb(251 146 60)" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="rgb(239 68 68)" stopOpacity="0.15" />
+              </linearGradient>
+            </defs>
+            <path d={heatmapArea(fire, fireMax)} fill="url(#fire-strip-fill)" />
           </svg>
         )}
         <div className="relative h-1 w-full rounded-full bg-white/25 transition-[height] group-hover:h-1.5">

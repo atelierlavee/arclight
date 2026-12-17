@@ -7,20 +7,21 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { Images, Tag, Tv } from "lucide-react";
+import { Heart, Images, Tag, Tv } from "lucide-react";
 import { useLibraryStats } from "@/lib/statsApi";
 import { qk } from "@/lib/queryKeys";
 
 /** The ways into the library besides Browse, folded under it. */
 export const LIBRARY_LINKS = [
   { to: "/albums", label: "Albums", icon: Images },
+  { to: "/stills", label: "Stills", icon: Heart },
   { to: "/series", label: "Series", icon: Tv },
   { to: "/tags", label: "Tags", icon: Tag },
 ] as const;
 
 /** Pages that count as being "in" the library, besides Browse itself. */
 export function isLibrarySubpage(pathname: string): boolean {
-  return ["/albums", "/album/", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
+  return ["/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
 /** Stats, Sin Journal and Tier list are one place with three tabs. */

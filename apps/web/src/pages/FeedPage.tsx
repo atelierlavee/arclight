@@ -16,6 +16,7 @@ import { FeedStories } from "@/components/feed/FeedStories";
 import { FeedTabs } from "@/components/feed/FeedTabs";
 import { ReleasesPage } from "@/pages/ReleasesPage";
 import { NewOnStashDb } from "@/components/feed/NewOnStashDb";
+import { FeedMoments } from "@/components/feed/FeedMoments";
 import { useAppearance } from "@/lib/appearance";
 import { isTypingTarget, openDetails, openWatchPage } from "@/lib/appEvents";
 import { arrivedSince, foldBulkUploads } from "@/lib/feed";
@@ -271,11 +272,12 @@ function FeedStream() {
           <div className="h-4" />
           <div className="mb-4 px-4 sm:px-0">
             <PageHint id="feed-avatars">
-              Tap someone's avatar to see only their posts, and tap it again for everyone. Sort is the
-              arrows at the top.
+              Fixated on one? Tap their avatar to see only them, and tap again for everyone. Sort with
+              the arrows at the top.
             </PageHint>
           </div>
 
+          {!performerId && !studioId && <FeedMoments />}
           {!performerId && !studioId && <NewOnStashDb />}
 
           {feed.isPending && (
@@ -296,9 +298,9 @@ function FeedStream() {
               </div>
               {followsNobody ? (
                 <>
-                  <p className="text-lg font-semibold">Your feed is empty</p>
+                  <p className="text-lg font-semibold">No one has their hooks in you yet.</p>
                   <p className="max-w-xs text-sm text-muted-foreground">
-                    Follow performers and studios and their new videos show up here.
+                    Pick your obsessions. Follow performers and studios and every new video they make lands here.
                   </p>
                   <Link
                     to="/feed"
@@ -310,9 +312,9 @@ function FeedStream() {
                 </>
               ) : (
                 <>
-                  <p className="text-lg font-semibold">Nothing here yet</p>
+                  <p className="text-lg font-semibold">Starving? Good.</p>
                   <p className="max-w-xs text-sm text-muted-foreground">
-                    New videos from who you follow will show up here.
+                    The second someone you follow drops something new, it’s here. Raw, first, and all yours.
                   </p>
                 </>
               )}
@@ -369,7 +371,7 @@ function FeedStream() {
             </div>
           )}
           {feed.isSuccess && items.length > 0 && !hasNextPage && (
-            <p className="py-10 text-center text-xs text-muted-foreground">You've reached the end.</p>
+            <p className="py-10 text-center text-xs text-muted-foreground">You’ve had it all. For now.</p>
           )}
         </div>
 

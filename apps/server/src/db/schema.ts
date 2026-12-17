@@ -864,6 +864,55 @@ export const bookmarks = pgTable("bookmarks", {
 }, (table) => [index("bookmarks_profile_item_idx").on(table.profileId, table.mediaItemId)]);
 
 /**
+ * "This is hot": a moment marked with the fire button while watching.
+ *
+ * Per profile, like bookmarks, but unnamed and quick to make, so a scene can
+ * collect many. They draw the heat strip on the seek bar alongside the replay
+ * heatmap, pick a cover frame, and rank Best bits.
+ */
+export const fireMarks = pgTable(
+  "fire_marks",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    positionSeconds: integer("position_seconds").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("fire_marks_profile_item_idx").on(table.profileId, table.mediaItemId)],
+);
+
+/**
+ * Sin: the points behind ranks and seasons, one row per award.
+ *
+ * Unique on (profile, kind, ref) so an award can only ever be paid once —
+ * "finished video 12 on 2026-12-17" is kind `finish`, ref `12:2026-12-17` —
+ * and recalculating from history is safe to repeat. `at` is when it was
+ * earned, which decides the season it counts towards.
+ */
+export const profileSinEvents = pgTable(
+  "profile_sin_events",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    ref: text("ref").notNull(),
+    points: integer("points").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("profile_sin_events_unique_idx").on(table.profileId, table.kind, table.ref),
+    index("profile_sin_events_profile_at_idx").on(table.profileId, table.at),
+  ],
+);
+
+/**
  * Named stretches of a video — the positions or acts in a scene — drawn as
  * segments along the seek bar, as ThePornDB lists them.
  *

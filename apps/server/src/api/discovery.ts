@@ -25,6 +25,9 @@ import {
   withPlayback,
 } from "./mediaItemQueries.js";
 import { getHeroSettings } from "./settings.js";
+import { weekWindow } from "./quests.js";
+import { museVideos } from "./muse.js";
+import { currentMuse, museLine, storedMuseIfCurrent } from "../library/muse.js";
 
 import { profileId } from "../auth/profileContext.js";
 import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
@@ -41,6 +44,29 @@ export async function discoveryRoutes(app: FastifyInstance): Promise<void> {
       .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
       .leftJoin(studios, eq(studios.id, mediaItems.studioId))
       .leftJoin(playbackStates, playbackJoin(profile));
+
+    // Each profile's own muse: their best videos lead, with who it is for
+    // the banner's label. Nobody to draw from falls back to the newest.
+    if (hero.source === "muse") {
+      // With the browser's week, as Home asks: draw if the week has turned.
+      // Without it, the stored muse while its week runs, so a request that
+      // names no week can't redraw on UTC's Monday instead of the viewer's.
+      const query = request.query as { start?: unknown; week?: unknown };
+      const window = query.start !== undefined ? weekWindow(query, new Date()) : null;
+      const muse = window
+        ? await currentMuse(profile, window)
+        : ((await storedMuseIfCurrent(profile)) ?? (await currentMuse(profile, weekWindow({}, new Date())!)));
+      const items = muse ? await museVideos(profile, muse.performerId, HERO_LIMIT) : [];
+      if (muse && items.length > 0) {
+        const name = items
+          .flatMap((item) => item.performers ?? [])
+          .find((performer) => performer.id === muse.performerId)?.name;
+        return {
+          items,
+          muse: { performerId: muse.performerId, name: name ?? null, line: museLine(muse.week, muse.performerId) },
+        };
+      }
+    }
 
     let rows;
     if (hero.source === "manual") {

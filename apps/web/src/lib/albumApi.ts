@@ -17,7 +17,7 @@ export type AlbumSummary = {
   coverScale: number;
 };
 
-export type AlbumPhoto = { id: number; title: string; thumbnailFile: string | null };
+export type AlbumPhoto = { id: number; title: string; thumbnailFile: string | null; isFavorite?: boolean };
 
 export type AlbumDetail = {
   id: number;

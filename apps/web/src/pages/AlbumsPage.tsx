@@ -65,7 +65,7 @@ export function AlbumsPage() {
 
   return (
     <PageScope name="albums">
-      <AppShell title="Albums" subtitle="Photo sets that came with your videos.">
+      <AppShell title="Albums" subtitle="Stills too hot to keep moving. The photo sets that came with your videos.">
         <PageBody>
           {isLoading ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
@@ -75,7 +75,7 @@ export function AlbumsPage() {
             </div>
           ) : albums.length === 0 ? (
             <p className="text-muted-foreground">
-              No albums yet — a folder of images next to a video becomes one automatically.
+              No albums yet. Leave a folder of stills beside a video and it becomes a private gallery. Eyes only. Lights off.
             </p>
           ) : (
             <div className="stagger grid grid-cols-2 gap-x-14 gap-y-16 md:grid-cols-4 lg:grid-cols-6">

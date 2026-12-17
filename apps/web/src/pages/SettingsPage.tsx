@@ -36,7 +36,9 @@ import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettings
 import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
 import { AppLockSettingsSection } from "@/components/AppLockSettingsSection";
 import { AccentColorSection } from "@/components/AccentColorSection";
+import { RewardFinishesSection } from "@/components/RewardFinishesSection";
 import { ThemeSection } from "@/components/ThemeSection";
+import { NightShiftSection } from "@/components/NightShiftSection";
 import { DisguiseSection } from "@/components/DisguiseSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { HomeOpeningSection } from "@/components/HomeOpeningSection";
@@ -585,7 +587,9 @@ function Chapter({
       {id === "look" && (
         <SettingsGroup>
           <ThemeSection />
+          <NightShiftSection />
           <AccentColorSection />
+          <RewardFinishesSection />
         </SettingsGroup>
       )}
       {id === "home" && (

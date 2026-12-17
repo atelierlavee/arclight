@@ -250,6 +250,7 @@ export function SpotlightSearch() {
           { id: "tags", label: "Tags", icon: Tag, keywords: "categories moods", link: { to: "/tags" } },
           { id: "wanted", label: "Wanted", icon: SearchIcon2, keywords: "missing stashdb scenes don't have collect hunt", link: { to: "/wanted" } },
           { id: "channels", label: "Channels", icon: Tv, keywords: "tv live television lean back channel surf guide", link: { to: "/channels" } },
+          { id: "peep", label: "Peep wall", icon: Tv, keywords: "peep wall grid previews loops keyhole", link: { to: "/peep" } },
           { id: "quests", label: "Weekly quests", icon: Target, keywords: "quests challenges goals week", link: { to: "/stats", hash: "quests" } },
           { id: "stats", label: "Your stats", icon: BarChart3, keywords: "statistics numbers wrapped", link: { to: "/stats" } },
           { id: "diary", label: "Sin Journal", icon: Flame, keywords: "diary activity history log", link: { to: "/diary" } },

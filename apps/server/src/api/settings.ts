@@ -14,7 +14,8 @@ import { logActivity } from "../activity/log.js";
 /** More than any hero carousel shows; bounds what one save can store. */
 const MAX_HERO_ITEMS = 100;
 
-export type HeroSource = "recent" | "favorites" | "random" | "manual";
+// "muse" resolves per viewing profile: each one's muse of the week (library/muse.ts).
+export type HeroSource = "recent" | "favorites" | "random" | "manual" | "muse";
 
 export type HeroSettings = {
   source: HeroSource;
@@ -142,7 +143,7 @@ async function writeKindCover(kind: string, fileName: string | null): Promise<Ki
 
 const DEFAULT_HERO: HeroSettings = { source: "recent", itemIds: [] };
 
-const HERO_SOURCES: HeroSource[] = ["recent", "favorites", "random", "manual"];
+const HERO_SOURCES: HeroSource[] = ["recent", "favorites", "random", "manual", "muse"];
 
 export async function getHeroSettings(): Promise<HeroSettings> {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, HERO_KEY));

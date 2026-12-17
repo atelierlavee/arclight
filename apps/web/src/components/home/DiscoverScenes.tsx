@@ -12,6 +12,7 @@ import { qk } from "@/lib/queryKeys";
 import { cn, formatDuration } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useAppearance } from "@/lib/appearance";
+import { nightMoods, useNightShift } from "@/lib/nightShift";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
@@ -34,18 +35,18 @@ const newSeed = () => Math.floor(Math.random() * 1_000_000);
 
 /** A line under each mood, chosen by its name so a mood always says the same thing. */
 const TAGLINES = [
-  "Slow, close and very, very warm.",
+  "Slow, close and dripping with heat.",
   "Turn the lights down. Turn it up.",
-  "Exactly what you came here for.",
+  "You know exactly why you’re here.",
   "No rush. No limits. No regrets.",
   "The kind of night you don’t tell anyone about.",
   "Bold, bare and impossible to look away from.",
-  "Some cravings don’t wait.",
+  "Some hungers don’t wait.",
   "Soft hands. Hard to forget.",
   "Give in. You know you want to.",
-  "Heat that lingers long after the credits.",
-  "Tonight, indulge a little more.",
-  "Dangerously easy to lose an hour in.",
+  "Heat that lingers long after the lights come on.",
+  "Tonight, go further than last time.",
+  "Dangerously easy to lose a whole night in.",
 ];
 
 /** Lines written for particular moods, by name in lower case. */
@@ -88,10 +89,14 @@ export function MoodPicker({
   tags: { id: number; name: string; itemCount?: number }[];
   onOpen: Open;
 }) {
-  const moods = [...tags]
-    .filter((tag) => (tag.itemCount ?? 0) > 0)
-    .sort((a, b) => (b.itemCount ?? 0) - (a.itemCount ?? 0))
-    .slice(0, MOODS);
+  // After midnight the darker moods lead (lib/nightShift.ts).
+  const night = useNightShift();
+  const moods = night
+    ? nightMoods(tags, MOODS)
+    : [...tags]
+        .filter((tag) => (tag.itemCount ?? 0) > 0)
+        .sort((a, b) => (b.itemCount ?? 0) - (a.itemCount ?? 0))
+        .slice(0, MOODS);
   const [pickedId, setPickedId] = useState<number | null>(null);
   const [seed, setSeed] = useState(newSeed);
   const [featuredId, setFeaturedId] = useState<number | null>(null);
@@ -213,7 +218,7 @@ export function MoodPicker({
 
       <div className="flex flex-1 items-end justify-between gap-10 px-6 pb-8 pt-20 md:px-14 md:pb-10">
         <div className="min-w-0 max-w-3xl">
-          <Kicker label="Pick a mood" />
+          <Kicker label={night ? "It’s late. Pick your vice." : "What’s your poison?"} />
           {/* The mood's name is the outlined word behind the picture; this
               heading is for screen readers. */}
           <h2 className="sr-only">{mood.name}</h2>
@@ -477,7 +482,7 @@ export function BecauseYouWatched({
   return (
     <section className="relative px-6 py-14 md:px-14 md:py-16">
       <div className="mb-8 space-y-2">
-        <Kicker label="More like this" />
+        <Kicker label="If that did it for you" />
         <h2 className="text-3xl font-black tracking-tight md:text-4xl">
           Because you watched <span className="sensitive text-primary">{item.title}</span>
         </h2>

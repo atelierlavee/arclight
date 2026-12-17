@@ -6,8 +6,8 @@ import type { FastifyInstance } from "fastify";
 import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harness.js";
 import { makeItem, makeLibrary, ownerProfileId } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { mediaItemMarkers, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
-import { replayedWindow } from "./bestBits.js";
+import { fireMarks, mediaItemMarkers, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
+import { fireWindow, replayedWindow } from "./bestBits.js";
 
 let app: FastifyInstance;
 let cookie: string;
@@ -46,7 +46,25 @@ describe("replayedWindow", () => {
   });
 });
 
+describe("fireWindow", () => {
+  it("picks where the marks crowd closest, with a lead-in", () => {
+    expect(fireWindow([10, 400, 410, 420, 900], 1000)).toEqual([392, 437]);
+  });
+  it("finds nothing with no marks", () => {
+    expect(fireWindow([], 1000)).toBeNull();
+  });
+});
+
 describe("GET /api/best-bits", () => {
+  it("plays where fire marks crowd, ahead of replayed stretches", async () => {
+    const id = await makeItem(libraryId, { title: "Hot One", durationSeconds: 1000 });
+    const profileId = await ownerProfileId();
+    await db.insert(fireMarks).values([400, 410, 420].map((positionSeconds) => ({ profileId, mediaItemId: id, positionSeconds })));
+    const clips = await bestBits();
+    expect(clips).toHaveLength(1);
+    expect(clips[0]).toMatchObject({ itemId: id, source: "fire", startSeconds: 392, endSeconds: 437, label: "Marked hot 3 times" });
+  });
+
   it("plays favourite chapters to the next chapter's start", async () => {
     const id = await makeItem(libraryId, { title: "Main Event", durationSeconds: 2288 });
     await db.insert(mediaItemMarkers).values([

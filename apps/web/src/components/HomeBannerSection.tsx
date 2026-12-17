@@ -15,6 +15,11 @@ const SOURCES: { value: HeroSource; label: string; detail: string }[] = [
   { value: "favorites", label: "Favourites", detail: "Your newest favourite." },
   { value: "random", label: "Random", detail: "A different video every visit." },
   { value: "manual", label: "Hand-picked", detail: "One of the videos you choose, a different one each visit." },
+  {
+    value: "muse",
+    label: "Muse",
+    detail: "Each profile's muse of the week: their best videos, under their name.",
+  },
 ];
 
 type Picked = { id: number; title: string };

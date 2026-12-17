@@ -20,7 +20,16 @@ const ACHIEVEMENTS_KEY = "achievements";
  * badges that were already earned before this existed without toasting
  * every one of them at once.
  */
-export type AchievementRecord = { unlocked: Record<string, string>; seeded: boolean };
+export type AchievementRecord = {
+  unlocked: Record<string, string>;
+  seeded: boolean;
+  /**
+   * Bronze (1), silver (2) or gold (3) by id, as the browser reports it, for
+   * ranks and seasons: a gold trophy is worth more sin. Optional because
+   * trophies recorded before tiers were sent have none; they count as bronze.
+   */
+  tiers?: Record<string, number>;
+};
 
 // Completionist ids carry a studio name, so ids are free text — bounded,
 // not patterned.
@@ -37,7 +46,13 @@ export async function getAchievements(profile: number): Promise<AchievementRecor
       if (typeof at === "string" && !Number.isNaN(Date.parse(at))) unlocked[id] = at;
     }
   }
-  return { unlocked, seeded: value?.seeded === true };
+  const tiers: Record<string, number> = {};
+  if (value?.tiers && typeof value.tiers === "object") {
+    for (const [id, tier] of Object.entries(value.tiers)) {
+      if (tier === 1 || tier === 2 || tier === 3) tiers[id] = tier;
+    }
+  }
+  return { unlocked, seeded: value?.seeded === true, ...(Object.keys(tiers).length > 0 ? { tiers } : {}) };
 }
 
 /**
@@ -50,6 +65,7 @@ export async function recordUnlocks(
   // Only the owner's badges go in the log: it's library-wide and the owner
   // reads it, and another profile's progress is its own.
   logIt = false,
+  reportedTiers: Record<string, number> = {},
 ): Promise<AchievementRecord> {
   const current = await getAchievements(profile);
   const now = new Date().toISOString();
@@ -62,7 +78,11 @@ export async function recordUnlocks(
       fresh.push(id);
     }
   }
-  const value: AchievementRecord = { unlocked, seeded: true };
+  const tiers = { ...(current.tiers ?? {}) };
+  for (const [id, tier] of Object.entries(reportedTiers)) {
+    if ((tier === 1 || tier === 2 || tier === 3) && id in unlocked) tiers[id] = tier;
+  }
+  const value: AchievementRecord = { unlocked, seeded: true, ...(Object.keys(tiers).length > 0 ? { tiers } : {}) };
   await setProfileSetting(profile, ACHIEVEMENTS_KEY, value);
   // Not on the first save: that one records badges earned before tracking
   // existed, silently, and the log should stay as quiet as the toasts do.
@@ -80,8 +100,9 @@ export async function recordUnlocks(
 export async function achievementRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/achievements", async (request) => getAchievements(profileId(request)));
 
-  app.post<{ Body: { ids?: unknown } }>("/api/achievements/unlock", async (request, reply) => {
+  app.post<{ Body: { ids?: unknown; tiers?: unknown } }>("/api/achievements/unlock", async (request, reply) => {
     const ids = request.body?.ids;
+    const rawTiers = request.body?.tiers;
     if (
       !Array.isArray(ids) ||
       ids.length > MAX_IDS_PER_SAVE ||
@@ -90,6 +111,14 @@ export async function achievementRoutes(app: FastifyInstance): Promise<void> {
       reply.code(400);
       return { error: `ids must be up to ${MAX_IDS_PER_SAVE} non-empty strings` };
     }
-    return recordUnlocks(profileId(request), ids as string[], request.profile?.isOwner === true);
+    // Optional, and only well-formed entries are kept: a missing or odd tier
+    // just leaves that trophy counting as bronze.
+    const tiers: Record<string, number> = {};
+    if (rawTiers && typeof rawTiers === "object" && !Array.isArray(rawTiers)) {
+      for (const [id, tier] of Object.entries(rawTiers).slice(0, MAX_STORED)) {
+        if (id.length <= MAX_ID_LENGTH && (tier === 1 || tier === 2 || tier === 3)) tiers[id] = tier;
+      }
+    }
+    return recordUnlocks(profileId(request), ids as string[], request.profile?.isOwner === true, tiers);
   });
 }

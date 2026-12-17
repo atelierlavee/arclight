@@ -16,6 +16,8 @@ import { profileSettings } from "../db/schema.js";
  *     vault         vault PIN hash
  *     achievements  which trophies this profile has seen unlocked
  *     quests        this week's quests, their baseline, and the weeks cleared
+ *     sin           ranks and seasons: peaks, unlocked rewards, what's been announced
+ *     muse          this week's muse of the week and the past ones (library/muse.ts)
  *     browser       what the web app keeps in the browser that a rescan
  *                   could never bring back: pins, saved searches, recents,
  *                   dismissed hints, a few view choices (api/browserState.ts)
@@ -26,7 +28,7 @@ import { profileSettings } from "../db/schema.js";
  * A new setting has to land in one list or the other; the migration copies
  * exactly PROFILE_SETTING_KEYS into the owner's profile.
  */
-export const PROFILE_SETTING_KEYS = ["appearance", "privacy", "vault", "achievements", "browser", "quests"] as const;
+export const PROFILE_SETTING_KEYS = ["appearance", "privacy", "vault", "achievements", "browser", "quests", "muse", "sin"] as const;
 export type ProfileSettingKey = (typeof PROFILE_SETTING_KEYS)[number];
 
 export async function getProfileSetting(profileId: number, key: ProfileSettingKey): Promise<unknown> {

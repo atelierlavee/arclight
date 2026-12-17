@@ -34,6 +34,8 @@ import { CardShortcutProvider } from "@/lib/cardShortcuts";
 import type { PlayItemDetail } from "@/lib/appEvents";
 import { useAchievementWatcher } from "@/lib/useAchievementWatcher";
 import { useQuestWatcher } from "@/lib/useQuestWatcher";
+import { RankBadge } from "./RankBadge";
+import { useNightShiftRoot } from "@/lib/nightShift";
 import { useScrollLock } from "@/lib/scrollLock";
 
 /**
@@ -136,6 +138,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const { ref: mastheadRef, expanded: mastheadExpanded } = useMasthead(!isMobile);
   useAchievementWatcher();
   useQuestWatcher();
+  // After midnight the whole app turns oxblood (lib/nightShift.ts).
+  useNightShiftRoot();
   const [drawerRequested, setDrawerRequested] = useState(false);
   // Derived rather than reset by an effect, so growing past `md` with the
   // drawer open can never leave a stale overlay over the desktop layout.
@@ -337,6 +341,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               <ScanPill />
               <QueueButton />
               {!isMobile && <HealthIndicator />}
+              <RankBadge />
               <NotificationCenter />
               <DiscreetToggle />
               <ThemeToggle />

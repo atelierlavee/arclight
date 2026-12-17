@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { MuseBadge } from "@/components/MuseBadge";
 import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,7 +33,9 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { channelLink } from "@/lib/channelsApi";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
+import { SizzleReel } from "@/components/SizzleReel";
 import { AlbumRow } from "@/components/AlbumRow";
+import { PerformerPhotos } from "@/components/PerformerPhotos";
 import { PerformerCareer } from "@/components/PerformerCareer";
 import { PerformerSeries } from "@/components/PerformerSeries";
 import { fetchSeries } from "@/lib/seriesApi";
@@ -648,9 +651,9 @@ function FeaturedWall({
           <span className="h-px w-8 bg-primary/60" />
         </p>
         <h2 className="text-2xl font-black tracking-tight md:text-3xl">
-          Their hottest scenes. Your favourite <span className="text-primary">fantasies</span>.
+          Every <span className="text-primary">sin</span> they’ve committed on camera.
         </h2>
-        <p className="text-sm text-muted-foreground">All in one place.</p>
+        <p className="text-sm text-muted-foreground">Collected. Kept. Yours to replay.</p>
         {/* The layout, and whether every still plays. */}
         <div className="flex flex-wrap items-center justify-center gap-5 pt-2">
           <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="Layout">
@@ -804,7 +807,7 @@ function OftenWith({ performer }: { performer: PerformerDetail }) {
           Great chemistry gets <span className="text-primary">dirty</span>.
         </h2>
         <p className="text-sm text-muted-foreground">
-          Meet the co-stars behind their hottest on-screen encounters.
+          The partners they keep getting tangled up with. Every pairing, laid bare.
         </p>
       </div>
       <div className="scrollbar-hide -mx-6 flex gap-4 overflow-x-auto px-6 pb-2 md:-mx-14 md:px-14">
@@ -1220,6 +1223,7 @@ export function PerformerPage() {
               >
                 {performer.name}
               </h1>
+              <MuseBadge performerId={performer.id} className="text-xs" />
             </div>
 
             {performer.archivedAt && (
@@ -1356,11 +1360,15 @@ export function PerformerPage() {
               <PerformerCareer performerId={performer.id} onSelect={openItem} />
             </div>
 
+            <SizzleReel performerId={performer.id} name={performer.name} />
+
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
 
             <AlbumRow performer={performer.name} />
+
+            <PerformerPhotos performerId={performer.id} name={performer.name} />
           </div>
         </div>
       )}

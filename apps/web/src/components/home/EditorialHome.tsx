@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Info, Play, Shuffle } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
@@ -15,6 +15,7 @@ import { useProfile } from "@/lib/profile";
 import { displayName } from "@/lib/profilesApi";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn, formatDuration } from "@/lib/utils";
+import { lateHourLine, useNightShift } from "@/lib/nightShift";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
@@ -45,6 +46,7 @@ export function EditorialHome({
   loading,
   onOpen,
   resumeAction,
+  featureLabel,
 }: {
   featured: MediaCardItem[];
   continueWatching: MediaCardItem[];
@@ -58,6 +60,8 @@ export function EditorialHome({
   onOpen: Open;
   /** Under "Keep watching": the clear-the-list control. */
   resumeAction?: React.ReactNode;
+  /** Replaces "Tonight's feature" over the lead, as the muse banner names who it is. */
+  featureLabel?: string;
 }) {
   const { hoverPreview, discreet, motion, homeOpeningLight, homeOpeningDark } = useAppearance();
   const osReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -96,6 +100,7 @@ export function EditorialHome({
 
   return (
     // Scenes run edge to edge, so the page's own gutters are cancelled here.
+    <FeatureLabel.Provider value={featureLabel}>
     <div className="-mx-4 -mt-[72px] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]">
       {lead &&
         (shelf ? (
@@ -161,8 +166,12 @@ export function EditorialHome({
         <MoodPicker tags={tags} onOpen={onOpen} />
       </Reveal>
     </div>
+    </FeatureLabel.Provider>
   );
 }
+
+/** What the lead is labelled as, when something other than tonight's feature: see EditorialHome. */
+const FeatureLabel = createContext<string | undefined>(undefined);
 
 /**
  * A chapter marker: a hairline, then the scene's name.
@@ -316,6 +325,7 @@ function OpeningShot({
   parallax: boolean;
 }) {
   const { profile } = useProfile();
+  const featureLabel = useContext(FeatureLabel);
   const sectionRef = useRef<HTMLElement>(null);
   const [hovering, setHovering] = useState(false);
   const imageRef = useRef<HTMLDivElement>(null);
@@ -404,7 +414,7 @@ function OpeningShot({
         </div>
 
         <div className="relative w-full max-w-4xl space-y-4 px-6 pb-10 md:space-y-5 md:px-14 md:pb-14">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Tonight's feature</p>
+          <p className="sensitive text-xs font-semibold uppercase tracking-[0.3em] text-primary">{featureLabel ?? "Tonight's feature"}</p>
           <h1 className="sensitive line-clamp-3 text-4xl font-black leading-[0.95] tracking-tighter text-primary drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)] sm:text-5xl md:text-7xl lg:text-8xl">
             {item.title}
           </h1>
@@ -576,6 +586,8 @@ function ShelfPoster({
   preview: boolean;
   onOpen: Open;
 }) {
+  const night = useNightShift();
+  const featureLabel = useContext(FeatureLabel);
   // The clip starts after a short rest on the tile, so a sweep along the
   // shelf doesn't start five downloads; leaving unmounts it, which stops it.
   const [playing, setPlaying] = useState(false);
@@ -636,7 +648,7 @@ function ShelfPoster({
         {playing && <PreviewClip itemId={item.id} />}
         {featured && (
           <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary-foreground shadow">
-            Tonight's feature
+            {featureLabel ?? (night ? "2 a.m. obsession" : "Tonight’s obsession")}
           </span>
         )}
         {unfinished && (
@@ -755,6 +767,7 @@ function KeepWatching({
   action?: React.ReactNode;
   preview: boolean;
 }) {
+  const night = useNightShift();
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   // On a phone only the cover in focus is drawn: the stack behind it is a
@@ -822,9 +835,17 @@ function KeepWatching({
           painted later it would sit over the clear-list control. */}
       <div className="relative z-30 mb-10 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <Chapter label="Keep watching" />
+          <Chapter label={night ? "Still up? Finish it." : "Unfinished. Still aching."} />
           <h2 className="text-3xl font-black tracking-tight md:text-4xl">
-            Your unfinished <span className="text-primary">fantasies</span> await.
+            {night ? (
+              <>
+                Still awake? <span className="text-primary">So are they.</span>
+              </>
+            ) : (
+              <>
+                You stopped. <span className="text-primary">They didn’t.</span>
+              </>
+            )}
           </h2>
         </div>
         {action}
@@ -996,6 +1017,7 @@ function NewArrivals({
   preview: boolean;
   onOpen: Open;
 }) {
+  const night = useNightShift();
   const [hovered, setHovered] = useState<number | null>(null);
   const touch = useMediaQuery("(hover: none)");
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -1033,9 +1055,17 @@ function NewArrivals({
       <div className="relative px-6 md:px-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-4">
-            <Chapter label="Just in" />
+            <Chapter label={night ? "Fresh for the night shift" : "Fresh sins, still warm"} />
             <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
-              New in <span className="text-primary">your library</span>
+              {night ? (
+                <>
+                  Fresh <span className="text-primary">after dark</span>
+                </>
+              ) : (
+                <>
+                  Freshly <span className="text-primary">unwrapped</span>
+                </>
+              )}
             </h2>
           </div>
           <div className="flex items-center gap-5">
@@ -1198,6 +1228,7 @@ function StillWall({ items }: { items: MediaCardItem[] }) {
  * the feature — instead of ending on a logo with nothing to do.
  */
 export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardItem[] }) {
+  const night = useNightShift();
   const [rolling, setRolling] = useState(false);
 
   async function surprise() {
@@ -1231,11 +1262,20 @@ export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardIte
       </div>
       <div className="relative space-y-2">
         <p className="text-3xl font-black tracking-tight md:text-5xl">
-          In the mood for something <span className="text-primary">naughty</span>?
+          {night ? (
+            <>
+              {lateHourLine()} <span className="text-primary">You know why you’re here.</span>
+            </>
+          ) : (
+            <>
+              Feeling <span className="text-primary">wicked</span> tonight?
+            </>
+          )}
         </p>
         <p className="mx-auto max-w-none text-balance text-muted-foreground md:text-lg">
-          Discover videos that match your desires, explore new fantasies, and find exactly what gets your
-          attention.
+          {night
+            ? "No one’s watching. No one’s judging. Let it pick the thing you’d never admit to in daylight."
+            : "Let it pick for you. Something filthy, something new, something you won’t admit to in the morning."}
         </p>
       </div>
       <div className="relative flex flex-wrap items-center justify-center gap-3 pt-2">
