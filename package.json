@@ -15,6 +15,11 @@
   "optionalDependencies": {
     "@rolldown/binding-linux-arm64-gnu": "1.2.19"
   },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.28.2"
+    }
+  },
   "license": "Apache-2.0",
   "author": "atelierlavee"
 }
