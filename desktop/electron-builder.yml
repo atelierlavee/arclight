@@ -1,0 +1,37 @@
+appId: app.arclight.desktop
+productName: Arc Light
+directories:
+  output: out
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  # The server, its production node_modules and the built web app
+  # (scripts/stage-server.sh), laid out as server/{dist,web-dist,node_modules}.
+  - from: staging/server
+    to: server
+  # Postgres 17 and ffmpeg/ffprobe (scripts/fetch-binaries.sh).
+  - from: resources/pgsql
+    to: pgsql
+  - from: resources/bin
+    to: bin
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.entertainment
+  icon: build/icon.png
+  # No Apple Developer ID: ad-hoc sign, so it runs after right-click → Open.
+  identity: "-"
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    LSUIElement: false
+    NSDesktopFolderUsageDescription: Arc Light reads your library from the folders you choose.
+    NSDocumentsFolderUsageDescription: Arc Light reads your library from the folders you choose.
+    NSDownloadsFolderUsageDescription: Arc Light reads your library from the folders you choose.
+    NSRemovableVolumesUsageDescription: Arc Light reads your library from the drives you choose.
+    NSNetworkVolumesUsageDescription: Arc Light reads your library from the network drives you choose.
+dmg:
+  title: Arc Light

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, notLike } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { autoSelectProfile, createSession } from "../auth/sessions.js";
 import { setSessionCookie } from "./auth.js";
@@ -20,6 +20,12 @@ import {
 import { db } from "../db/client.js";
 import { logActivity } from "../activity/log.js";
 import { profiles, users, webauthnCredentials } from "../db/schema.js";
+import { DESKTOP_ID_PREFIX } from "../auth/desktopCredential.js";
+
+// Touch ID rows from the Mac app (api/desktopUnlock.ts) share the table but
+// are not WebAuthn credentials: their ids are not base64url, and handing one
+// to the browser in allow/excludeCredentials makes the ceremony throw.
+const notDesktop = notLike(webauthnCredentials.id, `${DESKTOP_ID_PREFIX}%`);
 
 /**
  * Passkeys for sign-in and Touch ID for discreet mode.
@@ -125,7 +131,8 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
       reply.code(429);
       return { error: "Too many sign-in requests. Try again in a few minutes." };
     }
-    const existing = await db.select({ id: webauthnCredentials.id }).from(webauthnCredentials);
+    const existing = await db.select({ id: webauthnCredentials.id }).from(webauthnCredentials)
+      .where(notDesktop);
     if (existing.length === 0) {
       reply.code(404);
       return { error: "No passkey registered. Sign in with your password and set one up in Settings." };
@@ -241,7 +248,7 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
       const existing = await db
         .select({ id: webauthnCredentials.id })
         .from(webauthnCredentials)
-        .where(eq(webauthnCredentials.userId, request.user.id));
+        .where(and(eq(webauthnCredentials.userId, request.user.id), notDesktop));
 
       const options = await generateRegistrationOptions({
         rpName: RP_NAME,
@@ -348,6 +355,7 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
         and(
           eq(webauthnCredentials.userId, request.user.id),
           eq(webauthnCredentials.profileId, profileId(request)),
+          notDesktop,
         ),
       );
 

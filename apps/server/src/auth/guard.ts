@@ -33,6 +33,9 @@ export const PUBLIC_API_PATHS: ReadonlySet<string> = new Set([
   "/api/auth/recover/code",
   "/api/webauthn/login/options",
   "/api/webauthn/login",
+  // Touch ID sign-in in the Mac app (api/desktopUnlock.ts).
+  "/api/webauthn/desktop/login/options",
+  "/api/webauthn/desktop/login",
   "/api/health",
 ]);
 

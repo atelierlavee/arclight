@@ -12,6 +12,7 @@ import { startReleaseSchedule } from "./library/stashdbReleases.js";
 import { readRestoreMarker } from "./backup/restoreState.js";
 import { runMigrations } from "./db/client.js";
 import { seed, seedCategories } from "./db/seed.js";
+import { runDesktopImport } from "./backup/desktopImport.js";
 
 // The entry point owns everything that changes state on boot. buildApp only
 // wires routes, so tests can build the same server without a scan schedule
@@ -54,6 +55,9 @@ if (interrupted) {
 await runMigrations();
 await seed();
 await seedCategories();
+// The Mac app's first start with an existing library: restore it before
+// anything reads the (still empty) database. No-op unless IMPORT_BACKUP is set.
+await runDesktopImport();
 await purgeExpiredSessions();
 await failInterruptedScans();
 // Picks up posters and previews a restart interrupted, then those of every scan.
@@ -64,8 +68,12 @@ startReleaseSchedule();
 
 const app = await buildApp({ logger: true });
 const port = Number(process.env.PORT ?? 3000);
+// Every interface by default, which Docker needs and which lets phones and
+// TVs on the network reach the server. The Mac app may pass 127.0.0.1 to
+// keep it to the machine itself.
+const host = process.env.HOST?.trim() || "0.0.0.0";
 
-app.listen({ port, host: "0.0.0.0" }).catch((err) => {
+app.listen({ port, host }).catch((err) => {
   app.log.error(err);
   process.exit(1);
 });

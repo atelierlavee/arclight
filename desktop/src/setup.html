@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Set up Arc Light</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #0b0b0f; color: #e8e6f0;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+  main { padding: 36px 40px; display: flex; flex-direction: column; gap: 26px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .lead { margin: 6px 0 0; color: #a9a6b8; }
+  section { display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .hint { margin: 0; color: #8d8a9c; font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .path { flex: 1; padding: 8px 10px; border-radius: 8px; background: #16151c; border: 1px solid #2a2833;
+    color: #cfcbe0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 20px; }
+  .path.empty { color: #6d6a7c; }
+  input { padding: 8px 10px; border-radius: 8px; background: #16151c; border: 1px solid #2a2833; color: #e8e6f0;
+    font: inherit; }
+  input:focus { outline: 2px solid #b49cff55; border-color: #b49cff; }
+  button { padding: 8px 14px; border-radius: 8px; border: 1px solid #2a2833; background: #1d1c25; color: #e8e6f0;
+    font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #26242f; }
+  button.primary { background: #b49cff; color: #14121b; border: none; font-weight: 600; padding: 10px 18px; }
+  button.primary:disabled { opacity: 0.4; cursor: default; }
+  button.link { border: none; background: none; color: #a9a6b8; padding: 0; text-decoration: underline; }
+  details summary { cursor: pointer; color: #a9a6b8; }
+  details[open] summary { margin-bottom: 10px; }
+  .keys { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; align-items: center; }
+  footer { display: flex; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Welcome to Arc Light</h1>
+    <p class="lead">Everything stays on this Mac. Pick your library and you're done.</p>
+  </div>
+
+  <section>
+    <h2>Library folder</h2>
+    <p class="hint">The folder your videos are in. Arc Light only reads it.</p>
+    <div class="row">
+      <div class="path empty" id="folder">No folder chosen</div>
+      <button id="chooseFolder">Choose…</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Bring an existing library <span class="hint">(optional)</span></h2>
+    <p class="hint">
+      Coming from the Docker version? Make a backup there (Settings → Backups) and choose it here.
+      Your performers, ratings, history and settings come across. Choose the folder Docker mounted
+      as <code>/media</code> above, so every video is found where it was.
+    </p>
+    <div class="row">
+      <div class="path empty" id="backup">No backup chosen</div>
+      <button id="chooseBackup">Choose…</button>
+      <button class="link" id="clearBackup" hidden>Clear</button>
+    </div>
+  </section>
+
+  <details>
+    <summary>StashDB and ThePornDB keys (optional, can be added later)</summary>
+    <div class="keys">
+      <label for="stashdb">StashDB</label>
+      <input id="stashdb" type="password" autocomplete="off" placeholder="API key from stashdb.org">
+      <label for="tpdb">ThePornDB</label>
+      <input id="tpdb" type="password" autocomplete="off" placeholder="API token from theporndb.net">
+    </div>
+  </details>
+
+  <footer>
+    <button class="primary" id="start" disabled>Start Arc Light</button>
+  </footer>
+</main>
+<script>
+  const state = { mediaFolder: null, backupFile: null };
+  const $ = (id) => document.getElementById(id);
+  function show(id, value, empty) {
+    const el = $(id);
+    el.textContent = value ?? empty;
+    el.classList.toggle("empty", !value);
+    el.title = value ?? "";
+  }
+  $("chooseFolder").onclick = async () => {
+    const folder = await window.setup.chooseFolder();
+    if (!folder) return;
+    state.mediaFolder = folder;
+    show("folder", folder, "No folder chosen");
+    $("start").disabled = false;
+  };
+  $("chooseBackup").onclick = async () => {
+    const file = await window.setup.chooseBackup();
+    if (!file) return;
+    state.backupFile = file;
+    show("backup", file, "No backup chosen");
+    $("clearBackup").hidden = false;
+    $("start").textContent = "Import and start";
+  };
+  $("clearBackup").onclick = () => {
+    state.backupFile = null;
+    show("backup", null, "No backup chosen");
+    $("clearBackup").hidden = true;
+    $("start").textContent = "Start Arc Light";
+  };
+  $("start").onclick = () => {
+    $("start").disabled = true;
+    window.setup.finish({
+      mediaFolder: state.mediaFolder,
+      backupFile: state.backupFile ?? undefined,
+      stashdbApiKey: $("stashdb").value.trim() || undefined,
+      tpdbApiKey: $("tpdb").value.trim() || undefined,
+    });
+  };
+</script>
+</body>
+</html>

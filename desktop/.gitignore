@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+# Downloaded by scripts/fetch-binaries.sh and staged by scripts/stage-server.sh.
+resources/
+staging/
+# The root .gitignore drops every build/ folder; this one holds the app icon
+# and entitlements electron-builder needs, so it is kept.
+!build/

@@ -5,6 +5,28 @@ import { proofBody, type Proof } from "./profilesApi";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { throwIfNotOk } from "./privacyLock";
 
+/**
+ * What the Mac app's preload script puts on the page (apps/desktop). Present
+ * only there: it asks macOS for a fingerprint and, on success, signs the
+ * server's challenge with a key the page never sees. Resolves null when the
+ * prompt was cancelled or no finger matched.
+ */
+type DesktopBridge = {
+  touchId(purpose: "register" | "privacy" | "vault" | "login", challenge: string): Promise<string | null>;
+};
+
+declare global {
+  interface Window {
+    arcDesktop?: DesktopBridge;
+  }
+}
+
+/**
+ * The Mac app uses native Touch ID instead of WebAuthn: an unsigned app gets
+ * no platform passkeys from macOS (see server api/desktopUnlock.ts).
+ */
+const desktop = (): DesktopBridge | undefined => window.arcDesktop;
+
 /** `profileId` is the profile that registered it; absent on a server without profiles. */
 export type Passkey = { id: string; label: string; profileId?: number | null };
 
@@ -45,6 +67,16 @@ export async function registerPasskey(
    */
   proof: string | Proof | null,
 ): Promise<void> {
+  const bridge = desktop();
+  if (bridge) {
+    const { challenge } = (await post("/api/webauthn/desktop/register/options", proofBody(proof))) as {
+      challenge: string;
+    };
+    const signature = await bridge.touchId("register", challenge);
+    if (!signature) throw new Error("Touch ID setup was cancelled.");
+    await post("/api/webauthn/desktop/register", { signature, label: "This Mac (Touch ID)" });
+    return;
+  }
   const options = (await post("/api/webauthn/register/options", proofBody(proof))) as Parameters<
     typeof startRegistration
   >[0]["optionsJSON"];
@@ -75,6 +107,16 @@ export async function registerPasskey(
 
 /** Resolves true when the fingerprint checked out; false when it was declined. */
 export async function authenticatePasskey(purpose: "privacy" | "vault" = "privacy"): Promise<boolean> {
+  const bridge = desktop();
+  if (bridge) {
+    const { challenge } = (await post("/api/webauthn/desktop/auth/options", { purpose })) as {
+      challenge: string;
+    };
+    const signature = await bridge.touchId(purpose, challenge);
+    if (!signature) return false;
+    await post("/api/webauthn/desktop/auth", { signature, purpose });
+    return true;
+  }
   const options = (await post("/api/webauthn/auth/options", { purpose })) as Parameters<
     typeof startAuthentication
   >[0]["optionsJSON"];
@@ -91,7 +133,7 @@ export async function authenticatePasskey(purpose: "privacy" | "vault" = "privac
 }
 
 export async function unlockVaultWithPasskey(): Promise<void> {
-  if (!window.isSecureContext || !window.PublicKeyCredential) {
+  if (!desktop() && (!window.isSecureContext || !window.PublicKeyCredential)) {
     throw new Error("Passkey unlock needs a supported browser on localhost or HTTPS.");
   }
   if (!(await authenticatePasskey("vault"))) {
@@ -100,6 +142,14 @@ export async function unlockVaultWithPasskey(): Promise<void> {
 }
 
 export async function loginWithPasskey(): Promise<void> {
+  const bridge = desktop();
+  if (bridge) {
+    const { challenge } = (await post("/api/webauthn/desktop/login/options")) as { challenge: string };
+    const signature = await bridge.touchId("login", challenge);
+    if (!signature) throw new Error("Touch ID sign-in was cancelled.");
+    await post("/api/webauthn/desktop/login", { signature });
+    return;
+  }
   if (!window.isSecureContext || !window.PublicKeyCredential) {
     throw new Error("Passkey sign-in needs a supported browser on localhost or HTTPS.");
   }

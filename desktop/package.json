@@ -1,0 +1,22 @@
+{
+  "name": "arc-light-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Arc Light as a self-contained Mac app",
+  "main": "dist/main.js",
+  "author": "atelierlavee",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && cp src/*.html dist/ && cp build/icon.png dist/icon.png",
+    "fetch-binaries": "bash scripts/fetch-binaries.sh",
+    "stage": "bash scripts/stage-server.sh",
+    "dev": "npm run fetch-binaries && npm run build && ARC_LIGHT_DEV=1 electron .",
+    "dist": "npm run fetch-binaries && npm run stage && npm run build && electron-builder --mac --arm64"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.7.3"
+  }
+}

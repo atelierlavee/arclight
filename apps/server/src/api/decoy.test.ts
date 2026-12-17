@@ -199,7 +199,7 @@ describe("signing in with the decoy", () => {
     const blocked = (await registeredRoutes()).filter(
       (r) => r.method !== "HEAD" && r.url.startsWith("/api/") && !DECOY_ROUTES.has(routeKey(r.method, r.url)),
     );
-    const publicPaths = new Set(["/api/auth/setup", "/api/auth/login", "/api/auth/recover", "/api/auth/recover/code", "/api/webauthn/login/options", "/api/webauthn/login", "/api/health"]);
+    const publicPaths = new Set(["/api/auth/setup", "/api/auth/login", "/api/auth/recover", "/api/auth/recover/code", "/api/webauthn/login/options", "/api/webauthn/login", "/api/webauthn/desktop/login/options", "/api/webauthn/desktop/login", "/api/health"]);
     const wrong: string[] = [];
     for (const route of blocked) {
       if (publicPaths.has(route.url) || route.url.startsWith("/api/docs")) continue;
