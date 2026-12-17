@@ -65,17 +65,21 @@ afterEach(() => {
 function item(id: number, title: string) {
   return { id, title, description: id === 1 ? "A short synopsis." : null, thumbnailFile: null, thumbnailPositionX: 50, thumbnailPositionY: 50,
     thumbnailScale: 100, durationSeconds: 120, releaseDate: "2026-10-10", fileName: "x art caprice 1080.mp4", itemType: "video",
+    suggestedFileName: id === 2 ? "[X-Art] - 10.10.2026 - Second video" : null, fileExtension: ".mp4",
     studioId: id === 2 ? 7 : null, studioName: id === 2 ? "X-Art" : null, rating: null, isFavorite: false, performers: [], tags: [] };
 }
 
-function renderInbox({ hasMore = false, failTriage = false, stashDb = false } = {}) {
+function renderInbox({ hasMore = false, failTriage = false, stashDb = false, renameFails = false } = {}) {
   let items = [item(1, "First video"), item(2, "Second video")];
   const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
     if (url === "/api/inbox/triage") {
       if (failTriage) return new Response("", { status: 500 });
       const { ids } = JSON.parse(options?.body as string) as { ids: number[] };
+      if (renameFails) {
+        return Response.json({ ok: true, count: 0, failed: ids.map((id) => ({ id, error: "Name already taken" })) });
+      }
       items = items.filter((entry) => !ids.includes(entry.id));
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, count: ids.length, failed: [] });
     }
     if (url === "/api/stashdb") return Response.json({ configured: stashDb });
     if (url.startsWith("/api/stashdb/scenes?")) {
@@ -138,7 +142,7 @@ describe("inbox review workspace", () => {
     await screen.findByRole("heading", { name: "First video" });
     await userEvent.setup().click(screen.getByRole("button", { name: "Mark done" }));
     await screen.findByRole("heading", { name: "Second video" });
-    expect(fetchMock).toHaveBeenCalledWith("/api/inbox/triage", expect.objectContaining({ body: JSON.stringify({ ids: [1] }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/inbox/triage", expect.objectContaining({ body: JSON.stringify({ ids: [1], names: {} }) }));
     expect(within(screen.getByRole("complementary", { name: "Review queue" })).queryByText("First video")).not.toBeInTheDocument();
   });
 
@@ -215,30 +219,54 @@ describe("inbox review workspace", () => {
     expect(screen.getByText("Solo")).toBeInTheDocument();
   });
 
-  it("says to sync first when there is no studio to name the file by", async () => {
-    renderInbox({ stashDb: true });
+  it("keeps the current name when there is no studio to name the file by", async () => {
+    renderInbox();
     await screen.findByRole("heading", { name: "First video" });
-    await screen.findByRole("button", { name: /^Sync\b/ });
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Sync first");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Copy filename" }));
-    expect(await screen.findByText("Sync with StashDB")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "File name" })).toHaveValue("x art caprice 1080");
+    expect(screen.getByText(/Keeps its current name · sync to get a tidy one/)).toBeInTheDocument();
   });
 
-  it("shows the suggested name on hover and copies it on click", async () => {
-    renderInbox();
+  it("shows the name the file will get, and renames to it on Mark done", async () => {
+    const fetchMock = renderInbox();
     await screen.findByRole("heading", { name: "First video" });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Skip for now" }));
     await screen.findByRole("heading", { name: "Second video" });
 
-    const name = "[X-Art] - 10.10.2026 - Second video.mp4";
-    expect(screen.getByRole("tooltip")).toHaveTextContent(name);
+    expect(screen.getByRole("textbox", { name: "File name" })).toHaveValue("[X-Art] - 10.10.2026 - Second video");
+    expect(screen.getByText(".mp4")).toBeInTheDocument();
+    expect(screen.getByText(/Renamed on Mark done · now x art caprice 1080\.mp4/)).toBeInTheDocument();
 
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    await user.click(screen.getByRole("button", { name: `Copy filename: ${name}` }));
-    expect(writeText).toHaveBeenCalledWith(name);
-    expect(await within(screen.getByRole("tooltip")).findByText("Copied")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark done" }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === "/api/inbox/triage");
+      // Not edited: the server uses its own suggestion.
+      expect(JSON.parse(call![1]!.body as string)).toEqual({ ids: [2], names: {} });
+    });
+  });
+
+  it("sends a name typed in the field, and resets to the suggestion", async () => {
+    const fetchMock = renderInbox();
+    await screen.findByRole("heading", { name: "First video" });
+    const user = userEvent.setup();
+    const field = screen.getByRole("textbox", { name: "File name" });
+    await user.clear(field);
+    await user.type(field, "My name");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(field).toHaveValue("x art caprice 1080");
+    await user.type(field, " v2{Enter}");
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => url === "/api/inbox/triage");
+      expect(JSON.parse(call![1]!.body as string)).toEqual({ ids: [1], names: { 1: "x art caprice 1080 v2" } });
+    });
+  });
+
+  it("keeps a video whose file couldn't be renamed, and says why", async () => {
+    renderInbox({ renameFails: true });
+    await screen.findByRole("heading", { name: "First video" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mark done" }));
+    expect(await screen.findByText("Name already taken")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "First video" })).toBeInTheDocument();
   });
 
   it("syncs what is ticked, then marks the video done", async () => {

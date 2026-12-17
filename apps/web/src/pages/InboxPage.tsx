@@ -14,7 +14,6 @@ import {
   RefreshCw,
   SkipForward,
   DatabaseZap,
-  Copy,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageBody } from "@/components/PageBody";
@@ -27,7 +26,6 @@ import { useIsOwner } from "@/lib/profile";
 import { useAppearance } from "@/lib/appearance";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { fetchItem } from "@/lib/mediaItemApi";
-import { suggestedFilename } from "@/lib/suggestedFilename";
 import { SyncDialog } from "@/components/SyncDialog";
 import { ClampedText } from "@/components/ClampedText";
 import { OwnerOnlyPage } from "@/components/OwnerOnly";
@@ -49,6 +47,10 @@ type InboxItem = {
   durationSeconds: number | null;
   releaseDate: string | null;
   fileName: string | null;
+  /** What approving renames the file to, without the extension; null leaves the name as it is. */
+  suggestedFileName: string | null;
+  /** The file's extension, ".mp4"; kept through any rename. */
+  fileExtension: string;
   itemType: string;
   studioId: number | null;
   studioName: string | null;
@@ -65,28 +67,37 @@ type InboxResponse = {
   hasMore: boolean;
 };
 
-async function triageItems(ids: number[]) {
+/** Videos whose file couldn't be renamed: they stay in the Inbox. */
+type TriageResult = { ok: boolean; count: number; failed: { id: number; error: string }[] };
+
+async function triageItems(ids: number[], names: Record<number, string> = {}): Promise<TriageResult> {
   const res = await fetch("/api/inbox/triage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, names }),
   });
   if (!res.ok) throw new Error("Failed to triage");
   return res.json();
 }
 
-async function triageAll() {
+async function triageAll(): Promise<TriageResult> {
   const res = await fetch("/api/inbox/triage-all", { method: "POST" });
   if (!res.ok) throw new Error("Failed to triage all");
   return res.json();
+}
+
+/** "clip.final.mp4" -> "clip.final", given ".mp4". */
+function stemOf(fileName: string | null, extension: string): string {
+  if (!fileName) return "";
+  return extension && fileName.endsWith(extension) ? fileName.slice(0, -extension.length) : fileName;
 }
 
 function EmptyInbox() {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
       <CheckCheck className="mb-2 size-9 text-muted-foreground" />
-      <h2 className="text-xl font-semibold">All caught up</h2>
-      <p className="text-sm text-muted-foreground">No items awaiting review.</p>
+      <h2 className="text-xl font-semibold">Drained.</h2>
+      <p className="text-sm text-muted-foreground">You’ve taken every last one. Rest. The hunger always comes back.</p>
     </div>
   );
 }
@@ -169,68 +180,74 @@ function Panel({
 }
 
 /**
- * A tidy name for this file, for renaming it on the drive if you want to:
- * hover to see it, click to copy. Built from what the item has now, so it
- * improves as details are synced from StashDB. The scanner never reads it
- * back; renaming only changes where the file is.
+ * The name the file gets when the video is marked done. Starts as the tidy
+ * name built from the video's details and follows them as a sync fills them
+ * in, until you type in it; from then on your name is kept. The extension is
+ * shown but not editable, and the file stays in its folder.
  */
-function FilenameButton({ item, onSync }: { item: InboxItem; onSync?: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const suggestion = suggestedFilename({
-    studio: item.studioName,
-    performers: item.performers.map((p) => p.name),
-    date: item.releaseDate,
-    title: item.title,
-    currentName: item.fileName,
-  });
-
-  async function copy() {
-    // Not enough to name it yet: a sync fills in what is missing.
-    if (!suggestion) {
-      onSync?.();
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(suggestion);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* Clipboard blocked (e.g. a non-secure origin): nothing to fall back on. */
-    }
-  }
-
+function FileNameField({
+  item,
+  value,
+  edited,
+  error,
+  onChange,
+  onReset,
+  onSubmit,
+}: {
+  item: InboxItem;
+  value: string;
+  edited: boolean;
+  error: string | null;
+  onChange: (value: string) => void;
+  onReset: () => void;
+  onSubmit: () => void;
+}) {
+  const current = item.fileName ?? "";
+  const unchanged = value.trim() + item.fileExtension === current;
   return (
-    <div className="group relative">
-      <button
-        type="button"
-        onClick={() => void copy()}
-        aria-label={suggestion ? `Copy filename: ${suggestion}` : "Copy filename"}
-        className="inline-flex size-11 items-center justify-center rounded-md border border-border hover:bg-accent"
-      >
-        {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
-      </button>
-      <div
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-max max-w-[min(32rem,85vw)] rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg group-focus-within:block group-hover:block"
-      >
-        {suggestion ? (
-          <>
-            <code className="block break-all text-sm">{suggestion}</code>
-            <span className="mt-1 block text-muted-foreground">
-              {copied
-                ? "Copied"
-                : suggestion === item.fileName
-                  ? "Already the current name · click to copy"
-                  : "Click to copy"}
-            </span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">
-            Missing a studio{item.studioName ? " or title" : ""}. {onSync ? "Sync first: click to sync." : "Sync first."}
-          </span>
+    <Panel
+      label="File name"
+      hint={
+        edited ? (
+          <button type="button" onClick={onReset} className="text-xs text-muted-foreground hover:text-foreground">
+            Reset
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="flex min-w-0 items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+        <input
+          aria-label="File name"
+          value={value}
+          spellCheck={false}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
+          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none"
+        />
+        {item.fileExtension && (
+          <span className="shrink-0 pr-3 text-sm text-muted-foreground">{item.fileExtension}</span>
         )}
       </div>
-    </div>
+      {error ? (
+        <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
+          <AlertCircle className="size-3.5 shrink-0" />
+          {error}
+        </p>
+      ) : (
+        <p className="mt-2 break-all text-xs text-muted-foreground">
+          {unchanged ? (
+            <>Keeps its current name{item.suggestedFileName ? "" : " · sync to get a tidy one"}</>
+          ) : (
+            <>Renamed on Mark done · now {current}</>
+          )}
+        </p>
+      )}
+    </Panel>
   );
 }
 
@@ -314,11 +331,29 @@ function InboxPageContent() {
     void navigate({ to: "/inbox", search: { item: item.id }, replace: true });
   }, [item, settling, wanted, navigate]);
 
+  // Names typed into the File name field, by item. An item with none uses
+  // the suggestion, so it follows a sync until you start typing.
+  const [nameEdits, setNameEdits] = useState<Record<number, string>>({});
+  // Why a rename failed, by item: shown under its field until it is edited.
+  const [renameErrors, setRenameErrors] = useState<Record<number, string>>({});
+  const [bulkFailures, setBulkFailures] = useState(0);
+
+  const recordFailures = useCallback((result: TriageResult) => {
+    setRenameErrors((current) => {
+      const next = { ...current };
+      for (const failure of result.failed) next[failure.id] = failure.error;
+      return next;
+    });
+  }, []);
+
   const triageMutation = useMutation({
-    mutationFn: (ids: number[]) => triageItems(ids),
-    onSuccess: (_result, ids) => {
+    mutationFn: ({ ids, names }: { ids: number[]; names: Record<number, string> }) => triageItems(ids, names),
+    onSuccess: (result, { ids }) => {
+      recordFailures(result);
+      const failed = new Set(result.failed.map((f) => f.id));
+      const done = ids.filter((id) => !failed.has(id));
       queryClient.setQueryData<InboxResponse>(qk.inbox.page(page), (current) =>
-        current ? { ...current, items: current.items.filter((entry) => !ids.includes(entry.id)) } : current,
+        current ? { ...current, items: current.items.filter((entry) => !done.includes(entry.id)) } : current,
       );
       queryClient.invalidateQueries({ queryKey: qk.inbox.all });
       queryClient.invalidateQueries({ queryKey: qk.inboxCount });
@@ -327,7 +362,9 @@ function InboxPageContent() {
 
   const triageAllMutation = useMutation({
     mutationFn: triageAll,
-    onSuccess: () => {
+    onSuccess: (result) => {
+      recordFailures(result);
+      setBulkFailures(result.failed.length);
       queryClient.invalidateQueries({ queryKey: qk.inbox.all });
       queryClient.invalidateQueries({ queryKey: qk.inboxCount });
       setIndex(0);
@@ -353,8 +390,9 @@ function InboxPageContent() {
 
   const markDone = useCallback(() => {
     if (!item || triageMutation.isPending || triageAllMutation.isPending) return;
-    triageMutation.mutate([item.id]);
-  }, [item, triageMutation, triageAllMutation.isPending]);
+    const typed = nameEdits[item.id];
+    triageMutation.mutate({ ids: [item.id], names: typed === undefined ? {} : { [item.id]: typed } });
+  }, [item, triageMutation, triageAllMutation.isPending, nameEdits]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -431,8 +469,8 @@ function InboxPageContent() {
       centeredHeader
       subtitle={
         isLoading || isError
-          ? "Tag each new item, then mark it done."
-          : `${remaining} awaiting review · Tag each new item, then mark it done.`
+          ? "New arrivals, naked and waiting. Strip them bare. Take them in."
+          : `${remaining} naked and waiting · Strip them bare. Take them in.`
       }
       actions={
         <>
@@ -440,7 +478,11 @@ function InboxPageContent() {
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Mark all ${remaining} inbox items as reviewed?`))
+                if (
+                  window.confirm(
+                    `Mark all ${remaining} inbox items as reviewed? Each file is renamed to its suggested name; names typed in the File name field are not used.`,
+                  )
+                )
                   triageAllMutation.mutate();
               }}
               disabled={busy}
@@ -484,6 +526,15 @@ function InboxPageContent() {
           <p role="alert" className="mb-4 flex items-center gap-2 text-sm text-destructive">
             <AlertCircle className="size-4 shrink-0" />
             {actionError.message}. Please try again.
+          </p>
+        )}
+
+        {bulkFailures > 0 && (
+          <p role="alert" className="mb-4 flex items-center gap-2 text-sm text-destructive">
+            <AlertCircle className="size-4 shrink-0" />
+            {bulkFailures === 1
+              ? "1 video couldn't be renamed and is still waiting."
+              : `${bulkFailures} videos couldn't be renamed and are still waiting.`}
           </p>
         )}
 
@@ -556,6 +607,29 @@ function InboxPageContent() {
                 <Panel label="Tags">
                   <TagEditor itemId={item.id} tags={item.tags.map((t) => ({ ...t, color: null }))} />
                 </Panel>
+                {item.itemType === "video" && item.fileName && (
+                  <div className="md:col-span-2">
+                    <FileNameField
+                      item={item}
+                      value={
+                        nameEdits[item.id] ??
+                        item.suggestedFileName ??
+                        stemOf(item.fileName, item.fileExtension)
+                      }
+                      edited={nameEdits[item.id] !== undefined}
+                      error={renameErrors[item.id] ?? null}
+                      onChange={(value) => {
+                        setNameEdits((current) => ({ ...current, [item.id]: value }));
+                        setRenameErrors(({ [item.id]: _cleared, ...rest }) => rest);
+                      }}
+                      onReset={() => {
+                        setNameEdits(({ [item.id]: _dropped, ...rest }) => rest);
+                        setRenameErrors(({ [item.id]: _cleared, ...rest }) => rest);
+                      }}
+                      onSubmit={markDone}
+                    />
+                  </div>
+                )}
               </div>
             </section>
 
@@ -583,9 +657,6 @@ function InboxPageContent() {
                       <DatabaseZap className="size-4" />
                       Sync <Kbd>L</Kbd>
                     </button>
-                  )}
-                  {item.itemType === "video" && (
-                    <FilenameButton item={item} onSync={canSync ? () => setLookingUp(true) : undefined} />
                   )}
                   <button
                     type="button"

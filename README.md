@@ -61,6 +61,8 @@ start):
 |---|---|---|
 | `MEDIA_ROOT` | Your library, mounted read-only | `./media-placeholder` |
 | `HOME_ROOT` | What the in-app folder picker can browse | your home folder |
+| `LIBRARY_RW_SOURCE` | Your library folder on this machine, made writable so the Inbox can rename files on Mark done | — |
+| `LIBRARY_RW_TARGET` | Where the app sees that folder, as shown in Settings → Library (e.g. `/host/home/Downloads`) | — |
 | `BACKUP_DIR` | Where backups are written and restores are read from | `../backups` |
 | `STASHDB_API_KEY` | Turns on StashDB lookups | — |
 | `TPDB_API_KEY` | Turns on chapters from ThePornDB | — |
@@ -78,9 +80,14 @@ its title; everything else comes from the StashDB lookup in the Inbox or from
 you. Renaming or moving a file inside your library keeps everything on it,
 because files are recognised by their contents.
 
-The Inbox can suggest a tidy name to copy, in the form
-`[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title`. Using it is
-optional. Images in a folder become a photo album, and photos next to a video
+When you mark a video done in the Inbox, its file is renamed to the name in
+the **File name** field. That name starts as
+`[Studio] Performer 1, Performer 2 - MM.DD.YYYY - Title`, built from the
+video's details, and you can edit it first. The file stays in its folder, and
+subtitles beside it are renamed with it. This needs the library folder to be
+writable (`LIBRARY_RW_SOURCE` and `LIBRARY_RW_TARGET`). Until it is, Mark done
+reports that the file can't be renamed and the video stays in the Inbox. A
+video with no studio keeps its name. Images in a folder become a photo album, and photos next to a video
 become its gallery.
 
 ## Formats

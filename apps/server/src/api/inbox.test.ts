@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { resetDatabase, signIn, testApp } from "../test/harness.js";
 import {
@@ -18,8 +18,11 @@ import {
   attachFile,
 } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { playbackHeatmap, playbackStates } from "../db/schema.js";
+import { mediaFiles, mediaItems, playbackHeatmap, playbackStates } from "../db/schema.js";
 import { eq } from "drizzle-orm";
+import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 let app: FastifyInstance;
 let cookie: string;
@@ -160,6 +163,126 @@ describe("POST /api/inbox/triage", () => {
 
     const res = await post("/api/inbox/triage", { ids: [id] });
     expect(res.statusCode).toBe(200);
+  });
+});
+
+describe("renaming the file on approval", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "inbox-rename-"));
+  });
+  afterEach(async () => {
+    await chmod(dir, 0o755).catch(() => {});
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  /** A waiting video from "Studio A" with Jane Doe, backed by a real file. */
+  async function waitingVideo(fileName = "download_1080p.mp4") {
+    const studioId = await makeStudio("Studio A");
+    const id = await makeItem(libraryId, {
+      triagedAt: null,
+      studioId,
+      title: "Scene One",
+      releaseDate: "2026-11-02",
+    });
+    await linkPerformer(id, await makePerformer("Jane Doe"));
+    const filePath = path.join(dir, fileName);
+    await writeFile(filePath, "video");
+    await attachFile(id, rootId, filePath);
+    return { id, filePath };
+  }
+  const pathOf = async (id: number) =>
+    (await db.select({ path: mediaFiles.path }).from(mediaFiles).where(eq(mediaFiles.mediaItemId, id)))[0].path;
+  const triaged = async (id: number) =>
+    (await db.select({ at: mediaItems.triagedAt }).from(mediaItems).where(eq(mediaItems.id, id)))[0].at !== null;
+
+  it("lists the suggested name and the extension", async () => {
+    await waitingVideo();
+    const [item] = (await get("/api/inbox")).json().items;
+    expect(item.suggestedFileName).toBe("[Studio A] Jane Doe - 11.02.2026 - Scene One");
+    expect(item.fileExtension).toBe(".mp4");
+  });
+
+  it("renames to the suggested name and approves", async () => {
+    const { id } = await waitingVideo();
+    const res = await post("/api/inbox/triage", { ids: [id] });
+    expect(res.json()).toMatchObject({ count: 1, failed: [] });
+    expect(await readdir(dir)).toEqual(["[Studio A] Jane Doe - 11.02.2026 - Scene One.mp4"]);
+    expect(await pathOf(id)).toBe(path.join(dir, "[Studio A] Jane Doe - 11.02.2026 - Scene One.mp4"));
+    expect(await triaged(id)).toBe(true);
+  });
+
+  it("uses a name typed in the Inbox over the suggestion", async () => {
+    const { id } = await waitingVideo();
+    await post("/api/inbox/triage", { ids: [id], names: { [id]: "My own name " } });
+    expect(await readdir(dir)).toEqual(["My own name.mp4"]);
+  });
+
+  it("renames subtitles beside the video with it", async () => {
+    const { id } = await waitingVideo("clip.mp4");
+    await writeFile(path.join(dir, "clip.en.srt"), "1");
+    await writeFile(path.join(dir, "clipper.srt"), "1");
+    await post("/api/inbox/triage", { ids: [id], names: { [id]: "New" } });
+    expect((await readdir(dir)).sort()).toEqual(["New.en.srt", "New.mp4", "clipper.srt"]);
+  });
+
+  it("keeps the video in the Inbox when the name is taken", async () => {
+    const { id, filePath } = await waitingVideo();
+    await writeFile(path.join(dir, "Taken.mp4"), "other");
+    const res = await post("/api/inbox/triage", { ids: [id], names: { [id]: "Taken" } });
+    expect(res.json().count).toBe(0);
+    expect(res.json().failed[0]).toMatchObject({ id, error: expect.stringContaining("already") });
+    expect(await pathOf(id)).toBe(filePath);
+    expect(await triaged(id)).toBe(false);
+  });
+
+  it("refuses a name that would leave the folder", async () => {
+    const { id, filePath } = await waitingVideo();
+    for (const name of ["../escape", "a/b", "bad:name", ".hidden", "  "]) {
+      const res = await post("/api/inbox/triage", { ids: [id], names: { [id]: name } });
+      expect(res.json().failed).toHaveLength(1);
+    }
+    expect(await pathOf(id)).toBe(filePath);
+    expect(await triaged(id)).toBe(false);
+  });
+
+  it("says so when the folder isn't writable", async () => {
+    // Root ignores directory permissions, so there is nothing to observe.
+    if (process.getuid?.() === 0) return;
+    const { id } = await waitingVideo();
+    await chmod(dir, 0o555);
+    const res = await post("/api/inbox/triage", { ids: [id], names: { [id]: "New" } });
+    expect(res.json().failed[0].error).toMatch(/isn't writable/);
+    expect(await triaged(id)).toBe(false);
+  });
+
+  it("leaves a video with no studio named as it is", async () => {
+    const id = await makeItem(libraryId, { triagedAt: null, title: "Loose" });
+    const filePath = path.join(dir, "loose.mp4");
+    await writeFile(filePath, "video");
+    await attachFile(id, rootId, filePath);
+    expect((await post("/api/inbox/triage", { ids: [id] })).json().count).toBe(1);
+    expect(await pathOf(id)).toBe(filePath);
+  });
+
+  it("rejects names that aren't strings", async () => {
+    const { id } = await waitingVideo();
+    expect((await post("/api/inbox/triage", { ids: [id], names: { [id]: 5 } })).statusCode).toBe(400);
+    expect((await post("/api/inbox/triage", { ids: [id], names: ["x"] })).statusCode).toBe(400);
+  });
+
+  it("approve all renames what it can and leaves the rest", async () => {
+    const { id: good } = await waitingVideo();
+    const missing = await makeItem(libraryId, { triagedAt: null, studioId: await makeStudio("Studio B"), title: "Gone" });
+    await attachFile(missing, rootId, path.join(dir, "not-there.mp4"));
+
+    const res = await post("/api/inbox/triage-all");
+    expect(res.json().count).toBe(1);
+    expect(res.json().failed).toEqual([{ id: missing, error: expect.any(String) }]);
+    expect(await triaged(good)).toBe(true);
+    expect(await triaged(missing)).toBe(false);
+    expect(await readdir(dir)).toEqual(["[Studio A] Jane Doe - 11.02.2026 - Scene One.mp4"]);
   });
 });
 
