@@ -236,8 +236,8 @@ function CardRow({
 /**
  * One section of the page.
  *
- * Extracted because the page has three of these — favourites, with-videos,
- * and empty — and they were three copies of the same markup; changing the
+ * Extracted because the page has more than one of these — with-videos and
+ * empty — and they were copies of the same markup; changing the
  * spacing in two of them and forgetting the third is exactly the kind of
  * thing that survives review.
  */
@@ -341,11 +341,11 @@ export function PerformersPage() {
       ),
   });
 
-  // Favourites first, then alphabetical — so a performer stays put as their
-  // video count changes; ordering by count meant every scan could reshuffle
-  // the whole page. localeCompare so accented names sort next to their base
-  // letter. The server orders the same way, but this page re-sorts anyway, so
-  // the pin has to be repeated here or it would be thrown away.
+  // Pinned first, then followed, then alphabetical — so a performer stays
+  // put as their video count changes; ordering by count meant every scan
+  // could reshuffle the whole page. localeCompare so accented names sort next
+  // to their base letter. The server puts followed first too, but this page
+  // re-sorts anyway, so that has to be repeated here or it would be thrown away.
   const pinnedIds = new Set(
     readPins()
       .filter((pin) => pin.type === "performer")
@@ -355,7 +355,7 @@ export function PerformersPage() {
   const all = [...(data?.performers ?? [])].sort(
     (a, b) =>
       Number(pinnedIds.has(b.id)) - Number(pinnedIds.has(a.id)) ||
-      Number(b.isFavorite) - Number(a.isFavorite) ||
+      Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) ||
       order(a, b),
   );
   const performers = all.filter((p) => !p.archivedAt);
@@ -364,7 +364,7 @@ export function PerformersPage() {
   // Unlike the homepage row, zero-video performers are kept: this is the page
   // where you'd go to find one you created by hand, or one whose folder is
   // currently unscanned.
-  // Favourited performers get their own section at the top, so they're
+  // Followed performers get their own section at the top, so they're
   // excluded from the two below rather than appearing twice.
   const needle = query.trim().toLowerCase();
   const matches = (performer: PerformerSummary) =>
@@ -380,17 +380,10 @@ export function PerformersPage() {
         .filter((p) => p.videoCount > 0 && isNewFace(p))
         .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime())
         .slice(0, 12);
-  // Followed first, then favourites: each section leaves out the ones above
-  // it, so nobody appears twice.
   const visibleFollowed = visiblePerformers.filter((p) => p.isFollowed);
   const rest = visiblePerformers.filter((p) => !p.isFollowed);
-  const visibleFavorites = rest.filter((p) => p.isFavorite);
-  const visibleWithVideos = rest.filter(
-    (p) => !p.isFavorite && p.videoCount > 0,
-  );
-  const visibleEmpty = rest.filter(
-    (p) => !p.isFavorite && p.videoCount === 0,
-  );
+  const visibleWithVideos = rest.filter((p) => p.videoCount > 0);
+  const visibleEmpty = rest.filter((p) => p.videoCount === 0);
 
   return (
     <PageScope name="performers">
@@ -457,17 +450,6 @@ export function PerformersPage() {
             <section className="space-y-5">
               <Kicker label="New obsessions" />
               <CardRow performers={newFaces} onOpen={openPerformer} isNew={() => true} />
-            </section>
-          )}
-
-          {visibleFavorites.length > 0 && (
-            <section className="space-y-5">
-              <Kicker label="The ones you can’t quit" />
-              <PerformerList
-                performers={visibleFavorites}
-                onOpen={openPerformer}
-                layout={layout}
-              />
             </section>
           )}
 

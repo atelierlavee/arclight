@@ -29,7 +29,7 @@ describe("performer history", () => {
     const alice = await makePerformer("Alice");
     const short = await makeItem(libraryId, { title: "Short" });
     const long = await makeItem(libraryId, { title: "Long" });
-    const hidden = await makeItem(libraryId, { title: "Hidden", hiddenAt: new Date() });
+    const hidden = await makeItem(libraryId, { title: "Hidden", missingSince: new Date() });
     const other = await makeItem(libraryId, { title: "Not hers" });
     for (const id of [short, long, hidden]) await linkPerformer(id, alice);
 

@@ -68,9 +68,8 @@ export function useSizzleSequence(ids: number[], sliceMs = SIZZLE_SLICE_MS, acti
  *
  * Silent because the previews are (they're encoded without audio). Left out
  * entirely in discreet mode — the whole point is motion and skin, and a
- * blurred reel would just be a flickering box drawing the eye. Vault items
- * never reach it: the list comes from /api/media-items, which already leaves
- * them out.
+ * blurred reel would just be a flickering box drawing the eye. The list
+ * comes from /api/media-items, so it holds only what the library shows.
  */
 export function SizzleReel({ performerId, name }: { performerId: number; name: string }) {
   const { discreet } = useAppearance();

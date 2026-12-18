@@ -2,13 +2,22 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { eq, sql } from "drizzle-orm";
 import { registeredRoutes, resetDatabase, signIn, signInOtherProfile, testApp, testAccount } from "../test/harness.js";
 import { linkPerformer, linkTag, makeItem, makeLibraryAt, makePerformer, makeStudio, makeTag } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { activityEvents, categories, profiles } from "../db/schema.js";
+import { activityEvents, categories, mediaItems, profiles } from "../db/schema.js";
 import { DECOY_EMPTY_RESPONSES, DECOY_ROUTES, routeKey } from "../auth/ownerRoutes.js";
+import { decoyProfileId } from "../auth/decoy.js";
+import {
+  decoyGate,
+  itemReachable,
+  notDecoy,
+  reachableItems,
+  visibleItems,
+  visibleItemsSql,
+} from "../library/visibility.js";
 import { resetLoginAttempts } from "./auth.js";
 
 /**
@@ -172,13 +181,11 @@ describe("signing in with the decoy", () => {
     const broken: string[] = [];
     for (const route of reachable) {
       const res = await call(cookie, "GET", route.url);
-      // A locked vault answers 403 for every profile, decoy or not.
-      const expected = route.url === "/api/vault/items" ? 403 : 200;
-      if (res.statusCode !== expected) broken.push(`${route.url} -> ${res.statusCode}`);
+      if (res.statusCode !== 200) broken.push(`${route.url} -> ${res.statusCode}`);
       // Lowercased too: category slugs carry the name that way.
       if (res.body.toLowerCase().includes(SECRET.toLowerCase())) leaks.push(`${route.url}: ${res.body.slice(0, 200)}`);
     }
-    for (const url of ["/api/tiers/performer", "/api/tiers/video", "/api/search/suggestions?q=Zqx", "/api/media-items?search=Zqx"]) {
+    for (const url of ["/api/search/suggestions?q=Zqx", "/api/media-items?search=Zqx"]) {
       const res = await call(cookie, "GET", url);
       if (res.statusCode !== 200) broken.push(`${url} -> ${res.statusCode}`);
       if (res.body.includes(SECRET)) leaks.push(`${url}: ${res.body.slice(0, 200)}`);
@@ -186,6 +193,34 @@ describe("signing in with the decoy", () => {
     expect(leaks).toEqual([]);
     expect(broken).toEqual([]);
   }, 20_000);
+
+  // The guard keeps the decoy to DECOY_ROUTES; this is the second lock under
+  // it, so a route let through by mistake still finds an empty library.
+  it("is refused every item by the visibility rules themselves, guard or not", async () => {
+    expect((await setDecoy()).statusCode).toBe(200);
+    const { userId, ownerProfileId } = await testAccount();
+    const decoy = (await decoyProfileId(userId))!;
+    expect(decoy).not.toBeNull();
+
+    const ids = async (profile: number, where: (p: number) => ReturnType<typeof notDecoy>) =>
+      (await db.select({ id: mediaItems.id }).from(mediaItems).where(where(profile))).map((r) => r.id);
+    const rawIds = async (profile: number) =>
+      (await db.execute<{ id: number }>(sql`select mi.id from media_items mi where ${visibleItemsSql("mi", profile)}`)).rows.map(
+        (r) => r.id,
+      );
+    const as = (profile: number) => ({ profile: { id: profile } }) as unknown as FastifyRequest;
+
+    for (const rule of [visibleItems, reachableItems, notDecoy]) {
+      expect(await ids(decoy, rule), rule.name).toEqual([]);
+      expect(await ids(ownerProfileId, rule), rule.name).toEqual([itemId]);
+    }
+    expect(await rawIds(decoy)).toEqual([]);
+    expect(await rawIds(ownerProfileId)).toEqual([itemId]);
+    expect(await ids(decoy, (p) => decoyGate(as(p)))).toEqual([]);
+    expect(await ids(ownerProfileId, (p) => decoyGate(as(p)))).toEqual([itemId]);
+    expect(await itemReachable(as(decoy), itemId)).toBe(false);
+    expect(await itemReachable(as(ownerProfileId), itemId)).toBe(true);
+  });
 
   it("is not vacuous: the owner sees what the decoy does not", async () => {
     for (const url of ["/api/media-items", "/api/performers", "/api/tags", "/api/collections", "/api/library/roots", "/api/profiles"]) {

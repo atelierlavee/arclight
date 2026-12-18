@@ -11,7 +11,6 @@ import {
   Columns2,
   GitCommitVertical,
   Grid2x2,
-  Heart,
   ImagePlus,
   LayoutGrid,
   List,
@@ -61,7 +60,6 @@ import {
   uploadPerformerImage,
   savePortraitFraming,
   setPerformerArchived,
-  setPerformerFavorite,
   setPerformerFollowed,
 } from "@/lib/performerApi";
 import { useToast } from "@/lib/toast";
@@ -1012,15 +1010,6 @@ export function PerformerPage() {
     },
   });
 
-  const favorite = useMutation({
-    mutationFn: (next: boolean) => setPerformerFavorite(id, next),
-    onSuccess: () => {
-      // The performers page pins favourites to the top, so its list has to
-      // re-sort too.
-      invalidatePerformer(queryClient, id);
-    },
-  });
-
   const { toast } = useToast();
   const saveBanner = useMutation({
     mutationFn: (value: number) => saveBannerPosition(id, value),
@@ -1250,19 +1239,8 @@ export function PerformerPage() {
               <PerformerFacts performer={performer} />
             </div>
 
-            {/* Favourite and follow, under the details. */}
+            {/* Follow, under the details. */}
             <div className="relative flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => favorite.mutate(!performer.isFavorite)}
-                disabled={favorite.isPending}
-                aria-pressed={performer.isFavorite}
-                aria-label={performer.isFavorite ? "Remove from favourites" : "Add to favourites"}
-                title={performer.isFavorite ? "Remove from favourites" : "Add to favourites"}
-                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-50"
-              >
-                <Heart className={performer.isFavorite ? "size-5 fill-primary text-primary" : "size-5"} />
-              </button>
               <FollowButton
                 iconOnly
                 followed={performer.followedAt !== null}

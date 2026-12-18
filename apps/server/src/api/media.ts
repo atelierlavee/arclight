@@ -3,10 +3,9 @@
 
 import path from "node:path";
 import { serialized } from "../auth/serialize.js";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
-import { isAuthorisedCastStream } from "../auth/castTokens.js";
-import { canSeeHidden, hiddenGate, viewerProfile } from "../library/visibility.js";
+import { and, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { decoyGate, notDecoy, viewerProfile } from "../library/visibility.js";
 import { db } from "../db/client.js";
 import { logActivity } from "../activity/log.js";
 import { libraryRoots, mediaFiles, mediaItems, mediaItemTypes } from "../db/schema.js";
@@ -36,10 +35,8 @@ import {
   TranscodeCapacityError,
 } from "../media/transcode.js";
 
-import { itemHiddenAt } from "../library/profileState.js";
 type ResolvedFile = {
   itemType: string;
-  hidden: boolean;
   filePath: string;
   mimeType: string | null;
   contentHash: string | null;
@@ -57,20 +54,18 @@ function isPathUnderRoot(filePath: string, root: string): boolean {
 // still confirm it's still within one of the item's library roots before ever
 // serving bytes from it.
 //
-// A vault item resolves only when `allowHidden` says so — the session has the
-// vault open, or the request carries a cast token (which is only ever issued
-// for an item the issuing session could see). Otherwise it is "not found",
-// the same as an id that does not exist: ids are sequential, and the bytes of
-// a hidden video are the thing the vault exists to keep out of reach.
+// The decoy profile gets "not found" for every id, the same as an id that does
+// not exist. The guard already keeps it off these routes; this is the second
+// lock, so a route added to DECOY_ROUTES by mistake still serves no bytes. A
+// cast token's request has no profile (-1), which the rule lets through: the
+// token itself is what scopes it.
 async function resolveItemFile(
   itemId: number,
-  allowHidden: boolean,
   profile: number,
 ): Promise<ResolvedFile | null> {
   const [row] = await db
     .select({
       itemType: mediaItemTypes.name,
-      hidden: sql<boolean>`(${itemHiddenAt(profile, mediaItems.id)} is not null)`,
       libraryId: mediaItems.libraryId,
       filePath: mediaFiles.path,
       mimeType: mediaFiles.mimeType,
@@ -81,7 +76,7 @@ async function resolveItemFile(
     .from(mediaItems)
     .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
     .innerJoin(mediaFiles, eq(mediaFiles.mediaItemId, mediaItems.id))
-    .where(and(eq(mediaItems.id, itemId), allowHidden ? undefined : isNull(itemHiddenAt(profile, mediaItems.id))));
+    .where(and(eq(mediaItems.id, itemId), notDecoy(profile)));
 
   if (!row) return null;
 
@@ -95,7 +90,6 @@ async function resolveItemFile(
 
   return {
     itemType: row.itemType,
-    hidden: row.hidden,
     filePath: row.filePath,
     mimeType: row.mimeType,
     contentHash: row.contentHash,
@@ -105,26 +99,12 @@ async function resolveItemFile(
 }
 
 /**
- * A stream may serve a vault item to a session with the vault open, or to a
- * cast token. The TV fetching a cast link has no session at all; the token
- * stands in for one, and GET /api/media-items/:id/cast only signs one for an
- * item the asking session could open — so a valid token already carries that
- * permission and checking the (absent) session again would only break casting.
- */
-function streamMayShowHidden(request: FastifyRequest): boolean {
-  return canSeeHidden(request) || isAuthorisedCastStream(request.method, request.url);
-}
-
-/**
  * Generated images are content-addressed (the URL changes with the file), so
  * they can be cached for good — but only by this browser: `private`, never
  * `public`, because every one of them sits behind a login and a shared cache
- * has no business holding a copy. A vault item's are not cached at all, so
- * locking the vault leaves nothing of it behind on disk.
+ * has no business holding a copy.
  */
-function mediaCacheControl(hidden: boolean): string {
-  return hidden ? "private, no-store" : "private, max-age=31536000, immutable";
-}
+const MEDIA_CACHE_CONTROL = "private, max-age=31536000, immutable";
 
 
 /**
@@ -162,7 +142,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const id = Number(request.params.id);
       const profileId = viewerProfile(request);
-      const file = await resolveItemFile(id, canSeeHidden(request), profileId);
+      const file = await resolveItemFile(id, profileId);
       if (!file || file.itemType !== "video") {
         reply.code(404);
         return { error: "Not found" };
@@ -213,18 +193,14 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
         return { error: "Not found" };
       }
 
-      const file = await resolveItemFile(
-        session.itemId,
-        streamMayShowHidden(request),
-        profileId,
-      );
+      const file = await resolveItemFile(session.itemId, profileId);
       if (!file || file.itemType !== "video" || file.filePath !== session.sourcePath) {
         await closeTranscodeSession(request.params.sessionId, profileId);
         reply.code(404);
         return { error: "Not found" };
       }
 
-      reply.header("Cache-Control", file.hidden ? "private, no-store" : "private, no-cache");
+      reply.header("Cache-Control", "private, no-cache");
       if (request.params.asset === "index.m3u8") {
         const playlist = transcodePlaylist(request.params.sessionId, profileId);
         if (!playlist) {
@@ -282,13 +258,11 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     // open/stream the file just to have Fastify's default auto-HEAD discard it.
     { exposeHeadRoute: false },
     async (request, reply) => {
-      const file = await resolveItemFile(Number(request.params.itemId), streamMayShowHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(Number(request.params.itemId), viewerProfile(request));
       if (!file) {
         reply.code(404);
         return { error: "Not found" };
       }
-      // Nothing of a vault item is kept in the browser's cache.
-      if (file.hidden) reply.header("Cache-Control", "private, no-store");
       await streamFile(
         reply,
         file.filePath,
@@ -300,7 +274,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   );
 
   app.head<{ Params: { itemId: string } }>("/api/stream/:itemId", async (request, reply) => {
-    const file = await resolveItemFile(Number(request.params.itemId), streamMayShowHidden(request), viewerProfile(request));
+    const file = await resolveItemFile(Number(request.params.itemId), viewerProfile(request));
     if (!file) {
       reply.code(404).send();
       return;
@@ -317,18 +291,17 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   /**
    * The subtitle tracks beside a video, for the player's CC menu. Found by
    * reading the folder (media/subtitles.ts), so the list is always current.
-   * Answers like the stream does: a vault video's subtitles are as hidden as
-   * its bytes.
+   * Answers like the stream does, so an id the stream would not serve has no
+   * subtitles either.
    */
   app.get<{ Params: { id: string } }>(
     "/api/media-items/:id/subtitles",
     async (request, reply) => {
-      const file = await resolveItemFile(Number(request.params.id), canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(Number(request.params.id), viewerProfile(request));
       if (!file || file.itemType !== "video") {
         reply.code(404);
         return { error: "Not found" };
       }
-      if (file.hidden) reply.header("Cache-Control", "private, no-store");
       const tracks = await listSubtitleTracks(file.filePath);
       // The server-side path stays server side.
       return { tracks: tracks.map(({ index, language, label }) => ({ index, language, label })) };
@@ -339,7 +312,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string; index: string } }>(
     "/api/media-items/:id/subtitles/:index",
     async (request, reply) => {
-      const file = await resolveItemFile(Number(request.params.id), canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(Number(request.params.id), viewerProfile(request));
       if (!file || file.itemType !== "video" || !/^\d{1,3}$/.test(request.params.index)) {
         reply.code(404);
         return { error: "Not found" };
@@ -350,10 +323,9 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
         reply.code(404);
         return { error: "Not found" };
       }
-      // Nothing of a vault item is kept in the browser's cache; the rest may
-      // be reused briefly, but not for long — the file beside the video can be
-      // replaced at any time.
-      reply.header("Cache-Control", file.hidden ? "private, no-store" : "private, max-age=60");
+      // May be reused briefly, but not for long — the file beside the video
+      // can be replaced at any time.
+      reply.header("Cache-Control", "private, max-age=60");
       reply.type("text/vtt; charset=utf-8");
       return vtt;
     },
@@ -366,13 +338,12 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     "/api/media-items/:id/preview",
     async (request, reply) => {
       const id = Number(request.params.id);
-      const file = await resolveItemFile(id, canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(id, viewerProfile(request));
       if (!file || file.itemType !== "video") {
         reply.code(404);
         return { error: "Not found" };
       }
 
-      if (file.hidden) reply.header("Cache-Control", "private, no-store");
       // Cut from this profile's hottest moments when it has some
       // (media/hotPreview.ts); otherwise the ordinary montage.
       const hot = await hotPreviewPath(
@@ -402,7 +373,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     "/api/media-items/:id/scrub",
     async (request, reply) => {
       const id = Number(request.params.id);
-      const file = await resolveItemFile(id, canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(id, viewerProfile(request));
       const [item] = await db
         .select({ durationSeconds: mediaItems.durationSeconds })
         .from(mediaItems)
@@ -431,12 +402,12 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     "/api/media-items/:id/scrub.jpg",
     async (request, reply) => {
       const id = Number(request.params.id);
-      const file = await resolveItemFile(id, canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(id, viewerProfile(request));
       if (!file || file.itemType !== "video") {
         reply.code(404);
         return { error: "Not found" };
       }
-      reply.header("Cache-Control", mediaCacheControl(file.hidden));
+      reply.header("Cache-Control", MEDIA_CACHE_CONTROL);
       await streamFile(reply, spritePathFor(id, file.contentHash), "image/jpeg", request.headers.range, false);
     }
   );
@@ -451,8 +422,8 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     "/api/media-items/:id/frame.jpg",
     async (request, reply) => {
       const id = Number(request.params.id);
-      // Reachability first, so a hidden id answers 404 whatever the query.
-      const file = await resolveItemFile(id, canSeeHidden(request), viewerProfile(request));
+      // Reachability first, so an unreachable id answers 404 whatever the query.
+      const file = await resolveItemFile(id, viewerProfile(request));
       if (!file || file.itemType !== "video") {
         reply.code(404);
         return { error: "Not found" };
@@ -475,7 +446,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       }
       // The URL doesn't name the encode, so a re-encoded file would keep
       // showing the old frame under an immutable cache; a day is plenty.
-      reply.header("Cache-Control", file.hidden ? "private, no-store" : "private, max-age=86400");
+      reply.header("Cache-Control", "private, max-age=86400");
       await streamFile(reply, framePath, "image/jpeg", request.headers.range, false);
     }
   );
@@ -487,7 +458,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select()
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, id), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -524,7 +495,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select()
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, id), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -545,7 +516,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
     "/api/media-items/:id/thumbnail",
     async (request, reply) => {
       const id = Number(request.params.id);
-      const file = await resolveItemFile(id, canSeeHidden(request), viewerProfile(request));
+      const file = await resolveItemFile(id, viewerProfile(request));
       if (!file) {
         reply.code(404);
         return { error: "Not found" };
@@ -573,7 +544,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       const width = thumbnailSizeFor(request.query.w);
       const servedPath = width ? await getSizedThumbnail(thumbPath, width) : thumbPath;
 
-      reply.header("Cache-Control", mediaCacheControl(file.hidden));
+      reply.header("Cache-Control", MEDIA_CACHE_CONTROL);
       await streamFile(reply, servedPath, "image/jpeg", undefined, false);
     }
   );

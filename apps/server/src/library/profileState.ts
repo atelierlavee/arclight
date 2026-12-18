@@ -3,10 +3,10 @@
 
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { profileItemState, profilePerformerState } from "../db/schema.js";
+import { mediaItems, mediaItemTypes, profileItemState } from "../db/schema.js";
 
 /**
- * Per-profile favourite / rating / hidden, as SQL fragments.
+ * Per-profile favourite / rating / watch later / note, as SQL fragments.
  *
  * These used to be columns on media_items and performers, so every query
  * just selected them. They now live in profile_item_state and
@@ -53,78 +53,61 @@ export function itemWatchLaterFilter(profileId: number, item: ItemRef): SQL {
   return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.watch_later_at is not null)`;
 }
 
-export function itemHiddenAt(profileId: number, item: ItemRef): SQL<Date | null> {
-  return sql<Date | null>`(select pis.hidden_at from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item})`.mapWith(
-    profileItemState.hiddenAt,
-  );
-}
-
-/** True when the item is in this profile's vault. */
-export function itemIsHidden(profileId: number, item: ItemRef): SQL {
-  return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.hidden_at is not null)`;
-}
-
-/**
- * The complement, for "everything this profile has not hidden".
- *
- * Also where the decoy profile (see auth/decoy.ts) loses the whole library:
- * every list, count and by-id lookup already passes through here, so the
- * decoy sees an empty library without each query having to know about it.
- * The profile check is not correlated with the item, so Postgres runs it
- * once per query, not once per row.
- */
-export function itemNotHidden(profileId: number, item: ItemRef): SQL {
-  return sql`(not ${itemIsHidden(profileId, item)} and not exists (select 1 from profiles dp where dp.id = ${profileId} and dp.is_decoy))`;
-}
-
 /** As a filter — cheaper to read than `itemIsFavorite(...) = true`. */
 export function itemFavoriteFilter(profileId: number, item: ItemRef): SQL {
   return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.is_favorite)`;
 }
 
-export function performerIsFavorite(profileId: number, performer: ItemRef): SQL<boolean> {
-  return sql<boolean>`coalesce((select pps.is_favorite from profile_performer_state pps where pps.profile_id = ${profileId} and pps.performer_id = ${performer}), false)`.mapWith(
-    Boolean,
-  );
+type ItemStatePatch = {
+  isFavorite?: boolean;
+  rating?: number | null;
+  watchLaterAt?: Date | null;
+  note?: string | null;
+};
+
+/**
+ * On a video, a heart and five stars are the same thing, so the two can
+ * never disagree: hearting is rating 5, un-hearting clears the rating, and
+ * any rating sets the heart to whether it is 5. When both arrive together
+ * (an undo restoring what was there) the rating wins, since it carries
+ * more. Both columns are kept so every reader of either still works.
+ *
+ * Photos have no stars, only the heart, so their patch passes through
+ * untouched — as does anything that isn't a heart or a rating.
+ */
+export async function heartIsFiveStars(mediaItemId: number, patch: ItemStatePatch): Promise<ItemStatePatch> {
+  if (patch.isFavorite === undefined && patch.rating === undefined) return patch;
+  const [video] = await db
+    .select({ id: mediaItems.id })
+    .from(mediaItems)
+    .innerJoin(mediaItemTypes, eq(mediaItemTypes.id, mediaItems.itemTypeId))
+    .where(and(eq(mediaItems.id, mediaItemId), eq(mediaItemTypes.name, "video")));
+  if (!video) return patch;
+  if (patch.rating !== undefined) return { ...patch, isFavorite: patch.rating === 5 };
+  return { ...patch, rating: patch.isFavorite ? 5 : null };
 }
 
 /**
  * Writes part of one profile's state for one item, creating the row if it
  * is the first thing this profile has done with it. Only the fields given
  * change; an upsert so two quick clicks cannot race into a duplicate key.
+ *
+ * Every write of a heart or a rating comes through here, so this is where a
+ * video's heart and five stars are kept in step (heartIsFiveStars).
  */
 export async function setItemState(
   profileId: number,
   mediaItemId: number,
-  patch: {
-    isFavorite?: boolean;
-    rating?: number | null;
-    hiddenAt?: Date | null;
-    watchLaterAt?: Date | null;
-    note?: string | null;
-  },
+  patch: ItemStatePatch,
 ): Promise<void> {
   if (Object.keys(patch).length === 0) return;
+  const next = await heartIsFiveStars(mediaItemId, patch);
   await db
     .insert(profileItemState)
-    .values({ profileId, mediaItemId, ...patch })
+    .values({ profileId, mediaItemId, ...next })
     .onConflictDoUpdate({
       target: [profileItemState.profileId, profileItemState.mediaItemId],
-      set: patch,
-    });
-}
-
-export async function setPerformerFavorite(
-  profileId: number,
-  performerId: number,
-  isFavorite: boolean,
-): Promise<void> {
-  await db
-    .insert(profilePerformerState)
-    .values({ profileId, performerId, isFavorite })
-    .onConflictDoUpdate({
-      target: [profilePerformerState.profileId, profilePerformerState.performerId],
-      set: { isFavorite },
+      set: next,
     });
 }
 
@@ -159,7 +142,7 @@ export function itemNoteMatches(profileId: number, item: ItemRef, pattern: strin
 export async function readItemState(
   profileId: number,
   mediaItemId: number,
-): Promise<{ isFavorite: boolean; rating: number | null; hiddenAt: Date | null }> {
+): Promise<{ isFavorite: boolean; rating: number | null }> {
   const [row] = await db
     .select()
     .from(profileItemState)
@@ -167,6 +150,5 @@ export async function readItemState(
   return {
     isFavorite: row?.isFavorite ?? false,
     rating: row?.rating ?? null,
-    hiddenAt: row?.hiddenAt ?? null,
   };
 }

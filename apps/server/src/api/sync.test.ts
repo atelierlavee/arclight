@@ -245,11 +245,9 @@ describe("POST /api/media-items/:id/sync", () => {
     expect(requests).toEqual([]);
   });
 
-  it("is the owner's alone, and can't reach a hidden video", async () => {
+  it("is the owner's alone", async () => {
     const { cookie: guest } = await signInOtherProfile("guest");
     expect((await sync(ALL, guest)).statusCode).toBe(403);
-    const hidden = await makeItem(libraryId, { title: "Hidden", hiddenAt: new Date() });
-    expect((await sync(ALL, cookie, hidden)).statusCode).toBe(404);
     expect(requests).toEqual([]);
   });
 });
@@ -351,11 +349,5 @@ describe("GET /api/stashdb/scenes/:id", () => {
       { name: "Doggy Style", inLibrary: false, onVideo: false },
       { name: "Interracial", inLibrary: true, onVideo: false },
     ]);
-  });
-
-  it("answers 404 for a hidden video", async () => {
-    const hidden = await makeItem(libraryId, { title: "Hidden", hiddenAt: new Date() });
-    const res = await app.inject({ method: "GET", url: `/api/stashdb/scenes/${SCENE}?itemId=${hidden}`, headers: { cookie } });
-    expect(res.statusCode).toBe(404);
   });
 });

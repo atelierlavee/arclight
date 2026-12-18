@@ -7,7 +7,7 @@ import { serialized } from "../auth/serialize.js";
 import { db } from "../db/client.js";
 import { mediaItems, oEvents, profileItemState } from "../db/schema.js";
 import { profileId } from "../auth/profileContext.js";
-import { hiddenGate } from "../library/visibility.js";
+import { decoyGate } from "../library/visibility.js";
 import { logActivity } from "../activity/log.js";
 import { parseId } from "./mediaItemQueries.js";
 
@@ -21,14 +21,14 @@ import { parseId } from "./mediaItemQueries.js";
  * watch history: one person's count is nobody else's business.
  */
 export async function oCounterRoutes(app: FastifyInstance): Promise<void> {
-  /** The item, answered 404 for anything a locked vault hides. */
-  async function reachable(request: Parameters<typeof hiddenGate>[0], rawId: string) {
+  /** The item, answered 404 for the decoy as for an id that does not exist. */
+  async function reachable(request: Parameters<typeof decoyGate>[0], rawId: string) {
     const id = parseId(rawId);
     if (id === null) return null;
     const [item] = await db
       .select({ id: mediaItems.id, title: mediaItems.title })
       .from(mediaItems)
-      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), hiddenGate(request)));
+      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), decoyGate(request)));
     return item ?? null;
   }
 

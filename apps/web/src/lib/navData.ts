@@ -24,9 +24,9 @@ export function isLibrarySubpage(pathname: string): boolean {
   return ["/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Sins, Diary and Tier list are one place with three tabs. */
+/** Sins and Diary are one place with two tabs. */
 export function isYouPage(pathname: string): boolean {
-  return ["/sins", "/diary", "/tiers"].includes(pathname);
+  return ["/sins", "/diary"].includes(pathname);
 }
 
 export function useInboxCount(): number {

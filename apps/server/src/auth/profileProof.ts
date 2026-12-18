@@ -47,12 +47,12 @@ export type ProofFailure = { error: string; code: string };
 
 /**
  * What a profile has to prove before changing its own secrets (privacy
- * password, vault PIN, passkeys).
+ * password, passkeys).
  *
  * The owner proves the account password, as before profiles existed — it is
  * the strongest credential and the one that already guards the library.
  * Anyone else proves their own profile PIN when they have one: a housemate
- * must not need the owner's account password to manage their own vault, but
+ * must not need the owner's account password to manage their own privacy, but
  * someone who walks up to their unlocked profile should still be stopped.
  * A non-owner profile with no PIN has nothing to prove, unless `requirePin`
  * (passkeys: registering one with nothing behind it would let anyone at the

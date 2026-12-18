@@ -4,10 +4,9 @@
 import { and, eq } from "drizzle-orm";
 import { type FastifyInstance } from "fastify";
 import { logActivity } from "../activity/log.js";
-import { isVaultUnlocked, vaultPinConfigured } from "../auth/vaultUnlock.js";
-import { profileId, unlockKey } from "../auth/profileContext.js";
+import { profileId } from "../auth/profileContext.js";
 import { parseNote, setItemState } from "../library/profileState.js";
-import { hiddenGate } from "../library/visibility.js";
+import { decoyGate } from "../library/visibility.js";
 import { db } from "../db/client.js";
 import { mediaItems, series } from "../db/schema.js";
 import { categoryForStudio } from "../library/studioCategory.js";
@@ -176,7 +175,8 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
     }
     if (description !== undefined) patch.description = description;
     if (releaseDate !== undefined) patch.releaseDate = releaseDate;
-    // Favourite and rating are the current profile's, written separately.
+    // Favourite and rating are the current profile's, written separately;
+    // setItemState keeps a video's heart and five stars in step.
     const personal: { isFavorite?: boolean; rating?: number | null } = {};
     if (isFavorite !== undefined) personal.isFavorite = isFavorite;
     if (kind !== undefined) {
@@ -294,53 +294,6 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
-  app.put<{ Params: { id: string }; Body: { hidden: boolean } }>(
-    "/api/media-items/:id/hidden",
-    async (request, reply) => {
-      const id = parseId(request.params.id);
-      if (id === null) {
-        reply.code(404);
-        return { error: "Not found" };
-      }
-      const hidden = (request.body as { hidden?: unknown } | undefined)?.hidden;
-
-      if (typeof hidden !== "boolean") {
-        reply.code(400);
-        return { error: "hidden must be a boolean" };
-      }
-
-      // Bringing something back out of the vault is what the PIN protects.
-      const profile = profileId(request);
-      if (!hidden && (await vaultPinConfigured(profile)) && !isVaultUnlocked(unlockKey(request))) {
-        reply.code(403);
-        return { error: "Unlock the vault to restore hidden items" };
-      }
-
-      const updated = await db
-        .select({ id: mediaItems.id, title: mediaItems.title })
-        .from(mediaItems)
-        .where(eq(mediaItems.id, id));
-
-      if (updated.length === 0) {
-        reply.code(404);
-        return { error: "Not found" };
-      }
-      // Hidden in this profile's vault only.
-      await setItemState(profile, id, { hiddenAt: hidden ? new Date() : null });
-
-      // Only the owner's own hides are logged: the log is library-wide and
-      // naming what another profile hid would defeat its vault.
-      if (request.profile?.isOwner) await logActivity(
-        "hide",
-        hidden ? `Hidden "${updated[0].title}"` : `Unhidden "${updated[0].title}"`,
-        { hidden },
-        id,
-      );
-
-      return { ok: true, hidden };
-    }
-  );
-
   /**
    * Puts an item on this profile's Watch Later list, or takes it off.
    * Per profile, like favourites: one person's to-do is nobody else's.
@@ -363,7 +316,7 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select({ id: mediaItems.id, title: mediaItems.title })
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, id), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -403,7 +356,7 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select({ id: mediaItems.id, title: mediaItems.title })
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, id), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -442,7 +395,7 @@ export async function mediaItemEditRoutes(app: FastifyInstance): Promise<void> {
       const [updated] = await db
         .update(mediaItems)
         .set({ organisedAt: organised ? new Date() : null })
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)))
+        .where(and(eq(mediaItems.id, id), decoyGate(request)))
         .returning({ title: mediaItems.title, organisedAt: mediaItems.organisedAt });
       if (!updated) {
         reply.code(404);

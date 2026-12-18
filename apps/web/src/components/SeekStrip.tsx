@@ -3,16 +3,11 @@
 
 import { Flame } from "lucide-react";
 import { useRef, useState } from "react";
-import {
-  formatTimestamp,
-  spriteFrameAt,
-  type Bookmark,
-  type ScrubSprite,
-} from "@/lib/bookmarkApi";
+import { formatTimestamp, spriteFrameAt, type ScrubSprite } from "@/lib/scrubSprite";
 import { layoutMarkers, markerAt, markerColor, type Marker } from "@/lib/markerApi";
 import { cn } from "@/lib/utils";
 
-/** How close, in pixels, a press has to land to a bookmark to snap onto it. */
+/** How close, in pixels, a press has to land to a fire mark to snap onto it. */
 const SNAP_PX = 8;
 /** The preview is drawn at the sheet's own tile width, so it is never upscaled. */
 const PREVIEW_MAX_WIDTH = 160;
@@ -74,7 +69,7 @@ export function SeekStrip({
   duration,
   currentTime,
   sprite,
-  bookmarks,
+  fireMarks = [],
   markers = [],
   heatmap,
   fire,
@@ -86,7 +81,11 @@ export function SeekStrip({
   duration: number;
   currentTime: number;
   sprite: ScrubSprite | undefined;
-  bookmarks: Bookmark[];
+  /**
+   * The video's fire marks. A press close to one lands exactly on it, so a
+   * marked moment can be found again from the bar; they are drawn by `fire`.
+   */
+  fireMarks?: { positionSeconds: number }[];
   /** Named positions, shown by name in the hover label. */
   markers?: Marker[];
   heatmap?: number[];
@@ -115,13 +114,13 @@ export function SeekStrip({
 
   if (!(duration > 0)) return null;
 
-  /** The time under a pointer, snapped to a bookmark when one is that close. */
+  /** The time under a pointer, snapped to a fire mark when one is that close. */
   function locate(clientX: number) {
     const rect = trackRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return null;
     const x = Math.min(rect.width, Math.max(0, clientX - rect.left));
-    const near = bookmarks.find(
-      (bookmark) => Math.abs((bookmark.positionSeconds / duration) * rect.width - x) <= SNAP_PX,
+    const near = fireMarks.find(
+      (mark) => Math.abs((mark.positionSeconds / duration) * rect.width - x) <= SNAP_PX,
     );
     const seconds = near ? near.positionSeconds : (x / rect.width) * duration;
     return { x: near ? (near.positionSeconds / duration) * rect.width : x, width: rect.width, seconds, near };
@@ -153,9 +152,6 @@ export function SeekStrip({
 
   const shown = visible || dragging || hover !== null;
   const progress = Math.min(100, (currentTime / duration) * 100);
-  const hoveredBookmark = hover
-    ? bookmarks.find((bookmark) => bookmark.positionSeconds === hover.seconds)
-    : undefined;
   const hoveredMarker = hover ? markerAt(segments, hover.seconds) : undefined;
 
   const previewWidth = sprite ? Math.min(PREVIEW_MAX_WIDTH, sprite.tileWidth) : 0;
@@ -208,8 +204,7 @@ export function SeekStrip({
           )}
           <span className="max-w-[14rem] truncate rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
             {formatTimestamp(hover.seconds)}
-            {hoveredBookmark?.label && ` · ${hoveredBookmark.label}`}
-            {hoveredMarker && !hoveredBookmark?.label && (
+            {hoveredMarker && (
               <>
                 {" · "}
                 <span style={{ color: markerColor(hoveredMarker.title) }}>{hoveredMarker.title}</span>
@@ -290,13 +285,6 @@ export function SeekStrip({
               style={{ width: `${(hover.seconds / duration) * 100}%` }}
             />
           )}
-          {bookmarks.map((bookmark) => (
-            <span
-              key={bookmark.id}
-              className="absolute top-1/2 h-3 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400 shadow ring-1 ring-black/40"
-              style={{ left: `${Math.min(100, (bookmark.positionSeconds / duration) * 100)}%` }}
-            />
-          ))}
         </div>
       </div>
     </div>

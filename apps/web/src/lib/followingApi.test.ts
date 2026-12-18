@@ -25,10 +25,6 @@ describe("suggestionReasons", () => {
   it("says minutes under an hour, and singulars", () => {
     expect(suggestionReasons(figures({ secondsWatched: 600, plays: 1 }))).toEqual(["1 play", "10 min watched"]);
   });
-
-  it("mentions a favourite performer", () => {
-    expect(suggestionReasons(figures(), true)).toEqual(["a favourite"]);
-  });
 });
 
 describe("arrivedAgo", () => {

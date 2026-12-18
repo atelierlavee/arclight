@@ -31,7 +31,7 @@ describe("performer career", () => {
     const later = await makeItem(libraryId, { title: "Later", releaseDate: "2020-06-15" });
     const early = await makeItem(libraryId, { title: "Early", releaseDate: "2016-06-14" });
     const undated = await makeItem(libraryId, { title: "Undated" });
-    const hidden = await makeItem(libraryId, { title: "Hidden", releaseDate: "2018-01-01", hiddenAt: new Date() });
+    const hidden = await makeItem(libraryId, { title: "Hidden", releaseDate: "2018-01-01", missingSince: new Date() });
     await makeItem(libraryId, { title: "Not hers", releaseDate: "2017-01-01" });
     for (const id of [later, early, undated, hidden]) await linkPerformer(id, alice);
 

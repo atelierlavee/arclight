@@ -3,7 +3,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { FramingValue } from "../FramingEditor";
-import { addO, removeO, setOrganised, setWatched, updateItem } from "@/lib/mediaItemApi";
+import { addO, removeO, setOrganised, setWatched, updateItem, type MediaItemDetail } from "@/lib/mediaItemApi";
 import { useUndoable } from "@/lib/undo";
 import { qk } from "@/lib/queryKeys";
 import { invalidateItem, invalidateItemEverywhere, invalidateItemWatchState } from "@/lib/invalidate";
@@ -44,16 +44,21 @@ export function useItemActions({
    * inverse, so undoing restores what was actually there rather than
    * toggling again — which would be the opposite of what the toast says on a
    * double press.
+   *
+   * On a video the heart is five stars, so hearting also changes the rating;
+   * the undo puts both back, or un-hearting a 3★ video's mistaken heart would
+   * leave it unrated. The server lets the rating win when both are sent.
    */
   function toggleFavorite(next: boolean) {
+    const shown = queryClient.getQueryData<MediaItemDetail>(qk.mediaItem.detail(viewingId));
     void runUndoable({
       message: next ? "Added to Favourites" : "Removed from Favourites",
       description: title,
       apply: async () => {
         await updateItem(viewingId, { isFavorite: next });
-        return !next;
+        return { isFavorite: !next, rating: shown?.rating ?? null };
       },
-      revert: (previous) => updateItem(viewingId, { isFavorite: previous }),
+      revert: (previous) => updateItem(viewingId, previous),
       onSettled: () => {
         invalidateItem(queryClient, viewingId);
       },

@@ -36,10 +36,10 @@ export function profileId(request: FastifyRequest): number {
 }
 
 /**
- * The key the per-session unlock maps (privacy, vault) use.
+ * The key the per-session unlock map (privacy) uses.
  *
- * Session plus profile, so unlocking one profile's vault never opens another
- * profile's on the same browser. Null when there is no session or profile,
+ * Session plus profile, so unlocking one profile's privacy never unlocks
+ * another profile's on the same browser. Null when there is no session or profile,
  * which every caller treats as "locked".
  */
 export function unlockKey(request: FastifyRequest): string | null {

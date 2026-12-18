@@ -13,7 +13,7 @@ import {
   studios,
   tags,
 } from "../db/schema.js";
-import { hiddenGate, reachableItems } from "../library/visibility.js";
+import { decoyGate, reachableItems } from "../library/visibility.js";
 import { isId, parsePage } from "./mediaItemQueries.js";
 
 import { profileId } from "../auth/profileContext.js";
@@ -47,8 +47,8 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
   /**
    * Which page of the inbox a waiting video is on, so a link to one video
    * can open the inbox right at it. Counted in the list's own order (newest
-   * first) and page size. 404 when it isn't waiting — approved since, gone,
-   * or in this profile's vault.
+   * first) and page size. 404 when it isn't waiting — approved since, or
+   * gone.
    */
   app.get<{ Querystring: { id?: string } }>("/api/inbox/locate", async (request, reply) => {
     const profile = profileId(request);
@@ -227,8 +227,8 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
             .where(inArray(mediaItems.id, approved))
             .returning({ id: mediaItems.id, title: mediaItems.title });
 
-    // One item gets its title and thumbnail. Several get a count only: a
-    // list of titles would bypass the vault filter, which goes by item id.
+    // One item gets its title and thumbnail. Several get a count only, so a
+    // big batch is one readable line rather than a wall of titles.
     if (reviewed.length === 1) {
       await logActivity("inbox", `"${reviewed[0].title}" marked done in the inbox`, undefined, reviewed[0].id);
     } else if (reviewed.length > 1) {
@@ -264,7 +264,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
           inArray(mediaItems.id, batch),
           inArray(mediaItems.itemTypeId, videoTypeIds),
           isNotNull(mediaItems.triagedAt),
-          hiddenGate(request),
+          decoyGate(request),
         ),
       )
       .returning({ id: mediaItems.id, title: mediaItems.title });

@@ -472,7 +472,7 @@ export function PerformerNetwork({
         Drag to pan, scroll or pinch to zoom. Click someone for their panel, double-click for their
         profile, right-click for everything else, and click a line to see what links a pair. Drag
         someone to place them and they stay put. With the graph focused, the arrow keys step between
-        neighbours, Enter opens, F focuses, H hides and Esc backs out. A red dot marks a favourite.
+        neighbours, Enter opens, F focuses, H hides and Esc backs out. A red dot marks someone you follow.
       </p>
 
       <ContextMenu state={menu} onClose={() => setMenu(null)} />

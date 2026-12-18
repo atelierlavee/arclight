@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { mediaItems, oEvents, performers } from "../db/schema.js";
+import { oEvents, performers } from "../db/schema.js";
 import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harness.js";
 import {
   linkPerformer,
@@ -59,13 +59,6 @@ describe("organised flag", () => {
     expect((await call("PUT", `/api/media-items/${id}/organised`, { organised: "yes" })).statusCode).toBe(400);
     expect((await call("PUT", "/api/media-items/999999/organised", { organised: true })).statusCode).toBe(404);
   });
-
-  it("does not reveal or change a vault item", async () => {
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
-    expect((await call("PUT", `/api/media-items/${hidden}/organised`, { organised: true })).statusCode).toBe(404);
-    const [row] = await db.select().from(mediaItems).where(eq(mediaItems.id, hidden));
-    expect(row.organisedAt).toBeNull();
-  });
 });
 
 describe("O-counter", () => {
@@ -99,7 +92,7 @@ describe("O-counter", () => {
     expect((await call("GET", `/api/media-items/${id}`, undefined, guest.cookie)).json().oCount).toBe(2);
   });
 
-  it("answers 404 for unknown and vault items, and appears in insights only when visible", async () => {
+  it("answers 404 for unknown items, and appears in insights", async () => {
     expect((await call("POST", "/api/media-items/999999/o")).statusCode).toBe(404);
     expect((await call("POST", "/api/media-items/abc/o")).statusCode).toBe(404);
 
@@ -108,12 +101,6 @@ describe("O-counter", () => {
     const insights = (await call("GET", "/api/insights")).json();
     expect(insights.oLog).toHaveLength(1);
     expect(insights.items.find((i: { id: number }) => i.id === shown).oCount).toBe(1);
-
-    // Hidden afterwards: its history leaves the page with it.
-    await call("PUT", `/api/media-items/${shown}/hidden`, { hidden: true });
-    const after = (await call("GET", "/api/insights")).json();
-    expect(after.oLog).toHaveLength(0);
-    expect((await call("POST", `/api/media-items/${shown}/o`)).statusCode).toBe(404);
   });
 });
 

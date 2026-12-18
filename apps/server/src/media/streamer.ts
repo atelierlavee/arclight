@@ -18,8 +18,8 @@ import type { FastifyReply } from "fastify";
 //
 // Headers set on the reply beforehand (reply.header) live on Fastify's reply,
 // not on the raw response, so they are merged in explicitly: a hijacked reply
-// otherwise silently dropped the vault's `Cache-Control: private, no-store`
-// and the backup download's Content-Disposition.
+// otherwise silently dropped a route's own `Cache-Control` and the backup
+// download's Content-Disposition.
 function rawHeaders(
   reply: FastifyReply,
   headers: Record<string, string | number>

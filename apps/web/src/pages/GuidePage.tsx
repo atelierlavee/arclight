@@ -178,6 +178,7 @@ const SECTIONS: Section[] = [
           items={[
             ["Plays anything", "Videos your browser can play stream directly. Anything else is converted on the fly as you watch, without touching the original and without waiting for a whole conversion first."],
             ["Seek bar", "Frame previews as you scrub, and a faint curve showing the parts you come back to most."],
+            ["Hot moments", <>Press <Kbd>X</Kbd> or <Kbd>B</Kbd> to mark the moment hot. The marks glow on the seek bar, lead your Best bits, and are listed under Hot moments below the video, to jump back to or remove.</>],
             ["Chapters", "Scene chapters from ThePornDB appear as a row of frames that follows playback. [ and ] jump to the previous or next one."],
             ["X-Ray", "Shows who's in the scene, with a link to each performer."],
             ["Contact sheet", "The whole video laid out as a grid of frames; click one to play from there."],
@@ -207,7 +208,7 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Favourites and ratings", <>Heart a video with <Kbd>F</Kbd>, or rate it one to five stars with <Kbd>1</Kbd>–<Kbd>5</Kbd>. <Kbd>0</Kbd> clears the rating, and every change offers an undo.</>],
+            ["Favourites and ratings", <>Rate a video one to five stars with <Kbd>1</Kbd>–<Kbd>5</Kbd>, or heart it with <Kbd>F</Kbd>. A heart is five stars, and five stars is a heart. <Kbd>0</Kbd> clears the rating, and every change offers an undo.</>],
             ["Watched", <>Set automatically as you watch, or by hand with <Kbd>W</Kbd>.</>],
             ["Watch Later", "Your own list of what to get to next. Each profile has its own."],
             ["Tags", <>Tags can sit inside families, so a broad tag covers its narrower ones, and can have aliases, so two spellings count as one. Manage them on <To to="/tags">Tags</To>.</>],
@@ -216,7 +217,7 @@ const SECTIONS: Section[] = [
             ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a performer, a rating) and let them keep themselves up to date as the library grows."],
             ["Stories", <>Series of related scenes, in order, with covers. See <To to="/series">Stories</To>.</>],
             ["Albums", <>Photo sets that came with your videos, with a slideshow and zoom. See <To to="/albums">Albums</To>.</>],
-            ["Notes and bookmarks", "Private notes on videos and performers, and bookmarks at moments in a video to jump straight back to."],
+            ["Notes", "Private notes on videos and performers."],
             ["Missing videos", <>Files the library can no longer find on disk are listed on <To to="/missing">Missing</To>. Everything you added to them is kept, ready for when the file comes back.</>],
           ]}
         />
@@ -241,7 +242,7 @@ const SECTIONS: Section[] = [
             ["Wanted", <>Scenes on StashDB from performers you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
             ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
-            ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any performer, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. See <To to="/channels">Channels</To>.</>],
+            ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any performer, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],
           ]}
         />
         <Tip>StashDB's catalogues are fetched in the background and refreshed weekly, so Wanted and Releases open instantly.</Tip>
@@ -262,8 +263,7 @@ const SECTIONS: Section[] = [
           items={[
             ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
             ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
-            ["Tier list", <>Rank performers or videos your own way, from S to D, by dragging them into rows. See <To to="/tiers">Tiers</To>.</>],
-            ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a few moments to bookmark. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
+            ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a couple of chapters to favourite. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
           ]}
         />
       </>
@@ -285,7 +285,6 @@ const SECTIONS: Section[] = [
             ["App lock", "Asks for your password, Touch ID or a passkey when the app opens. It can also lock itself after it's been left alone for a while."],
             ["Panic key", <>Press <Kbd>Esc</Kbd> twice to lock at once.</>],
             ["Discreet mode", <><Kbd>{DISCREET_SHORTCUT}</Kbd> blurs every image and preview instantly. Turning it off again can ask for your password.</>],
-            ["Vault", <>Videos kept out of every other page, per profile, opened with your password or PIN. See <To to="/vault">Vault</To>.</>],
             ["Private viewing", "Watch without anything being recorded: no history, no stats, no saved position."],
             ["Disguise", "Change what the browser tab and the sign-in screen call the app, and its icon, to something harmless."],
             ["Decoy", "An optional second password signs in to a working cover app, such as notes or a calculator, instead of your library."],

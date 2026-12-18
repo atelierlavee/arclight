@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
   mediaItemPerformers,
@@ -17,7 +17,7 @@ import { visibleItems } from "./visibility.js";
 /**
  * Muse of the week: one performer a week, per profile, who takes over Home.
  *
- * Drawn from the people this profile favourites or follows, and only those
+ * Drawn from the people this profile follows, and only those
  * with a video it can see, so the takeover always has something to play.
  * Weighted towards whoever has been watched least in the last month: the
  * point is to bring someone back into rotation, not to crown whoever is
@@ -75,10 +75,10 @@ export async function readMuseState(profileId: number): Promise<MuseState | null
   return readState(await getProfileSetting(profileId, "muse"));
 }
 
-export type MuseCandidate = { id: number; name: string; recentSeconds: number; favorite: boolean };
+export type MuseCandidate = { id: number; name: string; recentSeconds: number };
 
 /**
- * Everyone who could be this profile's muse: favourited or followed, not
+ * Everyone who could be this profile's muse: followed, not
  * archived, with at least one video this profile can see. With how much of
  * them it watched in the last LATELY_DAYS.
  */
@@ -87,14 +87,13 @@ export async function museCandidates(profileId: number): Promise<MuseCandidate[]
     .select({
       id: performers.id,
       name: performers.name,
-      favorite: profilePerformerState.isFavorite,
     })
     .from(profilePerformerState)
     .innerJoin(performers, eq(performers.id, profilePerformerState.performerId))
     .where(
       and(
         eq(profilePerformerState.profileId, profileId),
-        or(eq(profilePerformerState.isFavorite, true), sql`${profilePerformerState.followedAt} is not null`),
+        sql`${profilePerformerState.followedAt} is not null`,
         isNull(performers.archivedAt),
         sql`exists (
           select 1 from ${mediaItemPerformers}
@@ -149,7 +148,7 @@ function seeded(seed: string): () => number {
 /**
  * Draws one candidate. Recent muses are left out while anyone else is
  * eligible; among the rest, the less watched lately, the likelier — an hour
- * watched halves the weight — and favourites count a little extra.
+ * watched halves the weight.
  */
 export function drawMuse(
   candidates: MuseCandidate[],
@@ -165,7 +164,7 @@ export function drawMuse(
   if (pool.length === 0) pool = candidates.filter((c) => !blocked.has(c.id));
   if (pool.length === 0) pool = candidates;
 
-  const weights = pool.map((c) => (c.favorite ? 1.5 : 1) / (1 + c.recentSeconds / 3600));
+  const weights = pool.map((c) => 1 / (1 + c.recentSeconds / 3600));
   const total = weights.reduce((sum, w) => sum + w, 0);
   const random = seeded(seed);
   let roll = random() * total;

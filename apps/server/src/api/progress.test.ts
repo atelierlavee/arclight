@@ -123,13 +123,6 @@ describe("GET /api/progress", () => {
     expect((await get("/api/progress")).json().sin).toBe(40);
   });
 
-  it("gives vault videos nothing", async () => {
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
-    await linkPerformer(hidden, await makePerformer("Secret"));
-    await watched(hidden, 2 * 60 * 60);
-    expect((await get("/api/progress")).json().sin).toBe(0);
-  });
-
   it("is the same however often it's asked", async () => {
     const item = await makeItem(libraryId);
     await watched(item, 45 * 60);

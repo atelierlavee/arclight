@@ -27,7 +27,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { moveBackToInbox } from "@/lib/stashdbApi";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
 import { qk } from "@/lib/queryKeys";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
 import { suggestedFilename } from "@/lib/suggestedFilename";
 import { cn, formatDuration } from "@/lib/utils";

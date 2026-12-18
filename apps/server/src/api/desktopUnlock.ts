@@ -6,7 +6,6 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { autoSelectProfile, createSession } from "../auth/sessions.js";
 import { setSessionCookie } from "./auth.js";
-import { getVaultPinHash, unlockVault } from "../auth/vaultUnlock.js";
 import { profileId, unlockKey } from "../auth/profileContext.js";
 import { proveProfile } from "../auth/profileProof.js";
 import { markUnlocked } from "../auth/privacyUnlock.js";
@@ -41,7 +40,7 @@ import { DESKTOP_ID_PREFIX } from "../auth/desktopCredential.js";
  */
 
 
-type Purpose = "privacy" | "vault" | "register" | "login";
+type Purpose = "privacy" | "register" | "login";
 
 const CHALLENGE_TTL_MS = 120_000;
 const LOGIN_COOKIE = "desktop_login";
@@ -148,7 +147,7 @@ export async function desktopUnlockRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  // --- unlocking privacy or the vault -------------------------------------
+  // --- unlocking privacy ---------------------------------------------------
 
   app.post<{ Body: { purpose?: string } | undefined }>(
     "/api/webauthn/desktop/auth/options",
@@ -157,11 +156,8 @@ export async function desktopUnlockRoutes(app: FastifyInstance): Promise<void> {
       if (!key) return reply.code(404).send(NOT_DESKTOP);
       if (!request.user) return reply.code(401).send({ error: "Not signed in" });
       const purpose = request.body?.purpose ?? "privacy";
-      if (purpose !== "privacy" && purpose !== "vault") {
+      if (purpose !== "privacy") {
         return reply.code(400).send({ error: "Invalid unlock purpose" });
-      }
-      if (purpose === "vault" && !(await getVaultPinHash(profileId(request)))) {
-        return reply.code(400).send({ error: "Set a vault PIN first" });
       }
       if ((await ownRows(request, key)).length === 0) {
         return reply.code(404).send({ error: "No passkey registered" });
@@ -177,10 +173,9 @@ export async function desktopUnlockRoutes(app: FastifyInstance): Promise<void> {
       if (!key) return reply.code(404).send(NOT_DESKTOP);
       if (!request.user) return reply.code(401).send({ error: "Not signed in" });
       const purpose = request.body?.purpose ?? "privacy";
-      if (purpose !== "privacy" && purpose !== "vault") {
+      if (purpose !== "privacy") {
         return reply.code(400).send({ error: "Invalid unlock purpose" });
       }
-      const what = purpose === "vault" ? "Vault" : "Privacy lock";
       const log = request.profile?.isOwner
         ? (message: string) => logActivity(purpose, message, { method: "passkey" })
         : async () => {};
@@ -190,12 +185,11 @@ export async function desktopUnlockRoutes(app: FastifyInstance): Promise<void> {
       // could have been removed in between.
       const enrolled = (await ownRows(request, key)).length > 0;
       if (!enrolled || !signatureOk(key, purpose, challenge, request.body?.signature)) {
-        await log(`Failed ${what.toLowerCase()} unlock attempt with a passkey`);
+        await log("Failed privacy lock unlock attempt with a passkey");
         return reply.code(403).send({ ok: false, error: "That didn't verify" });
       }
-      if (purpose === "vault") unlockVault(unlockKey(request)!);
-      else markUnlocked(unlockKey(request)!);
-      await log(`${what} unlocked with a passkey`);
+      markUnlocked(unlockKey(request)!);
+      await log("Privacy lock unlocked with a passkey");
       return { ok: true };
     },
   );

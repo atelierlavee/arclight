@@ -14,8 +14,8 @@ import { visibleItemsSql } from "../library/visibility.js";
  * apart, since a folder of 4,000 stills is not 4,000 videos, and the size
  * is everything on disk.
  *
- * Only what the library shows is counted: a vault item, a missing file or a
- * video still in the inbox doesn't appear, and a folder holding nothing else
+ * Only what the library shows is counted: a missing file or a video still
+ * in the inbox doesn't appear, and a folder holding nothing else
  * isn't listed. Owner only, like the scan folders in Settings — a folder
  * layout says as much about a library as its titles do.
  */

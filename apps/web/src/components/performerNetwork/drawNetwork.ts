@@ -252,10 +252,10 @@ export function paintNetwork(
     ctx.lineWidth = px(look.ringPx * (active ? 1.6 : 1));
     ctx.stroke();
 
-    if (node.isFavorite) {
+    if (node.isFollowed) {
       ctx.beginPath();
       ctx.arc(x + r * 0.7, y - r * 0.7, Math.max(px(3), r * 0.14), 0, Math.PI * 2);
-      ctx.fillStyle = STYLE.favourite;
+      ctx.fillStyle = STYLE.followed;
       ctx.fill();
     }
 

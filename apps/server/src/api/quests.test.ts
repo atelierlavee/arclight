@@ -7,7 +7,7 @@ import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harn
 import { makeItem, makeLibrary, makeStudio, ownerProfileId, setItemStateFor } from "../test/fixtures.js";
 import { eq } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { bookmarks, playbackStates, watchLog } from "../db/schema.js";
+import { playbackStates, watchLog } from "../db/schema.js";
 import { setProfileSetting } from "../library/profileSettings.js";
 import { pickQuests, QUESTS, weekWindow } from "./quests.js";
 
@@ -35,7 +35,7 @@ const quests = async (as = cookie) => {
 };
 
 /** Fixes this week's three, so a test can drive the ones it is about. */
-async function setPicks(picks: string[], baseline = { rated: 0, tiered: 0, noted: 0 }) {
+async function setPicks(picks: string[], baseline = { rated: 0, noted: 0 }) {
   const { start, week } = thisWeek();
   await setProfileSetting(await ownerProfileId(), "quests", {
     week,
@@ -68,9 +68,9 @@ describe("drawing the week", () => {
   });
 
   it("fills from any group when one has nothing possible", () => {
-    const picks = pickQuests("seed", ["finish-three", "long-haul", "new-studio", "bookmark-three"]);
+    const picks = pickQuests("seed", ["finish-three", "long-haul", "new-studio", "chapter-two"]);
     expect(picks).toHaveLength(3);
-    expect(picks).toContain("bookmark-three");
+    expect(picks).toContain("chapter-two");
   });
 
   it("refuses a week that isn't this one", () => {
@@ -98,7 +98,7 @@ describe("drawing the week", () => {
 
 describe("progress", () => {
   it("counts videos finished this week, and announces a quest once", async () => {
-    await setPicks(["finish-three", "bookmark-three"]);
+    await setPicks(["finish-three", "rate-five"]);
     const profile = await ownerProfileId();
     const ids = [await makeItem(libraryId), await makeItem(libraryId), await makeItem(libraryId)];
     const lastMonth = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
@@ -129,7 +129,7 @@ describe("progress", () => {
   it("counts ratings against Monday's baseline, so old ratings don't", async () => {
     const rated = await makeItem(libraryId, { rating: 4 });
     for (let i = 0; i < 6; i++) await makeItem(libraryId);
-    await setPicks(["rate-five"], { rated: 1, tiered: 0, noted: 0 });
+    await setPicks(["rate-five"], { rated: 1, noted: 0 });
     expect((await quests()).quests[0].progress).toBe(0);
 
     await setItemStateFor(await makeItem(libraryId), { rating: 5 });
@@ -138,10 +138,10 @@ describe("progress", () => {
   });
 
   it("clears the week when every quest is done", async () => {
-    await setPicks(["bookmark-three"]);
+    await setPicks(["finish-three"]);
     const profile = await ownerProfileId();
-    const id = await makeItem(libraryId);
-    await db.insert(bookmarks).values([1, 2, 3].map((s) => ({ profileId: profile, mediaItemId: id, positionSeconds: s })));
+    const ids = [await makeItem(libraryId), await makeItem(libraryId), await makeItem(libraryId)];
+    await db.insert(playbackStates).values(ids.map((mediaItemId) => ({ profileId: profile, mediaItemId, completedAt: new Date() })));
     const body = await quests();
     expect(body.quests[0].completedAt).toBeTruthy();
     expect(body.weeksCleared).toBe(1);
@@ -175,27 +175,13 @@ describe("progress", () => {
     expect((await quests()).quests[0].completedAt).toBeTruthy();
   });
 
-  it("never suggests or counts a vault video", async () => {
-    await setPicks(["new-studio"]);
-    const profile = await ownerProfileId();
-    const studio = await makeStudio("Vaulted Studio");
-    const hidden = await makeItem(libraryId, { studioId: studio, title: "Hidden one", hiddenAt: new Date() });
-    const hour = new Date();
-    hour.setUTCMinutes(0, 0, 0);
-    await db.insert(watchLog).values({ profileId: profile, mediaItemId: hidden, hour, seconds: 900 });
-    const body = await quests();
-    expect(body.quests[0].suggestion).toBeNull();
-    expect(body.quests[0].progress).toBe(0);
-    expect(JSON.stringify(body)).not.toContain("Hidden one");
-  });
-
   it("is per profile", async () => {
-    await setPicks(["bookmark-three"]);
+    await setPicks(["finish-three"]);
     for (let i = 0; i < 4; i++) await makeItem(libraryId);
     const guest = await signInOtherProfile();
     const theirs = await quests(guest.cookie);
     expect(theirs.quests).toHaveLength(3);
     // The owner's fixed pick is still only theirs.
-    expect((await quests()).quests.map((q: { id: string }) => q.id)).toEqual(["bookmark-three"]);
+    expect((await quests()).quests.map((q: { id: string }) => q.id)).toEqual(["finish-three"]);
   });
 });

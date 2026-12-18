@@ -132,7 +132,7 @@ describe("insights", () => {
     expect(shelf.earned.length + shelf.locked.length).toBeLessThan(list.length);
   });
 
-  it("awards the day-shape, rating and bookmark badges", () => {
+  it("awards the day-shape and rating badges", () => {
     const item = (id: number, extra: Partial<Insights["items"][number]>) => ({
       id, title: `#${id}`, thumbnailFile: null, durationSeconds: 300, rating: null, studio: null,
       playCount: 1, completedAt: null, performerIds: [], ...extra,
@@ -151,16 +151,14 @@ describe("insights", () => {
       items: [...shorts, item(50, { durationSeconds: 7200, rating: 1, completedAt: at(2026, 9, 7, 14) })],
       performers: [],
       studios: [],
-      bookmarkCount: 12,
     };
     const byId = new Map(achievements(rich, localDay(new Date(2026, 8, 8))).map((a) => [a.id, a]));
-    for (const id of ["hat-trick", "comeback", "binge", "short-and-sweet", "tastemaker", "long-haul", "tough-crowd", "people-t1", "moments-t1"]) {
+    for (const id of ["hat-trick", "comeback", "binge", "short-and-sweet", "tastemaker", "long-haul", "tough-crowd", "people-t1"]) {
       expect(byId.get(id)?.earned, id).toBe(true);
     }
     expect(byId.get("lunch-break")).toMatchObject({ earned: false, progressLabel: "3 of 5 days" });
     expect(byId.get("weekend-warrior")).toMatchObject({ earned: false, progressLabel: "1 of 4" });
     expect(byId.get("full-week")).toMatchObject({ earned: false, progressLabel: "2 of 7 days" });
-    expect(byId.get("moments-t2")).toMatchObject({ earned: false, progressLabel: "12 of 50" });
     expect(byId.get("anniversary")?.earned).toBe(false);
   });
 

@@ -134,7 +134,7 @@ export async function purgeEmptyEntities(): Promise<{
   //
   // `origin` is the direct statement of that; the bio/artwork checks remain
   // for performers created by hand before the column existed, which were
-  // backfilled as 'scanner'. Favouriting (by any profile) or archiving
+  // backfilled as 'scanner'. Following (by any profile) or archiving
   // someone is also a deliberate act about that performer, so either keeps them.
   // So does any profile fact: those are typed in by hand.
   const deadPerformers = await db
@@ -148,7 +148,7 @@ export async function purgeEmptyEntities(): Promise<{
       and ${performers.origin} = 'scanner'
       and not exists (
         select 1 from profile_performer_state pps
-        where pps.performer_id = ${performers.id} and pps.is_favorite
+        where pps.performer_id = ${performers.id} and pps.followed_at is not null
       )
       and ${performers.archivedAt} is null
       and ${performers.bio} is null

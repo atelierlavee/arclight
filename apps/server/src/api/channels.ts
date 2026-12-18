@@ -104,6 +104,9 @@ export function onAirAt(
   return { index: 0, offsetSeconds: 0 };
 }
 
+/** Channel keys that were merged into another, so old links still tune in. */
+const CHANNEL_ALIASES: Record<string, string> = { "top-rated": "favourites" };
+
 /** A performer, studio or tag channel, whether or not it is followed. */
 const PERFORMER_KEY = /^performer-(\d{1,9})$/;
 const STUDIO_KEY = /^studio-(\d{1,9})$/;
@@ -183,15 +186,12 @@ export function scheduleFrom(
 /** Every channel this profile could tune to, before checking which have anything on. */
 async function channelDefs(profile: number): Promise<ChannelDef[]> {
   const defs: ChannelDef[] = [
+    // Once two channels, Favourites and Top rated. A heart on a video is now
+    // five stars, so the hearts were a subset of 4★ and up; one channel
+    // plays them all. "top-rated" still tunes here (CHANNEL_ALIASES).
     {
       key: "favourites",
       label: "Favourites",
-      kind: "mix",
-      where: sql`exists (select 1 from profile_item_state p where p.media_item_id = mi.id and p.profile_id = ${profile} and p.is_favorite)`,
-    },
-    {
-      key: "top-rated",
-      label: "Top rated",
       kind: "mix",
       where: sql`exists (select 1 from profile_item_state p where p.media_item_id = mi.id and p.profile_id = ${profile} and p.rating >= 4)`,
     },
@@ -314,7 +314,8 @@ export async function channelRoutes(app: FastifyInstance): Promise<void> {
   /** One channel's lineup, and where it is now. */
   app.get<{ Params: { key: string } }>("/api/channels/:key/lineup", async (request, reply) => {
     const profile = profileId(request);
-    const key = String(request.params.key).slice(0, 100);
+    const asked = String(request.params.key).slice(0, 100);
+    const key = CHANNEL_ALIASES[asked] ?? asked;
     const defs = await channelDefs(profile);
     const def = defs.find((candidate) => candidate.key === key) ?? (await adHocDef(key));
     const lineup = def ? await lineupIds(def, profile) : [];

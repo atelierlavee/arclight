@@ -19,7 +19,7 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   ThePornDB. The match is remembered, so re-syncing is one click, and a video
   marked done too early can be moved back to the Inbox. Nothing is read from file names, so name your files
   however you like and rename them whenever you want.
-- **Your library, your way.** Tags, ratings, favourites, notes, bookmarks,
+- **Your library, your way.** Tags, ratings, favourites, notes, fire marks,
   collections (manual or rule-based), categories, series and albums.
 - **Watching.** A full-page player with hover previews, a seek bar with
   thumbnails and a "most watched" curve, subtitles, a queue, and a contact
@@ -31,11 +31,10 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   follow (plus their new scenes on StashDB that you don't have yet), Best bits
   (your favourite chapters and most replayed moments, played hands-free), and
   personal stats.
-- **Privacy.** Profiles with their own PINs, a hidden vault per profile, lock
-  on open with a password or Touch ID, and a discreet mode that blurs every
-  image instantly (`Ctrl/Cmd + Shift + H`). An optional decoy password signs
-  in to an empty library with your name on it, for when someone makes you
-  open the app. Esc twice locks the app at once, it can lock itself when left
+- **Privacy.** Profiles with their own PINs, lock on open with a password or
+  Touch ID, and a discreet mode that blurs every image instantly
+  (`Ctrl/Cmd + Shift + H`). An optional decoy password signs in to an empty
+  library with your name on it, for when someone makes you open the app. Esc twice locks the app at once, it can lock itself when left
   alone, and private viewing records nothing you watch.
 
 ## Running it

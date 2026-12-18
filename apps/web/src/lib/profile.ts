@@ -64,7 +64,7 @@ export async function leaveProfile(
 /**
  * Passkeys that count for the current profile.
  *
- * Unlocking the vault or discreet mode accepts only the current profile's
+ * Unlocking discreet mode accepts only the current profile's
  * own passkeys, so another profile's must not make a gate or a button appear.
  * A passkey without `profileId` (a server without profiles) counts.
  */
@@ -94,7 +94,7 @@ export type ProofPrompt = {
 };
 
 /**
- * What a sensitive change (privacy password, vault PIN, a new passkey) asks
+ * What a sensitive change (privacy password, a new passkey) asks
  * this profile to prove: the owner gives the account password; any other
  * profile its own PIN, or nothing when it has none.
  */

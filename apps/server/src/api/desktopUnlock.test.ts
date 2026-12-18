@@ -7,7 +7,6 @@ import { db } from "../db/client.js";
 import { webauthnCredentials } from "../db/schema.js";
 import { resetDatabase, sessionCookie, signIn, signInOtherProfile, testAccount, testApp } from "../test/harness.js";
 import { isUnlocked } from "../auth/privacyUnlock.js";
-import { isVaultUnlocked } from "../auth/vaultUnlock.js";
 import { keyFingerprint, signChallenge } from "./desktopUnlock.js";
 
 const KEY = "k".repeat(64);
@@ -78,21 +77,22 @@ describe("unlocking with Touch ID", () => {
     const { ownerProfileId } = await testAccount();
     expect((await post("/api/webauthn/desktop/auth", { purpose: "privacy", signature })).statusCode).toBe(200);
     expect(isUnlocked(`${sessionId(cookie)}:${ownerProfileId}`)).toBe(true);
-    expect(isVaultUnlocked(`${sessionId(cookie)}:${ownerProfileId}`)).toBe(false);
     // Replay.
     expect((await post("/api/webauthn/desktop/auth", { purpose: "privacy", signature })).statusCode).toBe(400);
   });
 
-  it("does not accept a privacy signature for the vault", async () => {
+  it("does not accept a signature made for another purpose", async () => {
     await enrol();
-    await app.inject({
-      method: "PUT", url: "/api/vault/pin", headers: { cookie },
-      payload: { pin: "1234", accountPassword: "test-password" },
-    });
-    const options = await post("/api/webauthn/desktop/auth/options", { purpose: "vault" });
+    const options = await post("/api/webauthn/desktop/auth/options", { purpose: "privacy" });
     expect(options.statusCode).toBe(200);
-    const wrongPurpose = signChallenge(KEY, "privacy", options.json().challenge);
-    expect((await post("/api/webauthn/desktop/auth", { purpose: "vault", signature: wrongPurpose })).statusCode).toBe(403);
+    const wrongPurpose = signChallenge(KEY, "register", options.json().challenge);
+    expect((await post("/api/webauthn/desktop/auth", { purpose: "privacy", signature: wrongPurpose })).statusCode).toBe(403);
+  });
+
+  it("refuses any purpose but privacy", async () => {
+    await enrol();
+    // "vault" was one, until the vault was removed.
+    expect((await post("/api/webauthn/desktop/auth/options", { purpose: "vault" })).statusCode).toBe(400);
   });
 
   it("will not unlock a profile that has not enrolled this Mac", async () => {

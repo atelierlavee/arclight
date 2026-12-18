@@ -59,7 +59,7 @@ export function useScreenModes({
    * Fullscreen for the player area rather than the bare <video>.
    *
    * Fullscreening the element itself hides everything drawn over it — the
-   * seek preview, bookmarks, skip buttons, the double-tap zones — so the
+   * seek preview, fire marks, skip buttons, the double-tap zones — so the
    * moment you went fullscreen they all stopped existing. The browser's own
    * fullscreen button still takes the video alone, for anyone who wants that.
    *

@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, LayoutList, Moon, Play, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ChannelsViewSwitch } from "@/components/channels/ChannelsViewSwitch";
+import { PeepWall } from "@/components/channels/PeepWall";
 import { PlayerMedia } from "@/components/mediaDetail/PlayerMedia";
 import { isTypingTarget } from "@/components/mediaDetail/playerUtils";
 import { PreviewClip } from "@/components/PreviewClip";
@@ -71,8 +73,20 @@ type Played = { key: string; fetchedAt: number; ended: number };
  *
  * Nothing is recorded while watching here — no resume point, no history —
  * which is what makes channel-hopping free. Enter is how to watch properly.
+ *
+ * The page's other view is the peep wall (`view=wall`): the same lean-back
+ * job, a dozen silent previews instead of one channel with sound.
  */
 export function ChannelsPage() {
+  const { view } = routeApi.useSearch();
+  // The set is unmounted, not paused, while the wall is up: nothing plays
+  // underneath, and coming back tunes in live again, as switching a TV
+  // back on would.
+  return <AppShell>{view === "wall" ? <PeepWall /> : <ChannelSet />}</AppShell>;
+}
+
+/** The set itself: one channel playing, with the OSD, guide and sleep timer. */
+function ChannelSet() {
   const { c } = routeApi.useSearch();
   const navigate = useNavigate();
   const { motion, hoverPreview, discreet } = useAppearance();
@@ -345,83 +359,91 @@ export function ChannelsPage() {
   const sleepMinutes = sleepAt === null ? null : Math.max(1, Math.ceil((sleepAt - tick) / 60_000));
 
   return (
-    <AppShell>
-      <div
-        className="fixed inset-0 z-40 select-none overflow-hidden bg-black text-white"
-        onMouseMove={reveal}
-        onTouchStart={(event) => {
-          reveal();
-          const point = event.touches[0];
-          touch.current = point ? { x: point.clientX, y: point.clientY, at: Date.now() } : null;
-        }}
-        onTouchEnd={(event) => {
-          // A quick vertical swipe is channel up (swipe up) or down.
-          const start = touch.current;
-          const point = event.changedTouches[0];
-          touch.current = null;
-          if (!start || !point || guideOpen || asleep) return;
-          const dy = point.clientY - start.y;
-          const dx = point.clientX - start.x;
-          if (Math.abs(dy) >= SWIPE_PX && Math.abs(dy) > Math.abs(dx) * 1.5 && Date.now() - start.at <= SWIPE_MS) {
-            step(dy < 0 ? 1 : -1);
-          }
-        }}
-      >
-        {detail.data && current && (
-          <PlayerMedia
-            item={detail.data}
-            videoRef={videoRef}
-            mode="playing"
-            mini={false}
-            seeked={seeked}
-            stillOnly={false}
-            castSrc={null}
-            subtitleTracks={[]}
-            onLoadedMetadata={onLoadedMetadata}
-            onSeeked={() => setSeekedId(current.id)}
-            onTimeUpdate={() => {
-              const seconds = Math.floor(videoRef.current?.currentTime ?? 0);
-              setClock((was) => (was?.id === current.id && was.seconds === seconds ? was : { id: current.id, seconds }));
-            }}
-            onPause={() => {}}
-            onEnded={advance}
-            onVolumeChange={() => setMuted(videoRef.current?.muted ?? false)}
-            onVideoClick={reveal}
-          />
-        )}
+    <div
+      className="fixed inset-0 z-40 select-none overflow-hidden bg-black text-white"
+      onMouseMove={reveal}
+      onTouchStart={(event) => {
+        reveal();
+        const point = event.touches[0];
+        touch.current = point ? { x: point.clientX, y: point.clientY, at: Date.now() } : null;
+      }}
+      onTouchEnd={(event) => {
+        // A quick vertical swipe is channel up (swipe up) or down.
+        const start = touch.current;
+        const point = event.changedTouches[0];
+        touch.current = null;
+        if (!start || !point || guideOpen || asleep) return;
+        const dy = point.clientY - start.y;
+        const dx = point.clientX - start.x;
+        if (Math.abs(dy) >= SWIPE_PX && Math.abs(dy) > Math.abs(dx) * 1.5 && Date.now() - start.at <= SWIPE_MS) {
+          step(dy < 0 ? 1 : -1);
+        }
+      }}
+    >
+      {detail.data && current && (
+        <PlayerMedia
+          item={detail.data}
+          videoRef={videoRef}
+          mode="playing"
+          mini={false}
+          seeked={seeked}
+          stillOnly={false}
+          castSrc={null}
+          subtitleTracks={[]}
+          onLoadedMetadata={onLoadedMetadata}
+          onSeeked={() => setSeekedId(current.id)}
+          onTimeUpdate={() => {
+            const seconds = Math.floor(videoRef.current?.currentTime ?? 0);
+            setClock((was) => (was?.id === current.id && was.seconds === seconds ? was : { id: current.id, seconds }));
+          }}
+          onPause={() => {}}
+          onEnded={advance}
+          onVolumeChange={() => setMuted(videoRef.current?.muted ?? false)}
+          onVideoClick={reveal}
+        />
+      )}
 
-        {staticOn && <div aria-hidden className="channel-static absolute inset-0 z-[2]" />}
+      {staticOn && <div aria-hidden className="channel-static absolute inset-0 z-[2]" />}
 
-        {dial.isSuccess && channels.length === 0 && !(c && AD_HOC_KEY.test(c)) && <OffAir />}
-        {lineup.isError && (
-          <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-3 text-center">
-            <p className="text-2xl font-black uppercase tracking-widest text-white/50">No signal</p>
-            <p className="text-sm text-white/40">Nothing on this channel can be played right now.</p>
-          </div>
-        )}
+      {/* No ident to sit beside (still loading, or off air): the switch
+          stands alone, so the wall is never out of reach. */}
+      {!(key && label) && (
+        <ChannelsViewSwitch view="channels" className="absolute right-6 top-6 z-[4] md:right-12 md:top-10" />
+      )}
 
-        {key && label && (
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-0 z-[3] transition-opacity duration-500",
-              shown && !asleep ? "opacity-100" : "opacity-0",
-            )}
-          >
-            {/* The ident, top left; the clock and LIVE, top right. */}
-            <div className="absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/80 to-transparent px-6 pb-24 pt-6 md:px-12 md:pt-10">
-              <div className="flex min-w-0 items-baseline gap-4 md:gap-6">
-                <span className="text-7xl font-black leading-none tabular-nums tracking-tighter md:text-9xl">
-                  {digits ? digits.padEnd(2, "–") : dialEntry ? String(dialEntry.number).padStart(2, "0") : "—"}
+      {dial.isSuccess && channels.length === 0 && !(c && AD_HOC_KEY.test(c)) && <OffAir />}
+      {lineup.isError && (
+        <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-3 text-center">
+          <p className="text-2xl font-black uppercase tracking-widest text-white/50">No signal</p>
+          <p className="text-sm text-white/40">Nothing on this channel can be played right now.</p>
+        </div>
+      )}
+
+      {key && label && (
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 z-[3] transition-opacity duration-500",
+            shown && !asleep ? "opacity-100" : "opacity-0",
+          )}
+        >
+          {/* The ident, top left; the clock and LIVE, top right. */}
+          <div className="absolute inset-x-0 top-0 flex items-start justify-between bg-gradient-to-b from-black/80 to-transparent px-6 pb-24 pt-6 md:px-12 md:pt-10">
+            <div className="flex min-w-0 items-baseline gap-4 md:gap-6">
+              <span className="text-7xl font-black leading-none tabular-nums tracking-tighter md:text-9xl">
+                {digits ? digits.padEnd(2, "–") : dialEntry ? String(dialEntry.number).padStart(2, "0") : "—"}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
+                  {KIND_LABELS[kind]}
+                  {!dialEntry && " · off the dial"}
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
-                    {KIND_LABELS[kind]}
-                    {!dialEntry && " · off the dial"}
-                  </span>
-                  <span className="sensitive block max-w-[50vw] truncate text-2xl font-bold md:text-4xl">{label}</span>
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-3 pt-2 text-sm font-semibold tabular-nums">
+                <span className="sensitive block max-w-[50vw] truncate text-2xl font-bold md:text-4xl">{label}</span>
+              </span>
+            </div>
+            {/* Stacked on a phone, where the ident takes most of the row. */}
+            <div className="flex shrink-0 flex-col-reverse items-end gap-3 pt-2 md:flex-row md:items-center">
+              <ChannelsViewSwitch view="channels" />
+              <div className="flex items-center gap-3 text-sm font-semibold tabular-nums">
                 {sleepMinutes !== null && (
                   <span className="flex items-center gap-1.5 text-white/80">
                     <Moon className="size-3.5" />
@@ -435,117 +457,117 @@ export function ChannelsPage() {
                 <span className="text-white/70">{airTime(0)}</span>
               </div>
             </div>
+          </div>
 
-            {/* Now and next, along the foot. */}
-            {current && (
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-6 pb-8 pt-32 md:px-12 md:pb-12">
-                <div className="flex flex-wrap items-end justify-between gap-6">
-                  <div className="min-w-0 max-w-4xl space-y-3">
-                    <span className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Now</span>
-                    <h1 className="sensitive text-3xl font-black leading-[0.95] tracking-tight md:text-6xl">
-                      {current.title}
-                    </h1>
-                    <p className="sensitive truncate text-sm text-white/70 md:text-base">
-                      {[current.performers.slice(0, 3).join(", "), current.studio].filter(Boolean).join(" · ")}
-                      {current.durationSeconds > 0 && <> · {remainingLabel(remaining)}</>}
+          {/* Now and next, along the foot. */}
+          {current && (
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-6 pb-8 pt-32 md:px-12 md:pb-12">
+              <div className="flex flex-wrap items-end justify-between gap-6">
+                <div className="min-w-0 max-w-4xl space-y-3">
+                  <span className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Now</span>
+                  <h1 className="sensitive text-3xl font-black leading-[0.95] tracking-tight md:text-6xl">
+                    {current.title}
+                  </h1>
+                  <p className="sensitive truncate text-sm text-white/70 md:text-base">
+                    {[current.performers.slice(0, 3).join(", "), current.studio].filter(Boolean).join(" · ")}
+                    {current.durationSeconds > 0 && <> · {remainingLabel(remaining)}</>}
+                  </p>
+                  <div className="h-0.5 w-full max-w-xl overflow-hidden rounded-full bg-white/20">
+                    <div
+                      className="h-full bg-primary"
+                      style={{ width: `${Math.min(100, (time / Math.max(1, current.durationSeconds)) * 100)}%` }}
+                    />
+                  </div>
+                  {next && next.id !== current.id && (
+                    <p className="flex min-w-0 items-baseline gap-3 pt-1 text-sm">
+                      <span className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">Next</span>
+                      <span className="sensitive truncate font-medium">{next.title}</span>
+                      <span className="shrink-0 tabular-nums text-white/50">{airTime(remaining)}</span>
                     </p>
-                    <div className="h-0.5 w-full max-w-xl overflow-hidden rounded-full bg-white/20">
-                      <div
-                        className="h-full bg-primary"
-                        style={{ width: `${Math.min(100, (time / Math.max(1, current.durationSeconds)) * 100)}%` }}
-                      />
-                    </div>
-                    {next && next.id !== current.id && (
-                      <p className="flex min-w-0 items-baseline gap-3 pt-1 text-sm">
-                        <span className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">Next</span>
-                        <span className="sensitive truncate font-medium">{next.title}</span>
-                        <span className="shrink-0 tabular-nums text-white/50">{airTime(remaining)}</span>
-                      </p>
-                    )}
-                  </div>
+                  )}
+                </div>
 
-                  <div className="pointer-events-auto flex flex-wrap items-center gap-1">
-                    <OsdButton label="Channel up (↑)" onClick={() => step(1)}>
-                      <ChevronUp className="size-5" />
+                <div className="pointer-events-auto flex flex-wrap items-center gap-1">
+                  <OsdButton label="Channel up (↑)" onClick={() => step(1)}>
+                    <ChevronUp className="size-5" />
+                  </OsdButton>
+                  <OsdButton label="Channel down (↓)" onClick={() => step(-1)}>
+                    <ChevronDown className="size-5" />
+                  </OsdButton>
+                  {previousKey && (
+                    <OsdButton label="Last channel (Backspace)" onClick={recall}>
+                      <Undo2 className="size-5" />
                     </OsdButton>
-                    <OsdButton label="Channel down (↓)" onClick={() => step(-1)}>
-                      <ChevronDown className="size-5" />
-                    </OsdButton>
-                    {previousKey && (
-                      <OsdButton label="Last channel (Backspace)" onClick={recall}>
-                        <Undo2 className="size-5" />
-                      </OsdButton>
-                    )}
-                    <OsdButton label="Guide (G)" onClick={() => setGuideOpen(true)}>
-                      <LayoutList className="size-5" />
-                    </OsdButton>
-                    <OsdButton
-                      label={sleepMinutes === null ? "Sleep timer (S)" : `Sleep in ${sleepMinutes} min (S)`}
-                      onClick={cycleSleep}
-                      active={sleepMinutes !== null}
-                    >
-                      <Moon className="size-5" />
-                    </OsdButton>
-                    <OsdButton label="Watch from the start (Enter)" onClick={watchProperly}>
-                      <Play className="size-5" />
-                    </OsdButton>
-                    <OsdButton label={muted ? "Sound on (M)" : "Mute (M)"} onClick={() => setMuted((value) => !value)}>
-                      {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
-                    </OsdButton>
-                    <OsdButton label="Leave (Esc)" onClick={() => window.history.back()}>
-                      <X className="size-5" />
-                    </OsdButton>
-                  </div>
+                  )}
+                  <OsdButton label="Guide (G)" onClick={() => setGuideOpen(true)}>
+                    <LayoutList className="size-5" />
+                  </OsdButton>
+                  <OsdButton
+                    label={sleepMinutes === null ? "Sleep timer (S)" : `Sleep in ${sleepMinutes} min (S)`}
+                    onClick={cycleSleep}
+                    active={sleepMinutes !== null}
+                  >
+                    <Moon className="size-5" />
+                  </OsdButton>
+                  <OsdButton label="Watch from the start (Enter)" onClick={watchProperly}>
+                    <Play className="size-5" />
+                  </OsdButton>
+                  <OsdButton label={muted ? "Sound on (M)" : "Mute (M)"} onClick={() => setMuted((value) => !value)}>
+                    {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+                  </OsdButton>
+                  <OsdButton label="Leave (Esc)" onClick={() => window.history.back()}>
+                    <X className="size-5" />
+                  </OsdButton>
                 </div>
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
+      )}
 
-        {blocked && !asleep && (
-          <button
-            type="button"
-            onClick={() => {
-              void videoRef.current?.play().then(() => setBlocked(false), () => {});
-            }}
-            className="absolute inset-0 z-[4] flex items-center justify-center bg-black/40 text-3xl font-black uppercase tracking-[0.3em] md:text-5xl"
-          >
-            Tune in
-          </button>
-        )}
+      {blocked && !asleep && (
+        <button
+          type="button"
+          onClick={() => {
+            void videoRef.current?.play().then(() => setBlocked(false), () => {});
+          }}
+          className="absolute inset-0 z-[4] flex items-center justify-center bg-black/40 text-3xl font-black uppercase tracking-[0.3em] md:text-5xl"
+        >
+          Tune in
+        </button>
+      )}
 
-        {asleep && (
-          <button
-            type="button"
-            onClick={() => void wake()}
-            className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-4 bg-black text-center"
-          >
-            <span className="text-6xl font-black tracking-tighter md:text-8xl">Sweet dreams. Dirty ones.</span>
-            <span className="text-sm text-white/50">
-              Switched off at {asleep.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Press any key
-              to switch back on.
-            </span>
-          </button>
-        )}
+      {asleep && (
+        <button
+          type="button"
+          onClick={() => void wake()}
+          className="absolute inset-0 z-[6] flex flex-col items-center justify-center gap-4 bg-black text-center"
+        >
+          <span className="text-6xl font-black tracking-tighter md:text-8xl">Sweet dreams. Dirty ones.</span>
+          <span className="text-sm text-white/50">
+            Switched off at {asleep.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Press any key
+            to switch back on.
+          </span>
+        </button>
+      )}
 
-        {guideOpen && (
-          <Guide
-            channels={channels}
-            current={key}
-            previews={hoverPreview && !discreet}
-            onRefresh={dial.refetch}
-            onTune={(nextKey) => {
-              setGuideOpen(false);
-              tune(nextKey);
-            }}
-            onClose={() => {
-              setGuideOpen(false);
-              reveal();
-            }}
-          />
-        )}
-      </div>
-    </AppShell>
+      {guideOpen && (
+        <Guide
+          channels={channels}
+          current={key}
+          previews={hoverPreview && !discreet}
+          onRefresh={dial.refetch}
+          onTune={(nextKey) => {
+            setGuideOpen(false);
+            tune(nextKey);
+          }}
+          onClose={() => {
+            setGuideOpen(false);
+            reveal();
+          }}
+        />
+      )}
+    </div>
   );
 }
 

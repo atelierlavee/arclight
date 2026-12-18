@@ -73,8 +73,8 @@ export const mediaItems = pgTable("media_items", {
   // the folder decides an item's performers until you touch them, then you
   // do — which is what makes "I removed this performer" survive a rescan.
   performersSource: text("performers_source").notNull().default("scanner"),
-  // Favourite, rating and hidden-in-the-vault used to live here. They are
-  // per-person, so they moved to profile_item_state (migration 0047).
+  // Favourite and rating used to live here. They are per-person, so they
+  // moved to profile_item_state (migration 0047).
   studioId: integer("studio_id").references((): AnyPgColumn => studios.id),
   // Same scanner-owns-it-until-you-edit-it contract as titleSource and
   // performersSource.
@@ -512,9 +512,9 @@ export const webauthnCredentials = pgTable("webauthn_credentials", {
   counter: integer("counter").notNull().default(0),
   label: text("label").notNull(),
   // The profile that registered it. Signing in accepts any of the account's
-  // passkeys (the picker comes after), but unlocking a profile's vault or
-  // privacy lock only accepts that profile's own — otherwise a passkey on a
-  // shared Mac would open everyone's vault. Nullable only because the column
+  // passkeys (the picker comes after), but unlocking a profile's privacy
+  // lock only accepts that profile's own — otherwise a passkey on a shared
+  // Mac would unlock everyone's. Nullable only because the column
   // was added to existing rows; migration 0047 backfills them to the owner.
   profileId: integer("profile_id").references((): AnyPgColumn => profiles.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -590,7 +590,7 @@ export const sessions = pgTable("sessions", {
 /**
  * Netflix-style profiles: one account signs in, then picks who is watching.
  *
- * Everything personal — history, favourites, ratings, bookmarks, the vault,
+ * Everything personal — history, favourites, ratings, fire marks,
  * the privacy password, appearance — hangs off a profile, while the library
  * itself stays shared. Exactly one profile per account is the owner, and only
  * the owner manages the library (see auth/ownerRoutes.ts).
@@ -632,11 +632,12 @@ export const profiles = pgTable(
 );
 
 /**
- * One profile's relationship with one item: favourite, stars, hidden.
+ * One profile's relationship with one item: favourite, stars, Watch Later,
+ * note.
  *
  * A row only exists once the profile has touched the item, so every read is
  * a LEFT JOIN (or correlated lookup) that treats "no row" as "not favourite,
- * not rated, not hidden" — see library/profileState.ts.
+ * not rated" — see library/profileState.ts.
  */
 export const profileItemState = pgTable(
   "profile_item_state",
@@ -652,10 +653,6 @@ export const profileItemState = pgTable(
     // item is never read as a one you rated badly — the sort puts it last and
     // a "rating at least" rule simply leaves it out.
     rating: integer("rating"),
-    // In this profile's vault. Per profile on purpose: what one person hides
-    // is nobody else's business, and hiding it from them too would tell them
-    // something is hidden.
-    hiddenAt: timestamp("hidden_at"),
     // How many times this profile has counted this item. Kept beside the
     // history in o_events so the grid and smart rules read one integer rather
     // than counting rows; the two are changed together, in one transaction.
@@ -668,14 +665,9 @@ export const profileItemState = pgTable(
     // A private note about the item, this profile's alone. Null when there
     // is none; an empty note is stored as null, never as "".
     note: text("note"),
-    // This profile's tier list: "S" to "D", or null when unranked, and the
-    // place within the tier. See api/tiers.ts.
-    tier: text("tier"),
-    tierPosition: integer("tier_position"),
   },
   (table) => [
     primaryKey({ columns: [table.profileId, table.mediaItemId] }),
-    index("profile_item_state_hidden_idx").on(table.profileId, table.hiddenAt),
     index("profile_item_state_favorite_idx").on(table.profileId).where(sql`${table.isFavorite}`),
     index("profile_item_state_watch_later_idx")
       .on(table.profileId, table.watchLaterAt)
@@ -714,15 +706,11 @@ export const profilePerformerState = pgTable(
     performerId: integer("performer_id")
       .notNull()
       .references(() => performers.id, { onDelete: "cascade" }),
-    isFavorite: boolean("is_favorite").notNull().default(false),
     // A private note about the performer, as on profile_item_state.
     note: text("note"),
     // Following since then, or null. Followed performers feed the "New from
     // who you follow" row and the Following filter.
     followedAt: timestamp("followed_at"),
-    // The tier list, as on profile_item_state.
-    tier: text("tier"),
-    tierPosition: integer("tier_position"),
   },
   (table) => [primaryKey({ columns: [table.profileId, table.performerId] })],
 );
@@ -748,7 +736,7 @@ export const profileStudioState = pgTable(
 
 /**
  * app_settings, per profile: the keys that are one person's preference or
- * secret rather than the site's (appearance, privacy, vault, achievements).
+ * secret rather than the site's (appearance, privacy, achievements).
  * Which key lives where is listed in library/profileSettings.ts.
  */
 export const profileSettings = pgTable(
@@ -788,13 +776,6 @@ export const playbackStates = pgTable("playback_states", {
   uniqueIndex("playback_states_profile_item_idx").on(table.profileId, table.mediaItemId),
 ]);
 
-/**
- * Moments marked inside a video.
- *
- * Keyed to the item rather than the file, so a bookmark survives the file
- * being moved or renamed — the scanner re-matches it to the same item by
- * content hash, and everything hanging off the item comes along.
- */
 /**
  * How long you watched each video, hour by hour.
  *
@@ -849,24 +830,10 @@ export const playbackHeatmap = pgTable(
   ],
 );
 
-export const bookmarks = pgTable("bookmarks", {
-  id: serial("id").primaryKey(),
-  profileId: integer("profile_id")
-    .notNull()
-    .references(() => profiles.id, { onDelete: "cascade" }),
-  mediaItemId: integer("media_item_id")
-    .notNull()
-    .references(() => mediaItems.id),
-  positionSeconds: integer("position_seconds").notNull(),
-  label: text("label"),
-  note: text("note"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => [index("bookmarks_profile_item_idx").on(table.profileId, table.mediaItemId)]);
-
 /**
  * "This is hot": a moment marked with the fire button while watching.
  *
- * Per profile, like bookmarks, but unnamed and quick to make, so a scene can
+ * Per profile and unnamed, so they are quick to make and a scene can
  * collect many. They draw the heat strip on the seek bar alongside the replay
  * heatmap, pick a cover frame, and rank Best bits.
  */
@@ -917,7 +884,7 @@ export const profileSinEvents = pgTable(
  * segments along the seek bar, as ThePornDB lists them.
  *
  * Library data, not per profile: they describe the video, like its tags, so
- * every profile sees the same ones. Personal moments stay in `bookmarks`.
+ * every profile sees the same ones. Personal moments stay in `fire_marks`.
  *
  * `end_seconds` is null when ThePornDB gave only a start; the segment then
  * runs to the next marker.

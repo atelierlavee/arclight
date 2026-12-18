@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Heart, Play } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cellStyle } from "../ContactSheet";
 import { SharpFrame } from "../SharpFrame";
-import { formatTimestamp, useScrubSprite } from "@/lib/bookmarkApi";
+import { formatTimestamp, useScrubSprite } from "@/lib/scrubSprite";
 import { setChapterFavorite, type Marker } from "@/lib/markerApi";
 import { qk } from "@/lib/queryKeys";
 import { framingStyle, thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";

@@ -14,7 +14,7 @@ import {
   makeLibrary,
   makePerformer,
   makeStudio,
-  setPerformerFavoriteFor,
+  setPerformerFollowedFor,
 } from "../test/fixtures.js";
 import { purgeEmptyEntities, recomputeScope } from "./scope.js";
 
@@ -157,10 +157,10 @@ describe("purgeEmptyEntities", () => {
       .insert(performers)
       .values({ name: "Typed In", origin: "user" })
       .returning();
-    // Favourited by any profile — one is enough to keep them.
+    // Followed by any profile — one is enough to keep them.
     const [loved] = await db.insert(performers).values({ name: "Loved" }).returning();
     await signIn();
-    await setPerformerFavoriteFor(loved.id, true);
+    await setPerformerFollowedFor(loved.id, true);
     await db.insert(performers).values({ name: "Shelved", archivedAt: new Date() });
     await makePerformer("Debris");
 

@@ -12,16 +12,14 @@ import { lockPrivacySession } from "../auth/privacyUnlock.js";
 import { accountPasswordOk, proveIdentity } from "../auth/profileProof.js";
 import { setSessionProfile } from "../auth/sessions.js";
 import { sweeper } from "../auth/sweep.js";
-import { lockVaultSession } from "../auth/vaultUnlock.js";
 import { parseId } from "./mediaItemQueries.js";
 import { setPrivacyPassword } from "./privacy.js";
-import { lockoutMs, setVaultPin } from "./vault.js";
 
 /**
  * Netflix-style profiles: who is watching, under one sign-in.
  *
  * The account (users) is what gets you through the door; a profile is whose
- * history, favourites, vault and settings you then see. Everything here is
+ * history, favourites and settings you then see. Everything here is
  * scoped to the signed-in account, so a profile id from another account is
  * simply "not found".
  *
@@ -40,8 +38,8 @@ const DEFAULT_COLOR = "#6366f1";
  * Wrong-PIN attempts at the picker, per session.
  *
  * Per session rather than per profile so cycling through profiles buys no
- * extra guesses. Same escalating lockout as the vault (1 min, doubling,
- * capped at a day) after five free tries: a 4-digit PIN is only 10,000
+ * extra guesses. An escalating lockout (1 min, doubling, capped at a day)
+ * after five free tries: a 4-digit PIN is only 10,000
  * guesses, so the free ones have to stay few. In memory for the reasons the
  * other throttles are — single instance, and a restart costs an attacker
  * the account password or a passkey to get a session again anyway.
@@ -59,6 +57,22 @@ const sweepAttempts = sweeper(
   attempts,
   (record, now) => record.blockedUntil <= now && now - record.lastAt > FORGET_AFTER_MS,
 );
+
+const BASE_LOCKOUT_MS = 60_000;
+const MAX_LOCKOUT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long the lockout runs after the `count`th consecutive failure. The
+ * count keeps rising past the allowance rather than resetting when a lockout
+ * ends, so each further wrong guess doubles the next wait instead of buying a
+ * fresh batch of free tries.
+ */
+export function lockoutMs(count: number, allowance: number): number {
+  if (count < allowance) return 0;
+  // Bounded exponent: 2^30 minutes is already far past the cap.
+  const doublings = Math.min(count - allowance, 30);
+  return Math.min(BASE_LOCKOUT_MS * 2 ** doublings, MAX_LOCKOUT_MS);
+}
 
 /** Test hook: the counters are process-wide, so suites reset them between cases. */
 export function resetProfilePinAttempts(): void {
@@ -187,13 +201,12 @@ async function nameTaken(userId: number, name: string, exceptId?: number): Promi
 }
 
 /**
- * A switch drops every privacy and vault unlock the session held, whichever
- * profile they were for: proving yourself as one person must not carry over
+ * A switch drops every privacy unlock the session held, whichever profile
+ * they were for: proving yourself as one person must not carry over
  * to the next one at the keyboard.
  */
 function clearUnlocks(sessionId: string): void {
   lockPrivacySession(sessionId);
-  lockVaultSession(sessionId);
 }
 
 export async function profileRoutes(app: FastifyInstance): Promise<void> {
@@ -401,7 +414,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
 
   /**
    * Deletes a profile and, by cascade, everything that was theirs: history,
-   * favourites, ratings, bookmarks, vault, settings, passkeys. Owner only
+   * favourites, ratings, fire marks, settings, passkeys. Owner only
    * (ownerRoutes.ts); the owner profile itself cannot go — the library would
    * be left with nobody to manage it.
    */
@@ -471,14 +484,13 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
-   * The owner's way out for a housemate who forgot their vault PIN or
-   * privacy password: clears either (or both) for that profile, proving the
-   * account password. Clearing rather than setting, so the owner never
+   * The owner's way out for a housemate who forgot their privacy password:
+   * clears it for that profile, proving the account password. Clearing rather than setting, so the owner never
    * learns the new secret — the profile sets its own afterwards.
    */
   app.post<{
     Params: { id: string };
-    Body: { accountPassword?: unknown; vaultPin?: unknown; privacyPassword?: unknown } | undefined;
+    Body: { accountPassword?: unknown; privacyPassword?: unknown } | undefined;
   }>("/api/profiles/:id/reset-secrets", async (request, reply) => {
     const row = await ownProfile(request, request.params.id);
     if (!row) {
@@ -486,20 +498,16 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
       return { error: "Not found" };
     }
     const body = request.body ?? {};
-    if (body.vaultPin !== true && body.privacyPassword !== true) {
+    if (body.privacyPassword !== true) {
       reply.code(400);
-      return { error: "Say which to reset: vaultPin and/or privacyPassword" };
+      return { error: "Say which to reset: privacyPassword" };
     }
     if (!(await accountPasswordOk(request.user!.id, body.accountPassword))) {
       reply.code(403);
       return { error: "That account password isn't right", code: "account_password_required" };
     }
-    if (body.vaultPin === true) await setVaultPin(row.id, null);
-    if (body.privacyPassword === true) await setPrivacyPassword(row.id, null);
-    const cleared = [
-      ...(body.vaultPin === true ? ["vault PIN"] : []),
-      ...(body.privacyPassword === true ? ["privacy password"] : []),
-    ];
+    await setPrivacyPassword(row.id, null);
+    const cleared = ["privacy password"];
     await logActivity("profile", `Reset ${cleared.join(" and ")} for profile "${row.name}"`, {
       profileId: row.id,
       cleared,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { hiddenGate, visibleItems } from "../library/visibility.js";
+import { decoyGate, visibleItems } from "../library/visibility.js";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
@@ -32,8 +32,8 @@ export async function seriesRoutes(app: FastifyInstance): Promise<void> {
     const [item] = await db
       .select({ libraryId: mediaItems.libraryId })
       .from(mediaItems)
-      // Same 404 as a missing id for a vault item this session can't open.
-      .where(and(eq(mediaItems.id, request.body.mediaItemId), hiddenGate(request)));
+      // Same 404 as a missing id for the decoy.
+      .where(and(eq(mediaItems.id, request.body.mediaItemId), decoyGate(request)));
     if (!item) {
       reply.code(404);
       return { error: "Media item not found" };

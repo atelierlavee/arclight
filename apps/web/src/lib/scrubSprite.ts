@@ -1,17 +1,8 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { qk } from "./queryKeys";
-
-export type Bookmark = {
-  id: number;
-  mediaItemId: number;
-  positionSeconds: number;
-  label: string | null;
-  note: string | null;
-  createdAt: string;
-};
 
 /** Layout of a video's seek-bar preview sheet. See scrubSprite.ts on the server. */
 export type ScrubSprite = {
@@ -74,67 +65,4 @@ export function useScrubSprite(itemId: number, enabled: boolean) {
     gcTime: Infinity,
     retry: false,
   });
-}
-
-export function useBookmarks(itemId: number, enabled = true) {
-  return useQuery({
-    queryKey: qk.bookmarks(itemId),
-    queryFn: async () =>
-      (await json<{ bookmarks: Bookmark[] }>(await fetch(`/api/media-items/${itemId}/bookmarks`)))
-        .bookmarks,
-    enabled,
-  });
-}
-
-export function useBookmarkMutations(itemId: number) {
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: qk.bookmarks(itemId) });
-
-  const add = useMutation({
-    mutationFn: async ({ positionSeconds, label, note }: {
-      positionSeconds: number;
-      label?: string;
-      note?: string;
-    }) =>
-      json<Bookmark>(
-        await fetch(`/api/media-items/${itemId}/bookmarks`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ positionSeconds, label, note }),
-        }),
-      ),
-    onSuccess: refresh,
-  });
-
-  const rename = useMutation({
-    mutationFn: async ({ id, label }: { id: number; label: string }) =>
-      json<Bookmark>(
-        await fetch(`/api/bookmarks/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ label }),
-        }),
-      ),
-    onSuccess: refresh,
-  });
-
-  const saveNote = useMutation({
-    mutationFn: async ({ id, note }: { id: number; note: string }) =>
-      json<Bookmark>(
-        await fetch(`/api/bookmarks/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ note }),
-        }),
-      ),
-    onSuccess: refresh,
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: number) =>
-      json<{ ok: true }>(await fetch(`/api/bookmarks/${id}`, { method: "DELETE" })),
-    onSuccess: refresh,
-  });
-
-  return { add, rename, saveNote, remove };
 }

@@ -149,11 +149,10 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
         performer.videoCount > 0 &&
         (performer.hasImage || performer.hasBanner || performer.representativeItemId != null),
     )
-    // Who you follow first, then favourites, then by how much is theirs.
+    // Who you follow first, then by how much is theirs.
     .sort(
       (a, b) =>
         Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) ||
-        Number(b.isFavorite) - Number(a.isFavorite) ||
         b.videoCount - a.videoCount,
     );
   // On a light page the cast is a row of performer tiles rather than one

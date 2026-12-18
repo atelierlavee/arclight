@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark as BookmarkIcon, Flame, LayoutGrid, Loader2, X } from "lucide-react";
+import { Flame, LayoutGrid, Loader2, X } from "lucide-react";
 import { Portal } from "./Portal";
 import { SharpFrame } from "./SharpFrame";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -10,9 +10,8 @@ import {
   formatTimestamp,
   useScrubSprite,
   VideoOfflineError,
-  type Bookmark,
   type ScrubSprite,
-} from "@/lib/bookmarkApi";
+} from "@/lib/scrubSprite";
 import { HEATMAP_MIN_PEAK } from "@/lib/heatmap";
 import { cn } from "@/lib/utils";
 import { pickFrames, type Frame } from "@/lib/contactSheet";
@@ -51,13 +50,13 @@ export function cellStyle(sprite: ScrubSprite, index: number): React.CSSProperti
  * Drawn from the seek bar's preview sheet rather than frames of its own, so
  * it costs nothing extra on disk and is instant for anything already
  * scrubbed. Frames in the most-replayed stretch carry a flame, and those
- * with a bookmark in their span carry its marker.
+ * with a fire mark in their span carry a filled one.
  */
 export function ContactSheet({
   itemId,
   title,
   durationSeconds,
-  bookmarks,
+  fireMarks,
   heatmapBuckets,
   onPick,
   onClose,
@@ -65,7 +64,7 @@ export function ContactSheet({
   itemId: number;
   title: string;
   durationSeconds: number | null;
-  bookmarks: Bookmark[];
+  fireMarks: { positionSeconds: number }[];
   heatmapBuckets: number[] | undefined;
   onPick: (seconds: number) => void;
   onClose: () => void;
@@ -123,10 +122,9 @@ export function ContactSheet({
     return false;
   }
 
-  function bookmarkIn(frame: Frame): Bookmark | undefined {
-    return bookmarks.find(
-      (bookmark) =>
-        bookmark.positionSeconds >= frame.seconds && bookmark.positionSeconds < frame.untilSeconds,
+  function markedIn(frame: Frame): boolean {
+    return fireMarks.some(
+      (mark) => mark.positionSeconds >= frame.seconds && mark.positionSeconds < frame.untilSeconds,
     );
   }
 
@@ -200,7 +198,7 @@ export function ContactSheet({
             <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
               {frames.map((frame) => {
                 const hot = isHot(frame);
-                const bookmark = bookmarkIn(frame);
+                const marked = markedIn(frame);
                 return (
                   <li key={frame.index}>
                     <button
@@ -224,12 +222,9 @@ export function ContactSheet({
                             <Flame className="size-3.5 text-orange-400" />
                           </span>
                         )}
-                        {bookmark && (
-                          <span
-                            title={bookmark.label ?? "Bookmark"}
-                            className="rounded bg-black/75 p-0.5"
-                          >
-                            <BookmarkIcon className="size-3.5 fill-sky-400 text-sky-400" />
+                        {marked && (
+                          <span title="Marked hot" className="rounded bg-black/75 p-0.5">
+                            <Flame className="size-3.5 fill-orange-500 text-orange-500" />
                           </span>
                         )}
                       </span>

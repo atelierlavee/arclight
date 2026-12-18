@@ -14,8 +14,9 @@ import { hashPassword, verifyPassword } from "./passwords.js";
  * name and colour, so the header looks the same. Everything else follows from
  * that profile:
  *
- * - library/profileState.ts `itemNotHidden` hides every item from it, so every
- *   list, count and by-id lookup comes back empty;
+ * - library/visibility.ts `notDecoy` (and through it `visibleItems`,
+ *   `visibleItemsSql`, `decoyGate` and `itemReachable`) hides every item from
+ *   it, so every list, count and by-id lookup comes back empty;
  * - auth/guard.ts lets it reach only DECOY_ROUTES (auth/ownerRoutes.ts) and
  *   answers everything else 404;
  * - it never appears in the picker, and no real session can select it.

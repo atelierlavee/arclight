@@ -73,9 +73,6 @@ export function TopNav() {
         <Link to="/channels" className={linkClass}>
           Channels
         </Link>
-        <Link to="/peep" className={linkClass}>
-          Peep
-        </Link>
         {isOwner && (
           <Link to="/inbox" className={cn(linkClass, "gap-1.5")}>
             Inbox

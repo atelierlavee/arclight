@@ -43,6 +43,9 @@ export function StarRating({
         queryClient.setQueryData<MediaItemDetail>(qk.mediaItem.detail(itemId), {
           ...previous,
           rating: next,
+          // On a video five stars is the heart, and the server keeps them in
+          // step; the heart beside the stars moves with them, not a beat later.
+          ...(previous.itemType === "video" ? { isFavorite: next === 5 } : {}),
         });
       }
       return { previous };

@@ -5,8 +5,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { profileSinEvents } from "../db/schema.js";
 import { getProfileSetting, setProfileSetting } from "./profileSettings.js";
-import { itemNotHidden } from "./profileState.js";
-import { visibleItemsSql } from "./visibility.js";
+import { notDecoy, visibleItemsSql } from "./visibility.js";
 import { getAchievements } from "../api/achievements.js";
 
 /**
@@ -23,9 +22,8 @@ import { getAchievements } from "../api/achievements.js";
  * today's row grows during the day; everything else is insert-once, so an
  * award can never be paid twice.
  *
- * Vault items earn nothing, the same rule quests and Stats follow: sin from a
- * hidden video would show up as a jump nobody could explain. A decoy profile
- * earns nothing because itemNotHidden is false for every item on one.
+ * A decoy profile earns nothing, the same rule quests and Stats follow:
+ * notDecoy is false for every item on one.
  */
 
 // --- rules -----------------------------------------------------------------
@@ -140,7 +138,7 @@ export function rankIndexFor(sin: number): number {
 // --- stored state ----------------------------------------------------------
 
 export type SinState = {
-  /** Rated + tiered + noted videos at the last sync; curating is paid on the increase. */
+  /** Rated + noted videos at the last sync; curating is paid on the increase. */
   curateSeen?: number;
   /** Highest rank index reached. Ranks never drop, even if sin is recalculated down. */
   peakRank: number;
@@ -241,13 +239,11 @@ function weekOf(at: Date): string {
   return start.toISOString().slice(0, 10);
 }
 
-const notHidden = (profile: number) => itemNotHidden(profile, sql.raw("mi.id"));
-
 async function watchAwards(profile: number): Promise<Award[]> {
   const data = await rows<{ d: string; s: string }>(sql`
     select to_char(wl.hour at time zone 'UTC', 'YYYY-MM-DD') as d, sum(wl.seconds) as s
     from watch_log wl join media_items mi on mi.id = wl.media_item_id
-    where wl.profile_id = ${profile} and ${notHidden(profile)}
+    where wl.profile_id = ${profile} and ${notDecoy(profile)}
     group by 1
   `);
   return data.map((r) => ({
@@ -265,7 +261,7 @@ async function finishAwards(profile: number): Promise<Award[]> {
   const data = await rows<{ id: number; at: string }>(sql`
     select ps.media_item_id as id, to_char(ps.completed_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
     from playback_states ps join media_items mi on mi.id = ps.media_item_id
-    where ps.profile_id = ${profile} and ps.completed_at is not null and ${notHidden(profile)}
+    where ps.profile_id = ${profile} and ps.completed_at is not null and ${notDecoy(profile)}
   `);
   return data.map((r) => ({ kind: "finish", ref: `${r.id}:${day(r.at)}`, points: SIN.finish, at: new Date(r.at) }));
 }
@@ -276,13 +272,13 @@ async function discoverAwards(profile: number): Promise<Award[]> {
     from watch_log wl
     join media_items mi on mi.id = wl.media_item_id
     join media_item_performers mip on mip.media_item_id = wl.media_item_id
-    where wl.profile_id = ${profile} and ${notHidden(profile)}
+    where wl.profile_id = ${profile} and ${notDecoy(profile)}
     group by mip.performer_id
   `);
   const studios = await rows<{ id: number; at: string }>(sql`
     select mi.studio_id as id, ${utc(sql`min(wl.hour)`)} as at
     from watch_log wl join media_items mi on mi.id = wl.media_item_id
-    where wl.profile_id = ${profile} and mi.studio_id is not null and ${notHidden(profile)}
+    where wl.profile_id = ${profile} and mi.studio_id is not null and ${notDecoy(profile)}
     group by mi.studio_id
   `);
   return [
@@ -369,7 +365,7 @@ async function fireAwards(profile: number): Promise<Award[]> {
   const data = await rows<{ d: string; n: string }>(sql`
     select to_char(fm.created_at at time zone 'UTC', 'YYYY-MM-DD') as d, count(*) as n
     from fire_marks fm join media_items mi on mi.id = fm.media_item_id
-    where fm.profile_id = ${profile} and ${notHidden(profile)}
+    where fm.profile_id = ${profile} and ${notDecoy(profile)}
     group by 1
   `);
   return data.map((r) => ({
@@ -385,17 +381,16 @@ async function curatedCount(profile: number): Promise<number> {
   const [row] = await rows<{ n: string }>(sql`
     select
       count(*) filter (where pis.rating is not null) +
-      count(*) filter (where pis.tier is not null) +
       count(*) filter (where pis.note is not null) as n
     from profile_item_state pis
     join media_items mi on mi.id = pis.media_item_id
-    where pis.profile_id = ${profile} and ${visible} and ${notHidden(profile)}
+    where pis.profile_id = ${profile} and ${visible} and ${notDecoy(profile)}
   `);
   return Number(row?.n ?? 0);
 }
 
 /**
- * Ratings, tiers and notes carry no time, so they are paid on the increase
+ * Ratings and notes carry no time, so they are paid on the increase
  * since the last sync, up to the daily cap. The first sync pays for what was
  * already there in one go: the past is credited, not capped.
  */
@@ -448,7 +443,7 @@ async function scalar(query: SQL): Promise<number> {
 /** Watched for five minutes or more this season, as a subquery of item ids. */
 const watchedInSeason = (profile: number, season: Season) => sql`(
   select wl.media_item_id from watch_log wl join media_items mi on mi.id = wl.media_item_id
-  where wl.profile_id = ${profile} and ${inSeason(sql`wl.hour`, season)} and ${notHidden(profile)}
+  where wl.profile_id = ${profile} and ${inSeason(sql`wl.hour`, season)} and ${notDecoy(profile)}
   group by wl.media_item_id having sum(wl.seconds) >= 300
 )`;
 
@@ -475,7 +470,7 @@ export const CHALLENGES: ChallengeDef[] = [
           select count(*) as n from playback_states ps
           join media_items mi on mi.id = ps.media_item_id
           join media_item_performers mip on mip.media_item_id = ps.media_item_id
-          where ps.profile_id = ${profile} and ${inSeason(sql`ps.completed_at`, season)} and ${notHidden(profile)}
+          where ps.profile_id = ${profile} and ${inSeason(sql`ps.completed_at`, season)} and ${notDecoy(profile)}
           group by mip.performer_id
         ) per_performer
       `),
@@ -515,7 +510,7 @@ export const CHALLENGES: ChallengeDef[] = [
     progress: (profile, season) =>
       scalar(sql`
         select count(*) as n from fire_marks fm join media_items mi on mi.id = fm.media_item_id
-        where fm.profile_id = ${profile} and ${inSeason(sql`fm.created_at`, season)} and ${notHidden(profile)}
+        where fm.profile_id = ${profile} and ${inSeason(sql`fm.created_at`, season)} and ${notDecoy(profile)}
       `),
   },
 ];

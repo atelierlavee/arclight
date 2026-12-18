@@ -27,7 +27,7 @@ const node = (id: number, extra: Partial<NetworkNode> = {}) =>
     name: `P${id}`,
     hasImage: false,
     hasBanner: false,
-    isFavorite: false,
+    isFollowed: false,
     videoCount: 1,
     representativeItemId: null,
     imagePositionX: 50,

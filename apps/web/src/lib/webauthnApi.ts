@@ -12,7 +12,7 @@ import { throwIfNotOk } from "./privacyLock";
  * prompt was cancelled or no finger matched.
  */
 type DesktopBridge = {
-  touchId(purpose: "register" | "privacy" | "vault" | "login", challenge: string): Promise<string | null>;
+  touchId(purpose: "register" | "privacy" | "login", challenge: string): Promise<string | null>;
 };
 
 declare global {
@@ -62,8 +62,8 @@ async function post(url: string, body?: unknown): Promise<unknown> {
 export async function registerPasskey(
   label: string,
   /**
-   * Required by the server: a passkey unlocks discreet mode and the vault on
-   * its own, so enrolling one has to prove more than an open session.
+   * Required by the server: a passkey unlocks discreet mode on its own, so
+   * enrolling one has to prove more than an open session.
    */
   proof: string | Proof | null,
 ): Promise<void> {
@@ -105,8 +105,12 @@ export async function registerPasskey(
   await post("/api/webauthn/register", { response, label });
 }
 
-/** Resolves true when the fingerprint checked out; false when it was declined. */
-export async function authenticatePasskey(purpose: "privacy" | "vault" = "privacy"): Promise<boolean> {
+/**
+ * Unlocks discreet mode with a passkey (Touch ID in the Mac app). Resolves
+ * true when the fingerprint checked out; false when it was declined.
+ */
+export async function authenticatePasskey(): Promise<boolean> {
+  const purpose = "privacy";
   const bridge = desktop();
   if (bridge) {
     const { challenge } = (await post("/api/webauthn/desktop/auth/options", { purpose })) as {
@@ -130,15 +134,6 @@ export async function authenticatePasskey(purpose: "privacy" | "vault" = "privac
   }
   await post("/api/webauthn/auth", { response, purpose });
   return true;
-}
-
-export async function unlockVaultWithPasskey(): Promise<void> {
-  if (!desktop() && (!window.isSecureContext || !window.PublicKeyCredential)) {
-    throw new Error("Passkey unlock needs a supported browser on localhost or HTTPS.");
-  }
-  if (!(await authenticatePasskey("vault"))) {
-    throw new Error("Passkey unlock did not complete. Try again or use your PIN.");
-  }
 }
 
 export async function loginWithPasskey(): Promise<void> {

@@ -26,7 +26,7 @@ import { qk } from "@/lib/queryKeys";
 import { openWatchPage } from "@/lib/appEvents";
 import { endLeanBack } from "@/lib/leanBack";
 import { useQueue } from "@/lib/queue";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 import { cn, formatDuration } from "@/lib/utils";
 
 const routeApi = getRouteApi("/series/$seriesId");

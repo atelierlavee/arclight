@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   Keyboard,
-  Crown,
   EyeOff,
   Fingerprint,
   FolderOpen,
@@ -121,20 +120,10 @@ const CHAPTERS: Chapter[] = [
     view: FeedView,
   },
   {
-    key: "tiers",
-    label: "Tiers",
-    light: ["#f97316", "#7c3aed"],
-    kicker: "05 / Your favourites",
-    title: ["Confess your favourites.", "Rank your desires."],
-    body: "Not every favourite is created equal. Put your obsessions in order and celebrate the scenes that stay on your mind.",
-    callouts: [{ icon: Crown, text: "Drag to rank" }, { icon: Sparkles, text: "Suggestions from your taste" }],
-    view: TiersView,
-  },
-  {
     key: "private",
     label: "Private",
     light: ["#5b21b6", "#ec4899"],
-    kicker: "06 / Behind closed doors",
+    kicker: "05 / Behind closed doors",
     title: ["Some pleasures are better", "kept private."],
     body: "Keep certain favourites behind closed doors, away from curious eyes. What you enjoy is your business. Nobody else's.",
     callouts: [{ icon: EyeOff, text: "Blur in one click" }, { icon: Lock, text: "Nothing leaves your server" }],
@@ -888,36 +877,6 @@ function FeedView({ stills }: { stills: string[] }) {
                     <span className="rounded-full bg-[#ff2d95]/15 px-2 py-0.5 text-[9px] font-semibold text-[#ff8cc6]">New</span>
                   </div>
                 );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TiersView({ stills }: { stills: string[] }) {
-  const tiers = [
-    ["S", "#ff2d95", 4],
-    ["A", "#b026ff", 5],
-    ["B", "#2d6bff", 3],
-    ["C", "#f97316", 2],
-  ] as const;
-  let seed = 80;
-  return (
-    <div>
-      <ViewBar current="Home" />
-      <div className="space-y-2 p-4">
-        {tiers.map(([tier, color, n]) => (
-          <div key={tier} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-2">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg text-lg font-black" style={{ background: color }}>
-              {tier}
-            </span>
-            <div className="flex gap-2">
-              {Array.from({ length: n }, () => {
-                const s = seed++;
-                return <Cover key={s} seed={s} stills={stills} className="size-10 rounded-full ring-2 ring-white/10" />;
               })}
             </div>
           </div>

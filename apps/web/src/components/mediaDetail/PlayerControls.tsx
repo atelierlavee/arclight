@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
-  Bookmark as BookmarkIcon,
   Cast,
   Captions,
   ChevronRight,
@@ -46,7 +45,6 @@ export function PlayerControls({
   onApplyRate,
   onToggleSkipOptions,
   onApplySkipSeconds,
-  onBookmark,
   onFire,
   oCount,
   onCountO,
@@ -78,7 +76,6 @@ export function PlayerControls({
   onApplyRate: (rate: number) => void;
   onToggleSkipOptions: () => void;
   onApplySkipSeconds: (seconds: number) => void;
-  onBookmark: () => void;
   /** The fire button; the control is left out when not given. */
   onFire?: () => void;
   /** The current profile's count for this item. */
@@ -190,15 +187,6 @@ export function PlayerControls({
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={onBookmark}
-        aria-label="Bookmark this moment"
-        title="Bookmark this moment (b)"
-        className="flex size-9 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-colors hover:bg-black/80"
-      >
-        <BookmarkIcon className="size-4" />
-      </button>
       {onFire && (
         <button
           type="button"

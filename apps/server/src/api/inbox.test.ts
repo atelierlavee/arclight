@@ -78,8 +78,8 @@ describe("GET /api/inbox/count", () => {
     expect(res.json().count).toBe(1);
   });
 
-  it("excludes hidden items", async () => {
-    await makeItem(libraryId, { triagedAt: null, hiddenAt: new Date() });
+  it("excludes missing items", async () => {
+    await makeItem(libraryId, { triagedAt: null, missingSince: new Date() });
     await makeItem(libraryId, { triagedAt: null });
 
     const res = await get("/api/inbox/count");
@@ -300,10 +300,9 @@ describe("POST /api/inbox/untriage", () => {
     expect((await get("/api/inbox/count")).json().count).toBe(0);
   });
 
-  it("leaves photos and hidden videos alone", async () => {
+  it("leaves photos alone", async () => {
     const photo = await makePhoto(libraryId);
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
-    const res = await post("/api/inbox/untriage", { ids: [photo, hidden] });
+    const res = await post("/api/inbox/untriage", { ids: [photo] });
     expect(res.json().count).toBe(0);
   });
 

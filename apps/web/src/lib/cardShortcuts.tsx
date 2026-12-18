@@ -141,21 +141,23 @@ export function CardShortcutProvider({
   const toggleFavourite = useCallback(
     (card: EngagedCard) => {
       void runUndoable({
-        message: (wasFavourite) =>
-          wasFavourite ? "Removed from Favourites" : "Added to Favourites",
+        message: (was) =>
+          was.isFavorite ? "Removed from Favourites" : "Added to Favourites",
         description: card.title,
         apply: async () => {
           const res = await fetch(`/api/media-items/${card.id}`);
           if (!res.ok) throw new Error("Could not read that item");
-          const { isFavorite } = (await res.json()) as MediaItemDetail;
+          const { isFavorite, rating } = (await res.json()) as MediaItemDetail;
           await updateItem(card.id, { isFavorite: !isFavorite });
           // Only once the direction is known: un-favouriting something is
           // not "recently favourited", and recording it up front put every
           // removal into that row.
           if (!isFavorite) recordRecent("favourited", card);
-          return isFavorite;
+          // The rating too: on a video a heart is five stars, so the undo
+          // has to put the old stars back, not just the heart.
+          return { isFavorite, rating };
         },
-        revert: (was) => updateItem(card.id, { isFavorite: was }),
+        revert: (was) => updateItem(card.id, was),
         onSettled: () => refresh(card.id),
       });
     },

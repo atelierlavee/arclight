@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { loginWithPasskey, registerPasskey, unlockVaultWithPasskey } from "./webauthnApi";
+import { authenticatePasskey, loginWithPasskey, registerPasskey } from "./webauthnApi";
 
 vi.mock("@simplewebauthn/browser", () => ({
   startRegistration: vi.fn(),
@@ -63,32 +63,28 @@ describe("loginWithPasskey", () => {
   });
 });
 
-describe("unlockVaultWithPasskey", () => {
-  it("requests and submits a vault-scoped assertion", async () => {
-    vi.stubGlobal("isSecureContext", true);
-    vi.stubGlobal("PublicKeyCredential", class {});
+describe("authenticatePasskey", () => {
+  it("requests and submits a privacy-scoped assertion", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true, json: async () => ({ challenge: "vault-challenge" }),
+      ok: true, json: async () => ({ challenge: "privacy-challenge" }),
     }));
     const response = { id: "passkey-id" } as Awaited<ReturnType<typeof startAuthentication>>;
     vi.mocked(startAuthentication).mockResolvedValue(response);
-    await unlockVaultWithPasskey();
+    expect(await authenticatePasskey()).toBe(true);
     expect(fetch).toHaveBeenNthCalledWith(1, "/api/webauthn/auth/options", expect.objectContaining({
-      body: JSON.stringify({ purpose: "vault" }),
+      body: JSON.stringify({ purpose: "privacy" }),
     }));
     expect(fetch).toHaveBeenNthCalledWith(2, "/api/webauthn/auth", expect.objectContaining({
-      body: JSON.stringify({ response, purpose: "vault" }),
+      body: JSON.stringify({ response, purpose: "privacy" }),
     }));
   });
 
-  it("reports cancellation and does not submit an assertion", async () => {
-    vi.stubGlobal("isSecureContext", true);
-    vi.stubGlobal("PublicKeyCredential", class {});
+  it("resolves false on cancellation and does not submit an assertion", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
-      ok: true, json: async () => ({ challenge: "vault-challenge" }),
+      ok: true, json: async () => ({ challenge: "privacy-challenge" }),
     }));
     vi.mocked(startAuthentication).mockRejectedValue(new DOMException("Cancelled", "NotAllowedError"));
-    await expect(unlockVaultWithPasskey()).rejects.toThrow("Try again or use your PIN");
+    expect(await authenticatePasskey()).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -47,12 +47,10 @@ describe("private notes on items", () => {
     expect((await call("GET", `/api/media-items/${id}`, undefined, guest.cookie)).json().note).toBeNull();
   });
 
-  it("refuses bad bodies, notes past the limit, and vault items", async () => {
+  it("refuses bad bodies, notes past the limit, and unknown items", async () => {
     const id = await makeItem(libraryId);
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
     expect((await call("PUT", `/api/media-items/${id}/note`, { note: 5 })).statusCode).toBe(400);
     expect((await call("PUT", `/api/media-items/${id}/note`, { note: "x".repeat(10_001) })).statusCode).toBe(400);
-    expect((await call("PUT", `/api/media-items/${hidden}/note`, { note: "hi" })).statusCode).toBe(404);
     expect((await call("PUT", "/api/media-items/999999/note", { note: "hi" })).statusCode).toBe(404);
   });
 });

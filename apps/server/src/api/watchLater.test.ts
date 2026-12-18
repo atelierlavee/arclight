@@ -59,11 +59,9 @@ describe("Watch Later", () => {
     expect(await saved()).toEqual([]);
   });
 
-  it("refuses bad bodies, unknown items and vault items", async () => {
+  it("refuses bad bodies and unknown items", async () => {
     const id = await makeItem(libraryId);
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
     expect((await call("PUT", `/api/media-items/${id}/watch-later`, { watchLater: "yes" })).statusCode).toBe(400);
     expect((await call("PUT", "/api/media-items/999999/watch-later", { watchLater: true })).statusCode).toBe(404);
-    expect((await call("PUT", `/api/media-items/${hidden}/watch-later`, { watchLater: true })).statusCode).toBe(404);
   });
 });

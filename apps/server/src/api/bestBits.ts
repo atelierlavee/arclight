@@ -7,7 +7,7 @@ import { db } from "../db/client.js";
 import { fireMarks, mediaItemMarkers, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
 import { profileId } from "../auth/profileContext.js";
 import { visibleItems } from "../library/visibility.js";
-import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
+import { itemRating } from "../library/profileState.js";
 
 /**
  * Best bits: the parts of videos worth watching again, as clips for the
@@ -19,10 +19,11 @@ import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
  * - for videos with fire marks and no favourite chapter, the stretch where
  *   the marks crowd closest — the fire button is the most direct "this one"
  *   there is, so it outranks anything inferred from replays;
- * - for favourite or 4–5-star videos with neither, the stretch replayed
- *   most, from the "most watched" heatmap.
+ * - for 4–5-star videos with neither, the stretch replayed most, from the
+ *   "most watched" heatmap. A heart on a video is five stars, so this takes
+ *   in every favourite too.
  *
- * Vault items are left out like everywhere else. Which videos the page is
+ * Only visible videos count, like everywhere else. Which videos the page is
  * about (a studio, a performer) is the page's to narrow down: it already has
  * that list.
  */
@@ -194,7 +195,7 @@ export async function bestBitsRoutes(app: FastifyInstance): Promise<void> {
       .where(
         and(
           visibleItems(profile),
-          sql`(${itemFavoriteFilter(profile, mediaItems.id)} or coalesce(${itemRating(profile, mediaItems.id)}, 0) >= 4)`,
+          sql`coalesce(${itemRating(profile, mediaItems.id)}, 0) >= 4`,
           covered.length ? sql`${mediaItems.id} not in (${sql.join(covered.map((id) => sql`${id}`), sql`, `)})` : undefined,
         ),
       )

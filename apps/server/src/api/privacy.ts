@@ -5,7 +5,6 @@ import type { FastifyInstance } from "fastify";
 import { serialized } from "../auth/serialize.js";
 import { hashPassword, MIN_PASSWORD_LENGTH, verifyPassword } from "../auth/passwords.js";
 import { lock as lockPrivacy, markUnlocked } from "../auth/privacyUnlock.js";
-import { lockVault } from "../auth/vaultUnlock.js";
 import { profileId, unlockKey } from "../auth/profileContext.js";
 import { proveProfile } from "../auth/profileProof.js";
 import { sweeper } from "../auth/sweep.js";
@@ -92,8 +91,8 @@ export async function privacyRoutes(app: FastifyInstance): Promise<void> {
         return failure;
       }
 
-      // Only the owner's changes reach the activity log, as with the vault:
-      // it is library-wide and the owner reads it.
+      // Only the owner's changes reach the activity log: it is library-wide
+      // and the owner reads it.
       const log = request.profile?.isOwner ? logActivity : async () => {};
       const had = (await getPrivacyHash(profile)) !== null;
 
@@ -115,19 +114,18 @@ export async function privacyRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  /** Checks the password and, if it's right, releases the session's lock. */
-  // Locks everything this session has unlocked for its profile: the privacy
-  // gate and the vault. What the panic key and auto-lock call, so a locked
-  // screen also means a locked server.
+  // Locks the privacy gate this session has unlocked for its profile. What
+  // the panic key and auto-lock call, so a locked screen also means a locked
+  // server.
   app.post("/api/privacy/lock", async (request) => {
     const key = unlockKey(request);
     if (key) {
       lockPrivacy(key);
-      lockVault(key);
     }
     return { ok: true };
   });
 
+  /** Checks the password and, if it's right, releases the session's lock. */
   app.post<{ Body: { password?: string } }>("/api/privacy/unlock", async (request, reply) => serialized("privacy", async () => {
     if (!request.user) {
       reply.code(401);

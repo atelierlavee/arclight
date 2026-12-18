@@ -195,7 +195,7 @@ export async function performerMoments(profileId: number, today: string): Promis
 /**
  * Photo sets that arrived in the last week with a video this profile can
  * see. An album without a visible video is left out: its photos would point
- * at a vaulted scene.
+ * at a scene the library does not show.
  */
 export async function albumMoments(profileId: number, now = new Date()): Promise<Moment[]> {
   const since = new Date(now.getTime() - ALBUM_DAYS * 86_400_000);

@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Eye,
   EyeOff,
-  EyeClosed,
   Clock,
   Heart,
   ListPlus,
@@ -20,15 +19,14 @@ import {
 } from "lucide-react";
 import type { ContextMenuEntry, ContextMenuState } from "@/components/ContextMenu";
 import type { MediaCardItem } from "@/components/MediaCard";
-import { updateItem, hideItem } from "./mediaItemApi";
+import { updateItem } from "./mediaItemApi";
 import { useAppearance } from "./appearance";
 import { useIsOwner } from "./profile";
 import { useCardShortcuts } from "./cardShortcuts";
 import { useQueue, type QueueItem } from "./queue";
 import { playItem } from "./appEvents";
-import { forgetRecent, recordRecent } from "./recent";
+import { recordRecent } from "./recent";
 import { invalidateItemEverywhere } from "./invalidate";
-import { useToast } from "./toast";
 import { useToggleWatchLater } from "./watchLater";
 import type { TileShape } from "./layout";
 
@@ -135,35 +133,10 @@ export function useTileMenu({
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const { tileShape } = useAppearance();
   const { peek, toggleFavourite, toggleWatched } = useCardShortcuts();
-  const { add, addNext, remove: removeFromQueue } = useQueue();
+  const { add, addNext } = useQueue();
   const setTileShape = useTileShape();
   const isOwner = useIsOwner();
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
   const toggleWatchLater = useToggleWatchLater();
-
-  /**
-   * Hides an item and takes it off every surface that could still show it.
-   *
-   * Not just the server-backed lists: the recent rows, pins and the queue are
-   * this browser's own copies, and a hidden item lingering in "Recently
-   * played" or playing next from the queue would undo the point of hiding it.
-   */
-  async function hide(item: MediaCardItem) {
-    try {
-      await hideItem(item.id, true);
-    } catch (error) {
-      toast({
-        title: "Couldn’t hide that",
-        description: error instanceof Error ? error.message : undefined,
-        variant: "error",
-      });
-      return;
-    }
-    forgetRecent(item.id);
-    removeFromQueue(item.id);
-    invalidateItemEverywhere(queryClient, item.id);
-  }
 
   function openMenu(event: React.MouseEvent, item: MediaCardItem) {
     event.preventDefault();
@@ -253,11 +226,6 @@ export function useTileMenu({
                     },
                   ]
                 : []),
-              {
-                label: "Hide",
-                icon: EyeClosed,
-                onSelect: () => void hide(item),
-              },
             ]),
       ],
     });

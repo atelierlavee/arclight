@@ -2,15 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { isId } from "./mediaItemQueries.js";
-import { and, eq, isNotNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { logActivity } from "../activity/log.js";
 import { privacyLocked } from "../auth/privacyUnlock.js";
 import { isScanRunning } from "../scanner/pipeline.js";
-import { isVaultUnlocked } from "../auth/vaultUnlock.js";
-import { profileId, unlockKey } from "../auth/profileContext.js";
-import { db } from "../db/client.js";
-import { mediaItems, profileItemState } from "../db/schema.js";
 import {
   forgetAllMissingVideos,
   forgetItems,
@@ -26,39 +21,13 @@ import {
  * gone. Scoping the endpoint to those means a stray id cannot delete an item
  * that is sitting on disk perfectly fine, whatever the caller intended.
  */
-/** Drops this profile's vault items from a list, keeping its order. */
-async function withoutHidden<T extends { id: number }>(profile: number, items: T[]): Promise<T[]> {
-  if (items.length === 0) return items;
-  const hidden = await db
-    .select({ id: mediaItems.id })
-    .from(profileItemState)
-    .innerJoin(mediaItems, eq(mediaItems.id, profileItemState.mediaItemId))
-    // Every hidden missing item rather than "these ids": the list can be
-    // long, and one bound parameter per id is a limit waiting to be hit.
-    .where(
-      and(
-        eq(profileItemState.profileId, profile),
-        isNotNull(profileItemState.hiddenAt),
-        isNotNull(mediaItems.missingSince),
-      ),
-    );
-  if (hidden.length === 0) return items;
-  const hiddenIds = new Set(hidden.map((row) => row.id));
-  return items.filter((item) => !hiddenIds.has(item.id));
-}
-
 export async function missingRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/missing", async (request, reply) => {
     if (await privacyLocked(request, reply)) return reply;
     // Gated on the privacy credential, enforced here and not just in the UI:
     // a page that asks first protects nothing while the endpoint is one
-    // request away. A hidden video whose file has gone is still a vault item,
-    // so it stays out of this list unless this session has the vault open.
-    const all = await listMissingVideos();
-    const items = isVaultUnlocked(unlockKey(request))
-      ? all
-      : await withoutHidden(profileId(request), all);
-    return { items };
+    // request away.
+    return { items: await listMissingVideos() };
   });
 
   app.post<{ Body: { ids?: unknown } }>(

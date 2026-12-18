@@ -4,11 +4,9 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Archive,
-  Bookmark,
   Database,
   Droplets,
   Eye,
-  EyeOff,
   FileEdit,
   FilePlus2,
   FolderHeart,
@@ -17,7 +15,6 @@ import {
   Inbox,
   KeyRound,
   Library,
-  Lock,
   Settings,
   Shield,
   StickyNote,
@@ -52,8 +49,6 @@ const TYPE_CONFIG: Record<
   edit: { icon: FileEdit, label: "Edited", color: "text-amber-400" },
   tag: { icon: Tag, label: "Tags", color: "text-purple-400" },
   performer: { icon: User, label: "Performers", color: "text-pink-400" },
-  hide: { icon: EyeOff, label: "Hidden", color: "text-muted-foreground" },
-  vault: { icon: Lock, label: "Vault", color: "text-rose-400" },
   scan: { icon: FolderSync, label: "Scans", color: "text-cyan-400" },
   backup: { icon: Archive, label: "Backups", color: "text-orange-400" },
   library: { icon: Database, label: "Library", color: "text-teal-400" },
@@ -66,7 +61,6 @@ const TYPE_CONFIG: Record<
     color: "text-indigo-400",
   },
   o: { icon: Droplets, label: "O", color: "text-sky-400" },
-  bookmark: { icon: Bookmark, label: "Bookmark", color: "text-blue-400" },
   note: { icon: StickyNote, label: "Note", color: "text-yellow-400" },
   inbox: { icon: Inbox, label: "Inbox", color: "text-emerald-400" },
   follow: { icon: Heart, label: "Following", color: "text-pink-400" },
@@ -79,14 +73,14 @@ const TYPE_CONFIG: Record<
 /** The filters are groups of event types, sent comma-separated. */
 const FILTER_TABS = [
   { key: undefined as string | undefined, label: "All" },
-  { key: "watch,o,bookmark,note", label: "Watching" },
+  { key: "watch,o,note", label: "Watching" },
   { key: "add", label: "Added" },
   {
-    key: "edit,tag,performer,hide,metadata,collection,inbox,follow",
+    key: "edit,tag,performer,metadata,collection,inbox,follow",
     label: "Edits",
   },
   { key: "scan,library,cache,backup", label: "Library" },
-  { key: "account,privacy,vault,profile", label: "Security" },
+  { key: "account,privacy,profile", label: "Security" },
   { key: "settings,achievement", label: "Settings" },
 ];
 
@@ -152,6 +146,9 @@ function splitMessage(message: string): { title: string; detail: string } {
   return { title: match[1], detail: match[2].replace(/^\s*:?\s*/, "") };
 }
 
+// Types no longer logged ("hide" and "vault", from the removed vault, and
+// "bookmark", from the removed bookmarks) still sit in old rows; they fall
+// through to the plain look below.
 function kindOf(type: string) {
   return (
     TYPE_CONFIG[type] ?? {
@@ -209,13 +206,11 @@ const EDIT_TYPES = new Set([
   "edit",
   "tag",
   "performer",
-  "hide",
   "metadata",
   "collection",
   "inbox",
   "follow",
   "note",
-  "bookmark",
 ]);
 
 /** The page's title, at the size every other page uses. */

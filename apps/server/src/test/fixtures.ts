@@ -55,15 +55,15 @@ async function typeId(name: string): Promise<number> {
 }
 
 /** Per-profile state a test can give an item at creation (the owner's). */
-type ItemState = { isFavorite?: boolean; rating?: number | null; hiddenAt?: Date | null };
+type ItemState = { isFavorite?: boolean; rating?: number | null };
 
 export async function makeItem(
   libraryId: number,
   overrides: Partial<typeof mediaItems.$inferInsert> & ItemState = {}
 ): Promise<number> {
-  // Favourite, rating and hidden moved to profile_item_state; accepted here
+  // Favourite and rating moved to profile_item_state; accepted here
   // still so a test reads as before, and written for the owner profile.
-  const { isFavorite, rating, hiddenAt, ...columns } = overrides;
+  const { isFavorite, rating, ...columns } = overrides;
   const [item] = await db
     .insert(mediaItems)
     .values({
@@ -80,7 +80,6 @@ export async function makeItem(
   const state: ItemState = {};
   if (isFavorite !== undefined) state.isFavorite = isFavorite;
   if (rating !== undefined) state.rating = rating;
-  if (hiddenAt !== undefined) state.hiddenAt = hiddenAt;
   if (Object.keys(state).length > 0) await setItemStateFor(item.id, state);
   return item.id;
 }
@@ -143,13 +142,13 @@ export async function makeStudio(name: string): Promise<number> {
 }
 
 /**
- * Favourite / rating / hidden for one item, as one profile — the owner's by
+ * Favourite / rating for one item, as one profile — the owner's by
  * default (the profile `signIn()` acts as). These used to be columns on
  * media_items and were set through `makeItem` overrides.
  */
 export async function setItemStateFor(
   mediaItemId: number,
-  state: { isFavorite?: boolean; rating?: number | null; hiddenAt?: Date | null },
+  state: { isFavorite?: boolean; rating?: number | null },
   profileId?: number,
 ): Promise<void> {
   const pid = profileId ?? (await ownerProfileId());
@@ -159,14 +158,15 @@ export async function setItemStateFor(
     .onConflictDoUpdate({ target: [profileItemState.profileId, profileItemState.mediaItemId], set: state });
 }
 
-export async function setPerformerFavoriteFor(performerId: number, isFavorite: boolean, profileId?: number) {
+export async function setPerformerFollowedFor(performerId: number, followed: boolean, profileId?: number) {
   const pid = profileId ?? (await ownerProfileId());
+  const followedAt = followed ? new Date() : null;
   await db
     .insert(profilePerformerState)
-    .values({ profileId: pid, performerId, isFavorite })
+    .values({ profileId: pid, performerId, followedAt })
     .onConflictDoUpdate({
       target: [profilePerformerState.profileId, profilePerformerState.performerId],
-      set: { isFavorite },
+      set: { followedAt },
     });
 }
 

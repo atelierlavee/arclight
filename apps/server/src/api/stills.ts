@@ -28,9 +28,8 @@ const PAGE_SIZE = 60;
  * are one thing, so whoever is in the scene is in the stills.
  *
  * Both go through visibleItems for the photos *and*, for the performer wall,
- * for the video whose cast is borrowed: a vault video must not lend its cast
- * to its stills while the vault is locked, or the wall would say who is in
- * a hidden scene.
+ * for the video whose cast is borrowed: a video the library does not show
+ * (still in the inbox, file gone) must not lend its cast to its stills.
  */
 export async function stillsRoutes(app: FastifyInstance): Promise<void> {
   const photoColumns = (profile: number) => ({

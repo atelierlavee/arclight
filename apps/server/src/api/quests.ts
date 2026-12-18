@@ -7,8 +7,7 @@ import { db } from "../db/client.js";
 import { serialized } from "../auth/serialize.js";
 import { profileId } from "../auth/profileContext.js";
 import { getProfileSetting, setProfileSetting } from "../library/profileSettings.js";
-import { visibleItemsSql } from "../library/visibility.js";
-import { itemNotHidden } from "../library/profileState.js";
+import { notDecoy, visibleItemsSql } from "../library/visibility.js";
 import { creditQuests } from "../library/sin.js";
 
 /**
@@ -20,12 +19,12 @@ import { creditQuests } from "../library/sin.js";
  * the history it already keeps, and remembers when each was done.
  *
  * Progress comes only from things that carry a time — the watch log, finish
- * times, bookmarks, chapter favourites, follows. Ratings, tiers and notes do
+ * times, chapter favourites, follows. Ratings and notes do
  * not, so those quests count against a baseline taken when the week's quests
  * were first drawn: "rate five" means five more rated than on Monday.
  *
- * Vault items count for nothing and are never suggested, the same rule as
- * the Stats page: history about a hidden video would point straight at it.
+ * A decoy profile's history counts for nothing, the same rule as the Stats
+ * page (notDecoy), so its quests stay as empty as its library.
  */
 
 const QUESTS_KEY = "quests";
@@ -38,7 +37,7 @@ const MAX_HISTORY = 104;
 
 type Group = "watch" | "curate" | "moments";
 
-type Counts = { rated: number; tiered: number; noted: number };
+type Counts = { rated: number; noted: number };
 
 type Ctx = {
   profile: number;
@@ -103,9 +102,6 @@ function watchedThisWeek(ctx: Ctx): SQL {
   )`;
 }
 
-/** Not hidden from this profile, for history queries against alias `mi`. */
-const notHidden = (ctx: Ctx) => itemNotHidden(ctx.profile, sql.raw("mi.id"));
-
 /** No watch time logged before this week on any video of the item's studio. */
 const studioUnseen = (ctx: Ctx) => sql`not exists (
   select 1 from watch_log wl2 join media_items mi2 on mi2.id = wl2.media_item_id
@@ -137,21 +133,20 @@ const throwback = (ctx: Ctx) => {
 
 async function currentCounts(profile: number): Promise<Counts> {
   const visible = visibleItemsSql("mi", profile);
-  const result = await db.execute<{ rated: string; tiered: string; noted: string }>(sql`
+  const result = await db.execute<{ rated: string; noted: string }>(sql`
     select
       count(*) filter (where pis.rating is not null) as rated,
-      count(*) filter (where pis.tier is not null) as tiered,
       count(*) filter (where pis.note is not null) as noted
     from profile_item_state pis
     join media_items mi on mi.id = pis.media_item_id
     where pis.profile_id = ${profile} and ${visible} and ${isVideo}
   `);
   const row = result.rows[0];
-  return { rated: Number(row?.rated ?? 0), tiered: Number(row?.tiered ?? 0), noted: Number(row?.noted ?? 0) };
+  return { rated: Number(row?.rated ?? 0), noted: Number(row?.noted ?? 0) };
 }
 
 /** Visible videos with no per-profile value in a column, for baseline quests' eligibility. */
-async function visibleWithout(ctx: Ctx, column: "rating" | "tier" | "note"): Promise<number> {
+async function visibleWithout(ctx: Ctx, column: "rating" | "note"): Promise<number> {
   return count(sql`
     select count(*) as n from media_items mi
     left join profile_item_state pis on pis.media_item_id = mi.id and pis.profile_id = ${ctx.profile}
@@ -179,7 +174,7 @@ export const QUESTS: QuestDef[] = [
         select count(*) as n from playback_states ps
         join media_items mi on mi.id = ps.media_item_id
         where ps.profile_id = ${ctx.profile} and ps.completed_at >= ${ctx.start.toISOString()} and ps.completed_at < ${ctx.end.toISOString()}
-          and ${notHidden(ctx)}
+          and ${notDecoy(ctx.profile)}
       `),
   },
   {
@@ -193,7 +188,7 @@ export const QUESTS: QuestDef[] = [
     progress: (ctx) =>
       count(sql`
         select count(distinct mi.studio_id) as n from media_items mi
-        where mi.id in ${watchedThisWeek(ctx)} and mi.studio_id is not null and ${notHidden(ctx)} and ${studioUnseen(ctx)}
+        where mi.id in ${watchedThisWeek(ctx)} and mi.studio_id is not null and ${notDecoy(ctx.profile)} and ${studioUnseen(ctx)}
       `),
     suggest: (ctx) => suggestWhere(ctx, sql`mi.studio_id is not null and ${studioUnseen(ctx)}`),
   },
@@ -208,7 +203,7 @@ export const QUESTS: QuestDef[] = [
     progress: (ctx) =>
       count(sql`
         select count(*) as n from media_items mi
-        where mi.id in ${watchedThisWeek(ctx)} and ${notHidden(ctx)} and ${performerUnseen(ctx)}
+        where mi.id in ${watchedThisWeek(ctx)} and ${notDecoy(ctx.profile)} and ${performerUnseen(ctx)}
       `),
     suggest: (ctx) => suggestWhere(ctx, performerUnseen(ctx)),
   },
@@ -222,7 +217,7 @@ export const QUESTS: QuestDef[] = [
     progress: (ctx) =>
       count(sql`
         select count(*) as n from media_items mi
-        where mi.id in ${watchedThisWeek(ctx)} and ${notHidden(ctx)} and ${deepCut(ctx)}
+        where mi.id in ${watchedThisWeek(ctx)} and ${notDecoy(ctx.profile)} and ${deepCut(ctx)}
       `),
     suggest: (ctx) => suggestWhere(ctx, deepCut(ctx)),
   },
@@ -236,7 +231,7 @@ export const QUESTS: QuestDef[] = [
     progress: (ctx) =>
       count(sql`
         select count(*) as n from media_items mi
-        where mi.id in ${watchedThisWeek(ctx)} and ${notHidden(ctx)} and ${throwback(ctx)}
+        where mi.id in ${watchedThisWeek(ctx)} and ${notDecoy(ctx.profile)} and ${throwback(ctx)}
       `),
     suggest: (ctx) => suggestWhere(ctx, throwback(ctx)),
   },
@@ -253,7 +248,7 @@ export const QUESTS: QuestDef[] = [
         (await count(sql`
           select coalesce(sum(wl.seconds), 0) as n from watch_log wl
           join media_items mi on mi.id = wl.media_item_id
-          where wl.profile_id = ${ctx.profile} and wl.hour >= ${ctx.start.toISOString()} and wl.hour < ${ctx.end.toISOString()} and ${notHidden(ctx)}
+          where wl.profile_id = ${ctx.profile} and wl.hour >= ${ctx.start.toISOString()} and wl.hour < ${ctx.end.toISOString()} and ${notDecoy(ctx.profile)}
         `)) / 60,
       ),
   },
@@ -271,15 +266,6 @@ export const QUESTS: QuestDef[] = [
         sql`not exists (select 1 from profile_item_state p2 where p2.media_item_id = mi.id and p2.profile_id = ${ctx.profile} and p2.rating is not null)
           and exists (select 1 from playback_states ps where ps.media_item_id = mi.id and ps.profile_id = ${ctx.profile} and ps.completed_at is not null)`,
       ),
-  },
-  {
-    id: "tier-three",
-    group: "curate",
-    title: "Rank them",
-    description: "Place three more videos in your tier list.",
-    goal: 3,
-    eligible: async (ctx) => (await visibleWithout(ctx, "tier")) >= 3,
-    progress: async (ctx) => Math.max(0, (await currentCounts(ctx.profile)).tiered - ctx.baseline.tiered),
   },
   {
     id: "note-two",
@@ -308,20 +294,6 @@ export const QUESTS: QuestDef[] = [
       `)),
   },
   {
-    id: "bookmark-three",
-    group: "moments",
-    title: "Mark the spot",
-    description: "Bookmark three moments.",
-    goal: 3,
-    eligible: anyVideo,
-    progress: (ctx) =>
-      count(sql`
-        select count(*) as n from bookmarks b
-        join media_items mi on mi.id = b.media_item_id
-        where b.profile_id = ${ctx.profile} and b.created_at >= ${ctx.start.toISOString()} and b.created_at < ${ctx.end.toISOString()} and ${notHidden(ctx)}
-      `),
-  },
-  {
     id: "chapter-two",
     group: "moments",
     title: "Best bits",
@@ -337,7 +309,7 @@ export const QUESTS: QuestDef[] = [
       count(sql`
         select count(*) as n from profile_chapter_favorites f
         join media_items mi on mi.id = f.media_item_id
-        where f.profile_id = ${ctx.profile} and f.created_at >= ${ctx.start.toISOString()} and f.created_at < ${ctx.end.toISOString()} and ${notHidden(ctx)}
+        where f.profile_id = ${ctx.profile} and f.created_at >= ${ctx.start.toISOString()} and f.created_at < ${ctx.end.toISOString()} and ${notDecoy(ctx.profile)}
       `),
     suggest: (ctx) => suggestWhere(ctx, sql`exists (select 1 from media_item_markers m where m.media_item_id = mi.id)`),
   },
@@ -430,14 +402,13 @@ function readStored(value: unknown): Stored | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Partial<Stored>;
   if (typeof v.week !== "string" || typeof v.start !== "string" || !Array.isArray(v.picks)) return null;
-  const baseline = v.baseline ?? { rated: 0, tiered: 0, noted: 0 };
+  const baseline = v.baseline ?? { rated: 0, noted: 0 };
   return {
     week: v.week,
     start: v.start,
     picks: v.picks.filter((id): id is string => typeof id === "string" && BY_ID.has(id)),
     baseline: {
       rated: Number(baseline.rated) || 0,
-      tiered: Number(baseline.tiered) || 0,
       noted: Number(baseline.noted) || 0,
     },
     completed:

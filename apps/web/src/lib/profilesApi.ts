@@ -144,15 +144,11 @@ export async function updateProfile(
 }
 
 /**
- * Clears another profile's vault PIN and/or privacy password (owner only),
- * for when that person has forgotten one. Their vault contents stay hidden;
- * they set a new PIN to open it again.
+ * Clears another profile's privacy password (owner only), for when that
+ * person has forgotten it. They set a new one themselves.
  */
-export function resetProfileSecrets(
-  id: number,
-  input: { accountPassword: string; vaultPin?: true; privacyPassword?: true },
-): Promise<void> {
-  return send<void>(`/api/profiles/${id}/reset-secrets`, "POST", input);
+export function resetProfileSecrets(id: number, input: { accountPassword: string }): Promise<void> {
+  return send<void>(`/api/profiles/${id}/reset-secrets`, "POST", { ...input, privacyPassword: true });
 }
 
 export function deleteProfile(id: number): Promise<void> {

@@ -168,15 +168,12 @@ describe("GET /api/media-items/:id/markers", () => {
     expect(calls).toEqual([]);
   });
 
-  it("shows every profile the same markers, and hides a vault item's", async () => {
+  it("shows every profile the same markers", async () => {
     fakeTpdb([mainEvent]);
     const id = await videoAt("Blacked Raw", "2020-02-13");
     await getMarkers(id);
     const guest = await signInOtherProfile("Guest");
     expect((await getMarkers(id, guest.cookie)).json().markers).toHaveLength(2);
-
-    const hidden = await makeItem(libraryId, { hiddenAt: new Date() });
-    expect((await getMarkers(hidden)).statusCode).toBe(404);
   });
 
   it("goes when its video is deleted", async () => {
@@ -225,12 +222,10 @@ describe("favourite chapters", () => {
     expect(await favorites(id)).toEqual(["Blowjob"]);
   });
 
-  it("refuses a start where no chapter is, and a hidden video", async () => {
+  it("refuses a start where no chapter is", async () => {
     fakeTpdb([mainEvent]);
     const id = await videoAt("Blacked Raw", "2020-02-13");
     await getMarkers(id);
     expect((await favorite(id, 12, true)).statusCode).toBe(404);
-    const hidden = await makeItem(libraryId, { title: "Hidden", hiddenAt: new Date() });
-    expect((await favorite(hidden, 519, true)).statusCode).toBe(404);
   });
 });

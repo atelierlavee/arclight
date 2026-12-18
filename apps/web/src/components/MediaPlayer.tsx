@@ -12,7 +12,7 @@ import { Portal } from "./Portal";
 import { RelatedItems } from "./RelatedItems";
 import { useAppearance } from "@/lib/appearance";
 import { fetchItem, thumbnailUrl } from "@/lib/mediaItemApi";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 import { bestPartSeconds } from "@/lib/heatmap";
 import { fireDensity } from "@/lib/fireMarksApi";
 import { cn, formatDuration } from "@/lib/utils";
@@ -148,7 +148,7 @@ export function MediaPlayer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const playerAreaRef = useRef<HTMLDivElement>(null);
 
-  const { bookmarks, markers, scrubSprite, heatmapBuckets, categories, addBookmark, fireMarks, addFireMark } =
+  const { markers, scrubSprite, heatmapBuckets, categories, fireMarks, addFireMark } =
     usePlayerData({ viewingId, item, mode, mini, videoRef });
   const { updateKind, toggleFavorite, saveFraming, toggleWatched, toggleOrganised, countO } =
     useItemActions({
@@ -237,7 +237,7 @@ export function MediaPlayer({
   const { miniPosition, miniWidth, dragHandlers, resizeHandlers } =
     useMiniPlayerFrame(mini, revealPlayerControls);
 
-  /** From the bookmark list: seek if already playing, otherwise start there. */
+  /** From the hot moments list: seek if already playing, otherwise start there. */
   function jumpTo(seconds: number) {
     if (mode === "playing") {
       seekTo(seconds);
@@ -364,7 +364,6 @@ export function MediaPlayer({
     queueOpen: queue.queueOpen,
     setQueueChoice: queue.setQueueChoice,
     onClose,
-    addBookmark,
     addFireMark,
     countO,
     cycleSubtitles: subtitles.cycle,
@@ -479,9 +478,9 @@ export function MediaPlayer({
       canEdit={!isMobile && isOwner}
       onToggleEditing={() => setEditing((e) => !e)}
       categories={categories}
-      bookmarks={bookmarks}
+      fireMarks={fireMarks}
       markers={markers}
-      onJumpToBookmark={jumpTo}
+      onJump={jumpTo}
       kindPending={updateKind.isPending}
       onChangeKind={(kind) => updateKind.mutate(kind)}
       reframing={reframing}
@@ -622,7 +621,7 @@ export function MediaPlayer({
                   duration={item.durationSeconds ?? videoRef.current?.duration ?? 0}
                   currentTime={playback.currentTime}
                   sprite={scrubSprite}
-                  bookmarks={bookmarks}
+                  fireMarks={fireMarks}
                   markers={markers}
                   heatmap={heatmapBuckets}
                   fire={fireDensity(
@@ -709,7 +708,6 @@ export function MediaPlayer({
                 onApplyRate={playback.applyRate}
                 onToggleSkipOptions={() => playback.setShowSkipOptions((v) => !v)}
                 onApplySkipSeconds={playback.applySkipSeconds}
-                onBookmark={addBookmark}
                 onFire={addFireMark}
                 oCount={item.oCount}
                 onCountO={countO}
@@ -823,7 +821,7 @@ export function MediaPlayer({
           itemId={item.id}
           title={item.title}
           durationSeconds={item.durationSeconds}
-          bookmarks={bookmarks}
+          fireMarks={fireMarks}
           heatmapBuckets={heatmapBuckets}
           onPick={(seconds) => {
             setContactSheetOpen(false);

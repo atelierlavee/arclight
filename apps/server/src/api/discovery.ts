@@ -71,8 +71,8 @@ export async function discoveryRoutes(app: FastifyInstance): Promise<void> {
       rows = await base
         .where(
           // Through visibleItems(profile) like the other two sources: spelling the
-          // rule out here is how "recent" came to put vault items on the
-          // homepage hero.
+          // rule out here is how "recent" once put items on the homepage hero
+          // that the rest of the app had left out.
           and(eq(mediaItemTypes.name, "video"), visibleItems(profile))
         )
         .orderBy(desc(mediaItems.createdAt))

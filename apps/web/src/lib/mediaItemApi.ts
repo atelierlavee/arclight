@@ -324,15 +324,6 @@ export async function removeO(id: number): Promise<number> {
   return ((await res.json()) as { oCount: number }).oCount;
 }
 
-export async function hideItem(id: number, hidden: boolean): Promise<void> {
-  const res = await fetch(`/api/media-items/${id}/hidden`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ hidden }),
-  });
-  if (!res.ok) throw new Error(`Failed to update hidden state: ${res.status}`);
-}
-
 export async function reorderCollectionItems(
   collectionId: number,
   orderedIds: number[],

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { pickFrames } from "./contactSheet";
-import type { ScrubSprite } from "./bookmarkApi";
+import type { ScrubSprite } from "./scrubSprite";
 
 const sprite = (count: number, interval = 10): ScrubSprite => ({
   url: "/x.jpg",

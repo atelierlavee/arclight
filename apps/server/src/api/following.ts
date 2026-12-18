@@ -229,13 +229,10 @@ export async function followingRoutes(app: FastifyInstance): Promise<void> {
     const performerRows = await db.execute(sql`
       with mine as (${mine})
       select p.id, p.name, (p.image_file is not null) as "hasImage", (p.banner_file is not null) as "hasBanner",
-        coalesce(bool_or(pps_fav.is_favorite), false) as "isFavorite",
         ${figures}
       from mine m
       join media_item_performers mip on mip.media_item_id = m.id
       join performers p on p.id = mip.performer_id
-      left join profile_performer_state pps_fav
-        on pps_fav.performer_id = p.id and pps_fav.profile_id = ${profile}
       where p.archived_at is null
         and not exists (
           select 1 from profile_performer_state pps
@@ -243,7 +240,7 @@ export async function followingRoutes(app: FastifyInstance): Promise<void> {
         )
       group by p.id
       having ${engaged}
-      order by ${score} + case when coalesce(bool_or(pps_fav.is_favorite), false) then 5 else 0 end desc, lower(p.name)
+      order by ${score} desc, lower(p.name)
       limit 8
     `);
 
@@ -275,7 +272,7 @@ export async function followingRoutes(app: FastifyInstance): Promise<void> {
    * it follows but has not watched in a long while — a hint to unfollow.
    *
    * Built from the watch log, so only time watched since the log existed
-   * counts, as everywhere else on that page. Vault items are left out.
+   * counts, as everywhere else on that page.
    */
   app.get("/api/following/stats", async (request) => {
     const profile = profileId(request);
@@ -563,7 +560,7 @@ export async function followingRoutes(app: FastifyInstance): Promise<void> {
   /**
    * Videos from who this profile follows still waiting in the inbox — what
    * the feed will have once they are approved. The newest few, and how many
-   * there are in all. Vault items stay out, as they do from the inbox.
+   * there are in all.
    */
   app.get("/api/following/upcoming", async (request) => {
     const profile = profileId(request);

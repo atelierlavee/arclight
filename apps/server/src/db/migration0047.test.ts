@@ -111,24 +111,32 @@ describe("migration 0047 backfill", () => {
     expect((await q(`select profile_id from sessions`)).rows).toEqual([{ profile_id: owner }]);
     expect((await q(`select profile_id from webauthn_credentials`)).rows).toEqual([{ profile_id: owner }]);
 
-    // History is the owner's.
-    for (const table of ["playback_states", "watch_log", "playback_heatmap", "bookmarks"]) {
+    // History is the owner's. The bookmark moved too, and when bookmarks were
+    // later dropped (0070) it became a fire mark at the same moment.
+    for (const table of ["playback_states", "watch_log", "playback_heatmap"]) {
       expect((await q(`select profile_id from ${table}`)).rows, table).toEqual([{ profile_id: owner }]);
     }
+    expect((await q(`select profile_id, media_item_id, position_seconds from fire_marks`)).rows).toEqual([
+      { profile_id: owner, media_item_id: plain, position_seconds: 10 },
+    ]);
 
-    // Per-item state moved, only for items that had any.
+    // Per-item state moved, only for items that had any. The hidden item's
+    // hidden_at moved too, but the vault — and that column — have since been
+    // removed, so only its row is checked; reading the column would fail
+    // once the migration dropping it runs here. The favourite video is 5★
+    // since 0070 made a heart on a video mean five stars.
     const state = (
-      await q(`select media_item_id, is_favorite, rating, hidden_at is not null as hidden
+      await q(`select media_item_id, is_favorite, rating
                from profile_item_state where profile_id = $1 order by media_item_id`, [owner])
     ).rows;
     expect(state).toEqual([
-      { media_item_id: fav, is_favorite: true, rating: null, hidden: false },
-      { media_item_id: rated, is_favorite: false, rating: 4, hidden: false },
-      { media_item_id: hidden, is_favorite: false, rating: null, hidden: true },
+      { media_item_id: fav, is_favorite: true, rating: 5 },
+      { media_item_id: rated, is_favorite: false, rating: 4 },
+      { media_item_id: hidden, is_favorite: false, rating: null },
     ]);
     expect(
       (await q(`select p.name from profile_performer_state s join performers p on p.id = s.performer_id
-                where s.profile_id = $1 and s.is_favorite`, [owner])).rows,
+                where s.profile_id = $1 and s.followed_at is not null`, [owner])).rows,
     ).toEqual([{ name: "Loved" }]);
 
     // The old columns are gone.
@@ -139,10 +147,11 @@ describe("migration 0047 backfill", () => {
     ).rows;
     expect(columns).toEqual([]);
 
-    // Personal settings moved; the site's stayed.
+    // Personal settings moved; the site's stayed. The vault's went with the
+    // vault (0070).
     expect(
       (await q(`select key from profile_settings where profile_id = $1 order by key`, [owner])).rows.map((r) => r.key),
-    ).toEqual(["achievements", "appearance", "privacy", "vault"]);
+    ).toEqual(["achievements", "appearance", "privacy"]);
     expect((await q(`select key from app_settings order by key`)).rows.map((r) => r.key)).toEqual(["hero", "scan"]);
   }, 60_000);
 });

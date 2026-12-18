@@ -108,7 +108,7 @@ export function ShortcutList() {
           </Row>
           <Row keys={["↑", "↓"]}>Volume up or down. It's remembered for next time.</Row>
           <Row keys={["M"]}>Mute or unmute.</Row>
-          <Row keys={["X"]}>Mark this moment hot. The marks glow on the seek bar and lead your Best bits.</Row>
+          <Row keys={["X", "B"]}>Mark this moment hot. The marks glow on the seek bar and lead your Best bits.</Row>
           <Row keys={["F"]}>Fullscreen.</Row>
           <Row keys={["I"]}>
             Picture in picture — the video pops out into its own small window

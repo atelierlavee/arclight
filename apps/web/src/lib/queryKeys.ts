@@ -92,10 +92,6 @@ export const qk = {
   },
   collections: ["collections"] as const,
   continueWatching: ["continue-watching"] as const,
-  /** A tier list board, per kind ("performer" or "video"). */
-  tiers: (kind: string) => ["tiers", kind] as const,
-  /** The tier list's library search for videos to add to the pool. */
-  tierSearch: (q: string) => ["tier-search", q] as const,
   /** Following, managed from the feed: who is followed, and who might be. */
   following: {
     all: ["following"] as const,
@@ -146,7 +142,6 @@ export const qk = {
 
   /** Per-item media the detail modal loads under the item's id. */
   gallery: (id: Id) => ["gallery", id] as const,
-  bookmarks: (id: Id) => ["bookmarks", id] as const,
   markers: (id: Id) => ["markers", id] as const,
   heatmap: (id: Id) => ["heatmap", id] as const,
   fireMarks: (id: Id) => ["fire-marks", id] as const,
@@ -274,8 +269,6 @@ export const qk = {
   /** One restore of the browser's kept data per profile per page load (lib/browserState). */
   browserState: (profileId: number | "single") => ["browser-state", profileId] as const,
   passkeys: ["passkeys"] as const,
-  vault: ["vault"] as const,
-  vaultItems: ["vault-items"] as const,
 
   inbox: {
     all: ["inbox"] as const,
@@ -312,7 +305,6 @@ export function itemScopedKeys(id: Id) {
   return [
     qk.mediaItem.detail(id),
     qk.gallery(id),
-    qk.bookmarks(id),
     qk.fireMarks(id),
     qk.markers(id),
     qk.heatmap(id),

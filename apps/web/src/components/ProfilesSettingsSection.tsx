@@ -88,8 +88,8 @@ export function ProfilesSettingsSection() {
       title="Profiles"
       description={
         isOwner
-          ? "Everyone who watches gets their own history, favourites, ratings, bookmarks, vault and appearance. Only the owner profile manages the library."
-          : "Your name, colour and PIN. Your history, favourites and vault are yours alone."
+          ? "Everyone who watches gets their own history, favourites, ratings, fire marks and appearance. Only the owner profile manages the library."
+          : "Your name, colour and PIN. Your history and favourites are yours alone."
       }
     >
       {profiles.isPending && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
@@ -379,47 +379,27 @@ function PinEditor({ profile, isSelf, onDone }: { profile: Profile; isSelf: bool
 }
 
 /**
- * The owner's way back in for someone who forgot their vault PIN or privacy
- * password. Clearing is all it does — the person sets new ones themselves, so
- * the owner never learns them.
+ * The owner's way back in for someone who forgot their privacy password.
+ * Clearing is all it does — the person sets a new one themselves, so the
+ * owner never learns it.
  */
 function ResetSecrets({ profile, onDone }: { profile: Profile; onDone: () => void }) {
   const [password, setPassword] = useState("");
-  const [vaultPin, setVaultPin] = useState(true);
-  const [privacyPassword, setPrivacyPassword] = useState(true);
   const reset = useMutation({
-    mutationFn: () =>
-      resetProfileSecrets(profile.id, {
-        accountPassword: password,
-        ...(vaultPin ? { vaultPin: true as const } : {}),
-        ...(privacyPassword ? { privacyPassword: true as const } : {}),
-      }),
+    mutationFn: () => resetProfileSecrets(profile.id, { accountPassword: password }),
     onSuccess: onDone,
   });
-  const nothingChosen = !vaultPin && !privacyPassword;
   return (
     <form
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (password && !nothingChosen) reset.mutate();
+        if (password) reset.mutate();
       }}
     >
       <p className="text-sm text-muted-foreground">
-        Clears {profile.name}’s chosen secrets so they can set new ones. Their vault keeps its items.
+        Clears {profile.name}’s privacy password so they can set a new one.
       </p>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={vaultPin} onChange={(e) => setVaultPin(e.target.checked)} />
-        Vault PIN
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={privacyPassword}
-          onChange={(e) => setPrivacyPassword(e.target.checked)}
-        />
-        Privacy password
-      </label>
       <input
         value={password}
         onChange={(event) => setPassword(event.target.value)}
@@ -432,7 +412,7 @@ function ResetSecrets({ profile, onDone }: { profile: Profile; onDone: () => voi
       <ErrorLine error={reset.error} />
       <button
         type="submit"
-        disabled={!password || nothingChosen || reset.isPending}
+        disabled={!password || reset.isPending}
         className={primaryButton}
       >
         Reset
@@ -461,7 +441,7 @@ function DeleteProfile({ profile, onDone }: { profile: Profile; onDone: () => vo
       }}
     >
       <p className="rounded-md bg-destructive/15 px-3 py-2 text-sm text-destructive">
-        Deleting {profile.name} also deletes their watch history, favourites, ratings, bookmarks and vault.
+        Deleting {profile.name} also deletes their watch history, favourites, ratings and fire marks.
         This can’t be undone.
       </p>
       <input

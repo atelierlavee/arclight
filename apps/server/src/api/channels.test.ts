@@ -86,18 +86,36 @@ describe("the dial", () => {
     expect(keys).toContain(`studio-${network}`);
   });
 
-  it("leaves watched videos off Unwatched and keeps vault videos off everything", async () => {
+  it("leaves watched videos off Unwatched", async () => {
     const profile = await ownerProfileId();
-    const watched = await makeItem(libraryId, { durationSeconds: 300, isFavorite: true });
+    const watched = await makeItem(libraryId, { durationSeconds: 300, isFavorite: true, rating: 5 });
     await db.insert(playbackStates).values({ profileId: profile, mediaItemId: watched, completedAt: new Date() });
-    await makeItem(libraryId, { title: "Secret", durationSeconds: 300, isFavorite: true, hiddenAt: new Date() });
 
     const channels = await dial();
     expect(channels.map((c) => c.key)).toEqual(["favourites"]);
     expect(channels[0].count).toBe(1);
     const body = await get("/api/channels/favourites/lineup");
     expect(body.statusCode).toBe(200);
-    expect(JSON.stringify(body.json())).not.toContain("Secret");
+  });
+  it("plays every video rated 4 stars or more on Favourites, and tunes the old Top rated there", async () => {
+    const profile = await ownerProfileId();
+    const hearted = await makeItem(libraryId, { title: "Hearted", durationSeconds: 300, isFavorite: true, rating: 5 });
+    const four = await makeItem(libraryId, { title: "Four", durationSeconds: 300, rating: 4 });
+    const three = await makeItem(libraryId, { title: "Three", durationSeconds: 300, rating: 3 });
+    // Watched, so Unwatched is off the dial and Favourites stands alone.
+    await db.insert(playbackStates).values(
+      [hearted, four, three].map((mediaItemId) => ({ profileId: profile, mediaItemId, completedAt: new Date() })),
+    );
+
+    const channels = await dial();
+    expect(channels.map((c) => c.key)).toEqual(["favourites"]);
+    expect(channels[0].count).toBe(2);
+
+    const lineup = (await get("/api/channels/favourites/lineup")).json();
+    expect(lineup.items.map((item: { title: string }) => item.title).sort()).toEqual(["Four", "Hearted"]);
+    const old = await get("/api/channels/top-rated/lineup");
+    expect(old.statusCode).toBe(200);
+    expect(old.json().key).toBe("favourites");
   });
 });
 
@@ -165,12 +183,5 @@ describe("a lineup", () => {
     const guest = await signInOtherProfile();
     expect((await dial(guest.cookie)).map((c) => c.key)).toEqual(["unwatched"]);
     expect((await get("/api/channels/favourites/lineup", guest.cookie)).statusCode).toBe(404);
-  });
-
-  it("never plays a vault video on an off-dial channel", async () => {
-    const performer = await makePerformer("Private");
-    const id = await makeItem(libraryId, { title: "Vaulted", durationSeconds: 600, hiddenAt: new Date() });
-    await linkPerformer(id, performer);
-    expect((await get(`/api/channels/performer-${performer}/lineup`)).statusCode).toBe(404);
   });
 });

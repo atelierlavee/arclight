@@ -7,7 +7,7 @@ import { serialized } from "../auth/serialize.js";
 import { db } from "../db/client.js";
 import { mediaItems, playbackHeatmap, playbackStates, profileItemState, watchLog } from "../db/schema.js";
 import { logActivity } from "../activity/log.js";
-import { hiddenGate, itemReachable } from "../library/visibility.js";
+import { decoyGate, itemReachable } from "../library/visibility.js";
 import { profileId } from "../auth/profileContext.js";
 import { PG_INT_MAX, parseId } from "./mediaItemQueries.js";
 
@@ -79,13 +79,12 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
       const positionSeconds = Math.round(rawPosition);
 
       // Checked up front: otherwise the upsert below trips the foreign key
-      // and an unknown id comes back as a 500. A hidden item is "not found"
-      // too while the vault is locked. The duration is wanted for the
-      // heatmap anyway.
+      // and an unknown id comes back as a 500. Every id is "not found" for
+      // the decoy too. The duration is wanted for the heatmap anyway.
       const [item] = await db
         .select({ durationSeconds: mediaItems.durationSeconds, title: mediaItems.title })
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, mediaItemId), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, mediaItemId), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -218,7 +217,7 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
         reply.code(404);
         return { error: "Not found" };
       }
-      // The heatmap shows how a hidden video was watched; locked vault, no answer.
+      // 404 like the item's detail, so the decoy cannot read a heatmap by id.
       if (!(await itemReachable(request, mediaItemId))) {
         reply.code(404);
         return { error: "Not found" };
@@ -297,7 +296,7 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select({ title: mediaItems.title })
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, mediaItemId), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, mediaItemId), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };

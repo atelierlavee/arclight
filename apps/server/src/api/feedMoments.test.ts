@@ -126,7 +126,7 @@ describe("GET /api/feed/moments", () => {
     const [shownAlbum] = await db.insert(albums).values({ path: "/a", title: "Shown set" }).returning();
     const [secretAlbum] = await db.insert(albums).values({ path: "/b", title: "Secret set" }).returning();
     const shown = await makeItem(libraryId, { title: "Shown" });
-    const secret = await makeItem(libraryId, { title: "Secret", hiddenAt: new Date() });
+    const secret = await makeItem(libraryId, { title: "Secret", missingSince: new Date() });
     await db.update(mediaItems).set({ albumId: shownAlbum.id }).where(eq(mediaItems.id, shown));
     await db.update(mediaItems).set({ albumId: secretAlbum.id }).where(eq(mediaItems.id, secret));
     for (const albumId of [shownAlbum.id, secretAlbum.id]) {

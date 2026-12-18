@@ -87,8 +87,8 @@ describe("GET /api/best-bits", () => {
   });
 
   it("adds the most replayed part of loved videos without a favourite chapter", async () => {
-    const loved = await makeItem(libraryId, { title: "Loved", durationSeconds: 1000, isFavorite: true });
-    const rated = await makeItem(libraryId, { title: "Rated", durationSeconds: 1000, rating: 5 });
+    const loved = await makeItem(libraryId, { title: "Loved", durationSeconds: 1000, isFavorite: true, rating: 5 });
+    const rated = await makeItem(libraryId, { title: "Rated", durationSeconds: 1000, rating: 4 });
     const meh = await makeItem(libraryId, { title: "Meh", durationSeconds: 1000, rating: 2 });
     for (const id of [loved, rated, meh]) await heat(id, { 10: 6, 11: 6 });
     const clips = await bestBits();
@@ -96,11 +96,8 @@ describe("GET /api/best-bits", () => {
     expect(clips[0]).toMatchObject({ source: "replayed", startSeconds: 200 });
   });
 
-  it("leaves out vault items and other profiles' favourites", async () => {
-    const hidden = await makeItem(libraryId, { title: "Hidden", durationSeconds: 1000, isFavorite: true, hiddenAt: new Date() });
-    await heat(hidden, { 10: 6 });
-    expect(await bestBits()).toEqual([]);
-    const loved = await makeItem(libraryId, { title: "Loved", durationSeconds: 1000, isFavorite: true });
+  it("leaves out other profiles' favourites", async () => {
+    const loved = await makeItem(libraryId, { title: "Loved", durationSeconds: 1000, isFavorite: true, rating: 5 });
     await heat(loved, { 10: 6 });
     const { cookie: guest } = await signInOtherProfile("guest");
     expect(await bestBits(guest)).toEqual([]);

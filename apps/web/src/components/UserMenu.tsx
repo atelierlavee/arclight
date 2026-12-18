@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Contrast, EyeOff, Flame, FolderTree, Lock, LogOut, Settings, VenetianMask, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Contrast, EyeOff, Flame, FolderTree, LogOut, Settings, VenetianMask, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -159,7 +159,7 @@ export function UserMenu() {
             </div>
           </div>
 
-          {/* Where you go: Sins (Diary and the tier list are its tabs) and the Vault. */}
+          {/* Where you go: Sins (Diary is its tab). */}
           <div className="py-1">
             <Link
               to="/sins"
@@ -170,15 +170,6 @@ export function UserMenu() {
             >
               <Flame className="size-4" />
               Sins
-            </Link>
-            <Link
-              to="/vault"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <Lock className="size-4" />
-              Vault
             </Link>
           </div>
 

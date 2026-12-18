@@ -171,7 +171,7 @@ export async function museRoutes(app: FastifyInstance): Promise<void> {
     const candidates = await museCandidates(profileId(request));
     return {
       performers: candidates
-        .map(({ id, name, favorite }) => ({ id, name, favorite }))
+        .map(({ id, name }) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     };
   });
@@ -225,7 +225,7 @@ export async function museRoutes(app: FastifyInstance): Promise<void> {
       const state = await chooseMuse(profile, window, performerId);
       if (!state) {
         reply.code(404);
-        return { error: "Only someone you favourite or follow, with a video here, can be your muse" };
+        return { error: "Only someone you follow, with a video here, can be your muse" };
       }
       return museBody(profile, state);
     },

@@ -6,11 +6,10 @@ import { Link } from "@tanstack/react-router";
 const TABS = [
   { to: "/sins", label: "Sins" },
   { to: "/diary", label: "Diary" },
-  { to: "/tiers", label: "Tier list" },
 ] as const;
 
 /**
- * Sins, the Diary and the tier list as one place with tabs, rather than
+ * Sins and the Diary as one place with tabs, rather than
  * separate sidebar links. Sits in the page header so it is in the same
  * spot on each of them, including Sins, whose opening fills the top.
  */

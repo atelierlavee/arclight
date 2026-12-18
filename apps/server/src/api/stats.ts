@@ -13,7 +13,7 @@ import {
   tags,
 } from "../db/schema.js";
 import { listBackups } from "../backup/create.js";
-import { notHidden, visibleItems, visibleItemsSql } from "../library/visibility.js";
+import { notDecoy, visibleItems, visibleItemsSql } from "../library/visibility.js";
 
 import { profileId } from "../auth/profileContext.js";
 export async function statsRoutes(app: FastifyInstance): Promise<void> {
@@ -23,9 +23,9 @@ export async function statsRoutes(app: FastifyInstance): Promise<void> {
       .select({ type: mediaItemTypes.name, total: count() })
       .from(mediaItems)
       .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
-      // Vault items are left out of every figure on this page: a library
-      // total that drops by one when you hide something says you did.
-      .where(and(eq(mediaItems.inScope, true), notHidden(profile)))
+      // The decoy sees zero in every figure on this page, as it sees an empty
+      // library everywhere else.
+      .where(and(eq(mediaItems.inScope, true), notDecoy(profile)))
       .groupBy(mediaItemTypes.name);
 
     // How much disk the library actually occupies. Summed over files rather
@@ -67,7 +67,7 @@ export async function statsRoutes(app: FastifyInstance): Promise<void> {
       .select({ total: count() })
       .from(mediaItems)
       .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
-      .where(and(eq(mediaItems.inScope, true), notHidden(profile), isVideo));
+      .where(and(eq(mediaItems.inScope, true), notDecoy(profile), isVideo));
 
     const [{ total: videoMissing }] = await db
       .select({ total: count() })
@@ -76,7 +76,7 @@ export async function statsRoutes(app: FastifyInstance): Promise<void> {
       .where(
         and(
           eq(mediaItems.inScope, true),
-          notHidden(profile),
+          notDecoy(profile),
           isVideo,
           sql`${mediaItems.missingSince} is not null`,
         ),
@@ -98,8 +98,7 @@ export async function statsRoutes(app: FastifyInstance): Promise<void> {
     // work, not a problem to surface, and a folder you stopped scanning
     // should not still be reporting faults. Same visibility rule as the
     // duplicates list (GET /api/library/duplicates), so the count on the
-    // dashboard and the groups behind it cannot disagree — and neither
-    // counts a vault item.
+    // dashboard and the groups behind it cannot disagree.
     const duplicateRows = await db.execute<{ total: number }>(sql`
       select count(*)::int as total
       from (

@@ -6,7 +6,7 @@ import { anyInt } from "../db/anyOf.js";
 import { db } from "../db/client.js";
 import {
   albums,
-  bookmarks,
+  fireMarks,
   mediaItemMarkers,
   collectionItems,
   mediaFiles,
@@ -158,7 +158,7 @@ export async function deleteItems(targets: number[]): Promise<number> {
     await tx
       .delete(playbackHeatmap)
       .where(anyInt(playbackHeatmap.mediaItemId, targets));
-    await tx.delete(bookmarks).where(anyInt(bookmarks.mediaItemId, targets));
+    await tx.delete(fireMarks).where(anyInt(fireMarks.mediaItemId, targets));
     await tx.delete(mediaItemMarkers).where(anyInt(mediaItemMarkers.mediaItemId, targets));
     await tx.delete(watchLog).where(anyInt(watchLog.mediaItemId, targets));
     await tx

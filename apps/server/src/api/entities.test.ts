@@ -97,11 +97,11 @@ describe("performers", () => {
     );
   });
 
-  it("pins favourites to the top, alphabetical within each group", async () => {
+  it("puts followed performers first, alphabetical within each group", async () => {
     await makePerformer("Alice");
     const zoe = await makePerformer("Zoe");
     await makePerformer("Bella");
-    await send("PATCH", `/api/performers/${zoe}`, { isFavorite: true });
+    await send("PUT", `/api/performers/${zoe}/follow`, { follow: true });
 
     const body = (await get("/api/performers")).json();
     expect(body.performers.map((p: { name: string }) => p.name)).toEqual([
@@ -109,19 +109,8 @@ describe("performers", () => {
       "Alice",
       "Bella",
     ]);
-    expect(body.performers[0].isFavorite).toBe(true);
-    expect(body.performers[1].isFavorite).toBe(false);
-  });
-
-  it("toggles a favourite without re-sending the name", async () => {
-    const alice = await makePerformer("Alice");
-    expect((await send("PATCH", `/api/performers/${alice}`, { isFavorite: true })).statusCode).toBe(
-      200
-    );
-    expect((await get(`/api/performers/${alice}`)).json().isFavorite).toBe(true);
-
-    await send("PATCH", `/api/performers/${alice}`, { isFavorite: false });
-    expect((await get(`/api/performers/${alice}`)).json().isFavorite).toBe(false);
+    expect(body.performers[0].isFollowed).toBe(true);
+    expect(body.performers[1].isFollowed).toBe(false);
   });
 
   it("archives a performer out of the list, and brings them back", async () => {
@@ -147,16 +136,16 @@ describe("performers", () => {
 
   it("keeps an archived performer's page, videos and credits intact", async () => {
     const alice = await makePerformer("Alice");
-    await send("PATCH", `/api/performers/${alice}`, { isFavorite: true });
+    await send("PUT", `/api/performers/${alice}/follow`, { follow: true });
     await linkPerformer(await makeItem(libraryId, { title: "Credited" }), alice);
     await send("PATCH", `/api/performers/${alice}`, { archived: true });
 
     const detail = (await get(`/api/performers/${alice}`)).json();
     expect(detail.archivedAt).not.toBeNull();
     expect(detail.videoCount).toBe(1);
-    // Archiving is not a way of un-favouriting; restoring puts them back
+    // Archiving is not a way of unfollowing; restoring puts them back
     // exactly where they were.
-    expect(detail.isFavorite).toBe(true);
+    expect(detail.followedAt).not.toBeNull();
   });
 
   it("leaves an archived performer out of search suggestions", async () => {

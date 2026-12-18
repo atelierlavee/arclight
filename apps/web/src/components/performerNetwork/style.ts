@@ -78,7 +78,8 @@ export const STYLE = {
   chipPx: 12,
   /** How faint everything else gets while you're looking at someone. */
   dimmed: 0.14,
-  favourite: "#ef4444",
+  /** The dot on someone you follow. */
+  followed: "#ef4444",
 };
 
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);

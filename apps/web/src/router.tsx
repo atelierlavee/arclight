@@ -16,10 +16,8 @@ import { BrowsePage } from "@/pages/BrowsePage";
 import { GuidePage } from "@/pages/GuidePage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { FeedPage } from "./pages/FeedPage";
-import { TiersPage } from "./pages/TiersPage";
 import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
-import { VaultPage } from "@/pages/VaultPage";
 import { MissingPage } from "@/pages/MissingPage";
 import { WantedPage } from "@/pages/WantedPage";
 import { PerformerPage } from "@/pages/PerformerPage";
@@ -33,7 +31,6 @@ import { SeriesPage } from "@/pages/SeriesPage";
 import { SeriesPageIndex } from "@/pages/SeriesPageIndex";
 import { WatchPage } from "@/pages/WatchPage";
 import { ChannelsPage } from "@/pages/ChannelsPage";
-import { PeepWallPage } from "./pages/PeepWallPage";
 import { FoldersPage } from "@/pages/FoldersPage";
 import type { NetworkView } from "@/lib/performerApi";
 
@@ -215,19 +212,23 @@ const watchRoute = createRoute({
   component: WatchPage,
 });
 
-// The whole library as a wall of looping previews.
+// The peep wall is Channels' "Wall" view now; old links land there.
 const peepRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/peep",
-  component: PeepWallPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/channels", search: { view: "wall" } });
+  },
 });
 
 // The library as live TV. `c` is the channel tuned to; none means the first.
+// `view` is "wall" for the peep wall of silent previews; none means the set.
 const channelsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/channels",
-  validateSearch: (search: Record<string, unknown>): { c?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { c?: string; view?: "wall" } => ({
     c: typeof search.c === "string" && search.c.length <= 100 ? search.c : undefined,
+    view: search.view === "wall" ? "wall" : undefined,
   }),
   component: ChannelsPage,
 });
@@ -285,12 +286,6 @@ const inboxRoute = createRoute({
     return { item: Number.isInteger(n) && n > 0 ? n : undefined };
   },
   component: InboxPage,
-});
-
-const vaultRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/vault",
-  component: VaultPage,
 });
 
 const missingRoute = createRoute({
@@ -386,12 +381,6 @@ const diaryRoute = createRoute({
   component: ActivityPage,
 });
 
-const tiersRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/tiers",
-  component: TiersPage,
-});
-
 const seasonRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/season",
@@ -429,7 +418,6 @@ const routeTree = rootRoute.addChildren([
   tagsRoute,
   studioRoute,
   inboxRoute,
-  vaultRoute,
   missingRoute,
   wantedRoute,
   releasesRoute,
@@ -440,7 +428,6 @@ const routeTree = rootRoute.addChildren([
   followingRoute,
   feedRoute,
   diaryRoute,
-  tiersRoute,
   seasonRoute,
 ]);
 

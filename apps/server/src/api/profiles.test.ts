@@ -20,8 +20,8 @@ import {
 import { makeItem, makeLibrary, makePerformer, setItemStateFor } from "../test/fixtures.js";
 import { OWNER_ONLY_ROUTES, PROFILE_ROUTES } from "../auth/ownerRoutes.js";
 import { PUBLIC_API_PATHS } from "../auth/guard.js";
-import { resetProfilePinAttempts } from "./profiles.js";
-import { resetVaultAttempts } from "./vault.js";
+import { lockoutMs, resetProfilePinAttempts } from "./profiles.js";
+import { isUnlocked } from "../auth/privacyUnlock.js";
 import { resetLoginAttempts } from "./auth.js";
 
 let app: FastifyInstance;
@@ -35,7 +35,6 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDatabase();
   resetProfilePinAttempts();
-  resetVaultAttempts();
   resetLoginAttempts();
 });
 
@@ -103,7 +102,7 @@ describe("every non-GET route is classified owner-only or per-profile", () => {
     expect(edit.json().code).toBe("owner_only");
 
     const performer = await makePerformer("Alice");
-    expect((await call(cookie, "PATCH", `/api/performers/${performer}`, { isFavorite: true })).statusCode).toBe(200);
+    expect((await call(cookie, "PUT", `/api/performers/${performer}/follow`, { follow: true })).statusCode).toBe(200);
     const rename = await call(cookie, "PATCH", `/api/performers/${performer}`, { name: "Bob" });
     expect(rename.statusCode).toBe(403);
   });
@@ -142,35 +141,21 @@ describe("profile isolation", () => {
     expect(seenByOwner).toMatchObject({ isFavorite: true, rating: 5 });
   });
 
-  it("keeps performer favourites per profile", async () => {
+  it("keeps performer follows per profile", async () => {
     const p = await makePerformer("Alice");
-    await call(owner, "PATCH", `/api/performers/${p}`, { isFavorite: true });
-    expect((await call(owner, "GET", `/api/performers/${p}`)).json().isFavorite).toBe(true);
-    expect((await call(guest, "GET", `/api/performers/${p}`)).json().isFavorite).toBe(false);
+    await call(owner, "PUT", `/api/performers/${p}/follow`, { follow: true });
+    expect((await call(owner, "GET", `/api/performers/${p}`)).json().followedAt).not.toBeNull();
+    expect((await call(guest, "GET", `/api/performers/${p}`)).json().followedAt).toBeNull();
   });
 
-  it("hides an item only from the profile that hid it", async () => {
-    const secret = await makeItem(libraryId, { title: "Owner's secret", hiddenAt: new Date() });
-    expect(ids((await call(owner, "GET", "/api/media-items")).json())).not.toContain(secret);
-    expect((await call(owner, "GET", `/api/media-items/${secret}`)).statusCode).toBe(404);
-    // Someone else's vault is not yours: to the guest it is an ordinary item.
-    expect(ids((await call(guest, "GET", "/api/media-items")).json())).toContain(secret);
-    expect((await call(guest, "GET", `/api/media-items/${secret}`)).statusCode).toBe(200);
-
-    expect((await call(guest, "PUT", `/api/media-items/${secret}/hidden`, { hidden: true })).statusCode).toBe(200);
-    expect(ids((await call(guest, "GET", "/api/media-items")).json())).not.toContain(secret);
-  });
-
-  it("keeps bookmarks per profile", async () => {
+  it("keeps fire marks per profile", async () => {
     const id = await makeItem(libraryId, { title: "V", durationSeconds: 600 });
-    const created = await call(owner, "POST", `/api/media-items/${id}/bookmarks`, { positionSeconds: 30, label: "mine" });
+    const created = await call(owner, "POST", `/api/media-items/${id}/fire-marks`, { positionSeconds: 30 });
     expect(created.statusCode).toBe(201);
-    expect((await call(guest, "GET", `/api/media-items/${id}/bookmarks`)).json()).toEqual({ bookmarks: [] });
-    expect((await call(owner, "GET", `/api/media-items/${id}/bookmarks`)).json().bookmarks).toHaveLength(1);
-    // Nor can the guest touch it by id.
-    const bookmarkId = created.json().id;
-    expect((await call(guest, "DELETE", `/api/bookmarks/${bookmarkId}`)).statusCode).toBe(404);
-    expect((await call(guest, "PATCH", `/api/bookmarks/${bookmarkId}`, { label: "x" })).statusCode).toBe(404);
+    expect((await call(guest, "GET", `/api/media-items/${id}/fire-marks`)).json()).toEqual({ marks: [] });
+    expect((await call(owner, "GET", `/api/media-items/${id}/fire-marks`)).json().marks).toHaveLength(1);
+    // Nor can the guest remove it by id.
+    expect((await call(guest, "DELETE", `/api/fire-marks/${created.json().id}`)).statusCode).toBe(404);
   });
 
   it("keeps watch history, continue watching and stats per profile", async () => {
@@ -201,7 +186,7 @@ describe("profile isolation", () => {
     expect((await call(guest, "GET", "/api/appearance")).json().appearance).toEqual({});
   });
 
-  it("keeps the privacy password and vault PIN per profile", async () => {
+  it("keeps the privacy password per profile", async () => {
     const setPrivacy = await call(owner, "PUT", "/api/privacy/password", {
       password: "owner-secret", accountPassword: "test-password",
     });
@@ -210,35 +195,23 @@ describe("profile isolation", () => {
     expect((await call(guest, "GET", "/api/privacy")).json().hasPassword).toBe(false);
 
     // A PIN-less non-owner profile needs no proof for its own.
-    const guestPin = await call(guest, "PUT", "/api/vault/pin", { pin: "4321" });
-    expect(guestPin.statusCode).toBe(200);
-    expect((await call(owner, "GET", "/api/vault")).json().hasPin).toBe(false);
-    expect((await call(guest, "GET", "/api/vault")).json()).toMatchObject({ hasPin: true, unlocked: true });
+    const guestPassword = await call(guest, "PUT", "/api/privacy/password", { password: "guest-secret" });
+    expect(guestPassword.statusCode).toBe(200);
+    expect((await call(guest, "GET", "/api/privacy")).json().hasPassword).toBe(true);
   });
 
   it("asks a PIN-protected non-owner for its PIN, not the account password", async () => {
     const { cookie } = await signInOtherProfile("Kid", "2468");
-    const without = await call(cookie, "PUT", "/api/vault/pin", { pin: "1111" });
+    const without = await call(cookie, "PUT", "/api/privacy/password", { password: "kid-secret" });
     expect(without.statusCode).toBe(403);
     expect(without.json().code).toBe("profile_pin_required");
-    expect((await call(cookie, "PUT", "/api/vault/pin", { pin: "1111", profilePin: "2468" })).statusCode).toBe(200);
-  });
-
-  it("does not let one profile's vault unlock open another's", async () => {
-    const secret = await makeItem(libraryId, { title: "Guest's", hiddenAt: new Date() });
-    await setItemStateFor(secret, { hiddenAt: new Date() }, guestId);
-    await call(owner, "PUT", "/api/vault/pin", { pin: "1234", accountPassword: "test-password" });
-    // The owner's vault is open (setting a PIN opens it): the owner sees its
-    // own hidden item, while the guest — locked, with its own PIN — does not.
-    await call(guest, "PUT", "/api/vault/pin", { pin: "9999" });
-    await call(guest, "POST", "/api/vault/lock");
-    expect((await call(owner, "GET", `/api/media-items/${secret}`)).statusCode).toBe(200);
-    expect((await call(guest, "GET", `/api/media-items/${secret}`)).statusCode).toBe(404);
+    expect(
+      (await call(cookie, "PUT", "/api/privacy/password", { password: "kid-secret", profilePin: "2468" })).statusCode,
+    ).toBe(200);
   });
 
   it("keeps the activity log free of other profiles' private actions", async () => {
     const id = await makeItem(libraryId, { title: "Guest pick" });
-    await call(guest, "PUT", `/api/media-items/${id}/hidden`, { hidden: true });
     await call(guest, "PATCH", `/api/media-items/${id}`, { rating: 5 });
     const log = (await call(owner, "GET", "/api/activity")).json().events;
     expect(JSON.stringify(log)).not.toContain("Guest pick");
@@ -311,15 +284,17 @@ describe("profiles API", () => {
     expect((await call(cookie, "POST", "/api/profiles/999999/select", {})).statusCode).toBe(404);
   });
 
-  it("switching profile locks the vault and privacy unlocks of the session", async () => {
+  it("switching profile locks the privacy unlock of the session", async () => {
     const owner = await signIn();
-    await call(owner, "PUT", "/api/vault/pin", { pin: "1234", accountPassword: "test-password" });
-    expect((await call(owner, "GET", "/api/vault")).json().unlocked).toBe(true);
+    await call(owner, "PUT", "/api/privacy/password", { password: "owner-secret", accountPassword: "test-password" });
+    expect((await call(owner, "POST", "/api/privacy/unlock", { password: "owner-secret" })).statusCode).toBe(200);
     const { ownerProfileId } = await testAccount();
+    const key = `${owner.split("=")[1]}:${ownerProfileId}`;
+    expect(isUnlocked(key)).toBe(true);
     const other = await signInOtherProfile("Other");
     await call(owner, "POST", `/api/profiles/${other.profileId}/select`, {});
     await call(owner, "POST", `/api/profiles/${ownerProfileId}/select`, {});
-    expect((await call(owner, "GET", "/api/vault")).json().unlocked).toBe(false);
+    expect(isUnlocked(key)).toBe(false);
   });
 
   it("lets the owner create, rename, recolour and delete profiles", async () => {
@@ -351,7 +326,7 @@ describe("profiles API", () => {
     const { libraryId } = await makeLibrary();
     const item = await makeItem(libraryId, { title: "V", durationSeconds: 600 });
     const guest = await signInOtherProfile("Gone");
-    await call(guest.cookie, "POST", `/api/media-items/${item}/bookmarks`, { positionSeconds: 5 });
+    await call(guest.cookie, "POST", `/api/media-items/${item}/fire-marks`, { positionSeconds: 5 });
     await call(guest.cookie, "PATCH", `/api/media-items/${item}`, { isFavorite: true });
 
     expect((await call(owner, "DELETE", `/api/profiles/${guest.profileId}`)).statusCode).toBe(200);
@@ -445,17 +420,14 @@ describe("profiles API", () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it("lets the owner reset another profile's vault PIN and privacy password", async () => {
+  it("lets the owner reset another profile's privacy password", async () => {
     const owner = await signIn();
     const guest = await signInOtherProfile("Forgetful");
-    await call(guest.cookie, "PUT", "/api/vault/pin", { pin: "5555" });
     await call(guest.cookie, "PUT", "/api/privacy/password", { password: "guest-secret" });
     const url = `/api/profiles/${guest.profileId}/reset-secrets`;
-    expect((await call(owner, "POST", url, { vaultPin: true, privacyPassword: true, accountPassword: "x" })).statusCode).toBe(403);
-    expect(
-      (await call(owner, "POST", url, { vaultPin: true, privacyPassword: true, accountPassword: "test-password" })).statusCode,
-    ).toBe(200);
-    expect((await call(guest.cookie, "GET", "/api/vault")).json().hasPin).toBe(false);
+    expect((await call(owner, "POST", url, { privacyPassword: true, accountPassword: "x" })).statusCode).toBe(403);
+    expect((await call(owner, "POST", url, { accountPassword: "test-password" })).statusCode).toBe(400);
+    expect((await call(owner, "POST", url, { privacyPassword: true, accountPassword: "test-password" })).statusCode).toBe(200);
     expect((await call(guest.cookie, "GET", "/api/privacy")).json().hasPassword).toBe(false);
   });
 
@@ -486,5 +458,15 @@ describe("profiles API", () => {
       .returning();
     const cookie = await sessionCookie(userId, null);
     expect((await call(cookie, "POST", `/api/profiles/${p.id}/select`, { pin: 9999 })).statusCode).toBe(403);
+  });
+});
+
+describe("PIN lockout", () => {
+  it("doubles the lockout with each failure past the free ones, up to a day", () => {
+    expect(lockoutMs(4, 5)).toBe(0);
+    expect(lockoutMs(5, 5)).toBe(60_000);
+    expect(lockoutMs(6, 5)).toBe(120_000);
+    expect(lockoutMs(7, 5)).toBe(240_000);
+    expect(lockoutMs(1000, 5)).toBe(24 * 60 * 60 * 1000);
   });
 });

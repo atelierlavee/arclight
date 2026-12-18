@@ -81,15 +81,6 @@ describe("playback for unknown items", () => {
   });
 });
 
-describe("hidden items", () => {
-  it("404s playback reads and writes for a hidden item while the vault is locked", async () => {
-    const item = await makeItem(libraryId, { hiddenAt: new Date() });
-    expect((await inject("GET", `/api/media-items/${item}/heatmap`)).statusCode).toBe(404);
-    expect((await inject("PUT", `/api/media-items/${item}/playback`, { positionSeconds: 5 })).statusCode).toBe(404);
-    expect((await inject("PUT", `/api/media-items/${item}/watched`, { watched: true })).statusCode).toBe(404);
-  });
-});
-
 describe("query-string validation", () => {
   it("rejects malformed ids and pages on /api/media-items", async () => {
     expect((await inject("GET", "/api/media-items?libraryId=abc")).statusCode).toBe(400);

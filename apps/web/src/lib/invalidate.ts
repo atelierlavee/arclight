@@ -69,7 +69,7 @@ export function invalidateItemEverywhere(queryClient: QueryClient, id?: number):
 }
 
 /**
- * After a write to a performer (portrait, framing, favourite, archive): their
+ * After a write to a performer (portrait, framing, follow, archive): their
  * page and every list, row and network view that shows them.
  */
 export function invalidatePerformer(queryClient: QueryClient, id: number | string): void {

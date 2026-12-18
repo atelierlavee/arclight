@@ -21,7 +21,6 @@ export type PlayerKeyboardOptions = {
   toggleFullscreen: () => void;
   toggleMuted: () => void;
   togglePictureInPicture: () => Promise<void>;
-  addBookmark: () => void;
   /** The fire button: marks the current moment as hot. */
   addFireMark?: () => void;
   countO: () => void;
@@ -57,7 +56,6 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
       toggleFullscreen,
       toggleMuted,
       togglePictureInPicture,
-      addBookmark,
       addFireMark,
       countO,
       cycleSubtitles,
@@ -163,9 +161,9 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
         case "i":
           void togglePictureInPicture();
           break;
+        // B was the bookmark key; bookmarks became fire marks, and the old
+        // habit keeps working.
         case "b":
-          addBookmark();
-          break;
         case "x":
           addFireMark?.();
           break;

@@ -202,7 +202,7 @@ export function FollowingManager() {
                       className="size-11 shrink-0"
                     />
                   }
-                  reasons={suggestionReasons(performer, performer.isFavorite)}
+                  reasons={suggestionReasons(performer)}
                   pending={pending === `performer:${performer.id}`}
                   onFollow={() => void toggle("performer", performer.id, performer.name, true)}
                 />

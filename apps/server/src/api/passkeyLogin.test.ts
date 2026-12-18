@@ -9,7 +9,6 @@ import { webauthnCredentials, users } from "../db/schema.js";
 import { resetDatabase, signIn, testApp } from "../test/harness.js";
 import { ownerProfileId } from "../test/fixtures.js";
 import { createSession } from "../auth/sessions.js";
-import { isVaultUnlocked } from "../auth/vaultUnlock.js";
 import { isUnlocked } from "../auth/privacyUnlock.js";
 
 vi.mock("@simplewebauthn/server", async (importOriginal) => ({
@@ -79,24 +78,19 @@ describe("passkey sign-in", () => {
     expect(String(result.headers["set-cookie"])).toContain("Max-Age=120");
   });
 
-    describe("passkey vault unlock", () => {
+    describe("passkey privacy unlock", () => {
       async function prepare() {
         const [user] = await db.select().from(users);
         const sessionId = await createSession(user.id, await ownerProfileId());
         const cookie = `media_session=${sessionId}`;
-        await app.inject({
-          method: "PUT", url: "/api/vault/pin", headers: { cookie },
-          payload: { pin: "1234", accountPassword: "test-password" },
-        });
-        await app.inject({ method: "POST", url: "/api/vault/lock", headers: { cookie } });
         return { sessionId, cookie };
       }
 
-      it("unlocks only the requesting vault session after a verified assertion", async () => {
+      it("unlocks only the requesting session after a verified assertion", async () => {
         const { sessionId, cookie } = await prepare();
         const options = await app.inject({
           method: "POST", url: "/api/webauthn/auth/options", headers: { cookie },
-          payload: { purpose: "vault" },
+          payload: { purpose: "privacy" },
         });
         expect(options.statusCode).toBe(200);
         vi.mocked(verifyAuthenticationResponse).mockResolvedValue({
@@ -107,42 +101,43 @@ describe("passkey sign-in", () => {
             origin: "http://localhost:5173", rpID: "localhost",
           },
         });
-        const payload = { response: assertion, purpose: "vault" };
+        const payload = { response: assertion, purpose: "privacy" };
         const result = await app.inject({
           method: "POST", url: "/api/webauthn/auth", headers: { cookie }, payload,
         });
         expect(result.statusCode).toBe(200);
-        expect(isVaultUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(true);
-        expect(isUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(false);
+        expect(isUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(true);
         const [user] = await db.select().from(users);
-        expect(isVaultUnlocked(`${await createSession(user.id, await ownerProfileId())}:${await ownerProfileId()}`)).toBe(false);
+        expect(isUnlocked(`${await createSession(user.id, await ownerProfileId())}:${await ownerProfileId()}`)).toBe(false);
         expect((await app.inject({
           method: "POST", url: "/api/webauthn/auth", headers: { cookie }, payload,
         })).statusCode).toBe(400);
-        await app.inject({ method: "POST", url: "/api/vault/lock", headers: { cookie } });
-        expect(isVaultUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(false);
+        await app.inject({ method: "POST", url: "/api/privacy/lock", headers: { cookie } });
+        expect(isUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(false);
       });
 
-      it("does not accept a privacy challenge for the vault or a failed assertion", async () => {
+      it("refuses a missing challenge, an unknown purpose and a failed assertion", async () => {
         const { cookie, sessionId } = await prepare();
-        await app.inject({
-          method: "POST", url: "/api/webauthn/auth/options", headers: { cookie },
-        });
         expect((await app.inject({
           method: "POST", url: "/api/webauthn/auth", headers: { cookie },
-          payload: { response: assertion, purpose: "vault" },
+          payload: { response: assertion, purpose: "privacy" },
+        })).statusCode).toBe(400);
+        // "vault" was a purpose until the vault was removed.
+        expect((await app.inject({
+          method: "POST", url: "/api/webauthn/auth/options", headers: { cookie },
+          payload: { purpose: "vault" },
         })).statusCode).toBe(400);
         expect(verifyAuthenticationResponse).not.toHaveBeenCalled();
         await app.inject({
           method: "POST", url: "/api/webauthn/auth/options", headers: { cookie },
-          payload: { purpose: "vault" },
+          payload: { purpose: "privacy" },
         });
         vi.mocked(verifyAuthenticationResponse).mockRejectedValue(new Error("Invalid signature"));
         expect((await app.inject({
           method: "POST", url: "/api/webauthn/auth", headers: { cookie },
-          payload: { response: assertion, purpose: "vault" },
+          payload: { response: assertion, purpose: "privacy" },
         })).statusCode).toBe(403);
-        expect(isVaultUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(false);
+        expect(isUnlocked(`${sessionId}:${await ownerProfileId()}`)).toBe(false);
       });
     });
   it("creates a real session only after successful verification and rejects replay", async () => {
@@ -218,8 +213,8 @@ describe("passkey registration", () => {
 
   it("needs the account password, not just a session", async () => {
     const c = await cookie();
-    // A session alone used to be enough, and a passkey then opened the vault
-    // without its PIN.
+    // A session alone used to be enough, and a passkey then unlocked discreet
+    // mode without its password.
     expect((await options(c)).statusCode).toBe(403);
     expect((await options(c, {})).statusCode).toBe(403);
     const wrong = await options(c, { accountPassword: "not-it" });

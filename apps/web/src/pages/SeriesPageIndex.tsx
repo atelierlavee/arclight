@@ -24,7 +24,7 @@ import {
 } from "@/lib/seriesApi";
 import { thumbnailUrl, updateItem } from "@/lib/mediaItemApi";
 import { openWatchPage } from "@/lib/appEvents";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 import { invalidateItemEverywhere } from "@/lib/invalidate";
 import { qk } from "@/lib/queryKeys";
 import { useIsOwner } from "@/lib/profile";

@@ -8,7 +8,7 @@ import { mediaItems, performers, studios, tags } from "../db/schema.js";
 import { deletePerformerImage, savePerformerImage } from "../media/performerImages.js";
 import { logActivity } from "../activity/log.js";
 import { serialized } from "../auth/serialize.js";
-import { hiddenGate } from "../library/visibility.js";
+import { decoyGate } from "../library/visibility.js";
 import { applySync, previewSync, type SyncChoices } from "../library/stashdbSync.js";
 import {
   downloadStashDbImage,
@@ -31,7 +31,7 @@ async function reachableItem(request: FastifyRequest, rawId: unknown) {
   const [item] = await db
     .select({ id: mediaItems.id, title: mediaItems.title, thumbnailFile: mediaItems.thumbnailFile })
     .from(mediaItems)
-    .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+    .where(and(eq(mediaItems.id, id), decoyGate(request)));
   return item ?? null;
 }
 

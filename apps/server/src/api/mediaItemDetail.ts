@@ -13,7 +13,7 @@ import {
   playbackStates,
   studios,
 } from "../db/schema.js";
-import { hiddenGate, itemReachable, visibleItems } from "../library/visibility.js";
+import { decoyGate, itemReachable, visibleItems } from "../library/visibility.js";
 import {
   fetchRelated,
   GALLERY_PREVIEW_LIMIT,
@@ -48,9 +48,9 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
       .leftJoin(studios, eq(studios.id, mediaItems.studioId))
       .leftJoin(playbackStates, playbackJoin(profile))
       .leftJoin(mediaFiles, eq(mediaFiles.mediaItemId, mediaItems.id))
-      // A vault item answers 404, not 403, unless this session has the vault
-      // open: "forbidden" would confirm that the id is something hidden.
-      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), hiddenGate(request)));
+      // The decoy gets 404, not 403: "forbidden" would confirm that the id
+      // is something real.
+      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), decoyGate(request)));
     if (!item) {
       reply.code(404);
       return { error: "Not found" };
@@ -79,8 +79,8 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
   app.get<{ Params: { id: string } }>("/api/media-items/:id/gallery", async (request, reply) => {
     const profile = profileId(request);
     const id = Number(request.params.id);
-    // The strip names the folder's photos and the album, so a hidden video's
-    // gallery is as much a leak as the video itself.
+    // The strip names the folder's photos and the album, so it answers
+    // exactly when the video itself would.
     if (!(await itemReachable(request, id))) {
       reply.code(404);
       return { error: "Not found" };
@@ -210,7 +210,7 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
     const [item] = await db
       .select()
       .from(mediaItems)
-      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), hiddenGate(request)));
+      .where(and(eq(mediaItems.id, id), eq(mediaItems.inScope, true), decoyGate(request)));
     if (!item) {
       reply.code(404);
       return { error: "Not found" };

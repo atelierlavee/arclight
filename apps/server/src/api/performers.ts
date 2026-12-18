@@ -38,11 +38,7 @@ import { parsePerformerDetails, type PerformerDetailsBody } from "./performerDet
 
 import { profileId } from "../auth/profileContext.js";
 import { performerIsFollowed } from "../library/following.js";
-import {
-  itemRating,
-  performerIsFavorite,
-  setPerformerFavorite,
-} from "../library/profileState.js";
+import { itemRating } from "../library/profileState.js";
 import {
   fetchRelated,
   itemColumnsFor,
@@ -99,22 +95,13 @@ function dedupeNames(names: string[]): string[] {
   return out;
 }
 
-/** One performer's favourite flag for one profile. */
-async function performerStateFor(
-  profile: number,
-  performerId: number,
-): Promise<{ isFavorite: boolean; followedAt: Date | null }> {
+/** When this profile started following one performer, or null. */
+async function performerStateFor(profile: number, performerId: number): Promise<{ followedAt: Date | null }> {
   const [row] = await db
-    .select({
-      isFavorite: profilePerformerState.isFavorite,
-      followedAt: profilePerformerState.followedAt,
-    })
+    .select({ followedAt: profilePerformerState.followedAt })
     .from(profilePerformerState)
     .where(and(eq(profilePerformerState.profileId, profile), eq(profilePerformerState.performerId, performerId)));
-  return {
-    isFavorite: row?.isFavorite ?? false,
-    followedAt: row?.followedAt ?? null,
-  };
+  return { followedAt: row?.followedAt ?? null };
 }
 
 export async function performerRoutes(app: FastifyInstance): Promise<void> {
@@ -134,7 +121,6 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       .select({
         id: performers.id,
         name: performers.name,
-        isFavorite: performerIsFavorite(profile, performers.id),
         isFollowed: performerIsFollowed(profile, performers.id),
         archivedAt: performers.archivedAt,
         hasImage: sql<boolean>`(${performers.imageFile} is not null)`,
@@ -177,14 +163,13 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       .groupBy(
         performers.id,
         performers.name,
-        performerIsFavorite(profile, performers.id),
         performerIsFollowed(profile, performers.id),
         performers.imageFile,
         performers.bannerFile
       )
-      // Favourites first, then alphabetically within each group. Plain name
+      // Followed first, then alphabetically within each group. Plain name
       // ordering is ASCII, which sorts "Zoe" before "alice".
-      .orderBy(desc(performerIsFavorite(profile, performers.id)), sql`lower(${performers.name})`);
+      .orderBy(desc(performerIsFollowed(profile, performers.id)), sql`lower(${performers.name})`);
 
     // The studio each performer appears with most, for the card. Over the
     // same visible videos as the counts above.
@@ -269,7 +254,7 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
         .select({
           id: performers.id,
           name: performers.name,
-          isFavorite: performerIsFavorite(profile, performers.id),
+          isFollowed: performerIsFollowed(profile, performers.id),
           hasImage: sql<boolean>`(${performers.imageFile} is not null)`,
           hasBanner: sql<boolean>`(${performers.bannerFile} is not null)`,
           imageVersion: performers.imageFile,
@@ -481,7 +466,7 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       .select({
         id: coPerformer.id,
         name: coPerformer.name,
-        isFavorite: performerIsFavorite(profile, coPerformer.id),
+        isFollowed: performerIsFollowed(profile, coPerformer.id),
         hasImage: sql<boolean>`(${coPerformer.imageFile} is not null)`,
         hasBanner: sql<boolean>`(${coPerformer.bannerFile} is not null)`,
         imageVersion: coPerformer.imageFile,
@@ -572,7 +557,6 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       hasBanner: performer.bannerFile !== null,
       imageVersion: performer.imageFile,
       bannerVersion: performer.bannerFile,
-      isFavorite: personal.isFavorite,
       followedAt: personal.followedAt,
       archivedAt: performer.archivedAt,
       // Detail only, deliberately: a bio is prose, and the performers grid
@@ -786,7 +770,6 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
     Body: PerformerDetailsBody & {
       name?: string;
       bio?: string | null;
-      isFavorite?: boolean;
       /** True archives them now; false brings them back. */
       archived?: boolean;
       bannerPositionY?: number;
@@ -802,21 +785,11 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
     "/api/performers/:id",
     async (request, reply) => {
       const id = Number(request.params.id);
-      const profile = profileId(request);
-      // The one per-profile field on a library-wide record: a non-owner may
-      // favourite a performer and nothing else (auth/ownerRoutes.ts).
+      // Owner only (auth/ownerRoutes.ts): following, the one per-profile
+      // thing about a performer, has its own route.
       const body = request.body ?? {};
-      if (!request.profile?.isOwner && Object.keys(body).some((key) => key !== "isFavorite")) {
-        reply.code(403);
-        return { error: "Only the owner profile can edit performers", code: "owner_only" };
-      }
-      if (body.isFavorite !== undefined && typeof body.isFavorite !== "boolean") {
-        reply.code(400);
-        return { error: "isFavorite must be a boolean" };
-      }
       const {
         bio,
-        isFavorite,
         archived,
         bannerPositionY,
         imagePositionX,
@@ -898,51 +871,40 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
         return { error: "careerStart cannot be after careerEnd" };
       }
 
-      if (isFavorite === undefined && Object.keys(partial).length === 0) {
+      if (Object.keys(partial).length === 0) {
         reply.code(400);
         return { error: "Nothing to update" };
       }
 
-      if (isFavorite !== undefined) await setPerformerFavorite(profile, id, isFavorite);
-
-      if (Object.keys(partial).length > 0) {
-        try {
-          await db.update(performers).set(partial).where(eq(performers.id, id));
-        } catch (error) {
-          // A rename racing another save of the same name: the index decides.
-          if (!isUniqueViolation(error)) throw error;
-          reply.code(409);
-          return { error: `A performer named "${partial.name}" already exists` };
-        }
+      try {
+        await db.update(performers).set(partial).where(eq(performers.id, id));
+      } catch (error) {
+        // A rename racing another save of the same name: the index decides.
+        if (!isUniqueViolation(error)) throw error;
+        reply.code(409);
+        return { error: `A performer named "${partial.name}" already exists` };
       }
 
       const [updated] = await db.select().from(performers).where(eq(performers.id, id));
 
-      // Only the owner's edits: a non-owner can only favourite, and their
-      // favourites are their own business, not the library's log.
-      if (request.profile?.isOwner) {
-        const changes: string[] = [];
-        if (partial.name !== undefined && partial.name !== existing.name) changes.push(`name → "${partial.name}"`);
-        if (bio !== undefined) changes.push(partial.bio ? "bio updated" : "bio cleared");
-        if (isFavorite !== undefined) changes.push(isFavorite ? "favorited" : "unfavorited");
-        if (archived !== undefined) changes.push(archived ? "archived" : "unarchived");
-        for (const [field, value] of Object.entries(details.value)) {
-          changes.push(value === null ? `${field} cleared` : `${field} → ${String(value)}`);
-        }
-        // Photo framing isn't logged: each drag of the frame saves, and a
-        // line per drag would bury everything else.
-        if (changes.length > 0) {
-          await logActivity(
-            "performer",
-            `Edited "${updated.name}": ${changes.join(", ")}`,
-            { performerId: id, fields: changes },
-          );
-        }
+      const changes: string[] = [];
+      if (partial.name !== undefined && partial.name !== existing.name) changes.push(`name → "${partial.name}"`);
+      if (bio !== undefined) changes.push(partial.bio ? "bio updated" : "bio cleared");
+      if (archived !== undefined) changes.push(archived ? "archived" : "unarchived");
+      for (const [field, value] of Object.entries(details.value)) {
+        changes.push(value === null ? `${field} cleared` : `${field} → ${String(value)}`);
+      }
+      // Photo framing isn't logged: each drag of the frame saves, and a
+      // line per drag would bury everything else.
+      if (changes.length > 0) {
+        await logActivity(
+          "performer",
+          `Edited "${updated.name}": ${changes.join(", ")}`,
+          { performerId: id, fields: changes },
+        );
       }
 
-      // Answered with this profile's favourite folded in, under the name the
-      // column used to have.
-      return { performer: { ...updated, isFavorite: (await performerStateFor(profile, id)).isFavorite } };
+      return { performer: updated };
     }
   );
 
@@ -1001,8 +963,8 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
    * This profile's history with a performer: when it first and last watched
    * one of their videos, how long in all, how many times it finished one,
    * and which of theirs it has spent the most time on. From the hourly watch
-   * log, so "first" is as far back as the log goes. Videos hidden from this
-   * profile, or no longer in the library, don't count.
+   * log, so "first" is as far back as the log goes. Videos no longer in the
+   * library don't count.
    */
   app.get<{ Params: { id: string } }>("/api/performers/:id/history", async (request, reply) => {
     const profile = profileId(request);

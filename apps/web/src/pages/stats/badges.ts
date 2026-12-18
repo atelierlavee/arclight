@@ -3,7 +3,6 @@
 
 import {
   Award,
-  Bookmark,
   Cake,
   CalendarCheck,
   CalendarDays,
@@ -54,7 +53,6 @@ const FAMILY_ICONS: Record<string, LucideIcon> = {
   critic: Star,
   explorer: Compass,
   people: Users,
-  moments: Bookmark,
   counter: Droplets,
   videos: Film,
   "active-days": CalendarCheck,

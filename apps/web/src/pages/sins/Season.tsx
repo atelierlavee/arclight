@@ -434,7 +434,7 @@ const RULES: [string, string][] = [
   ["A season trial", "500 sin"],
   ["A trophy", "150 bronze · 300 silver · 600 gold"],
   ["Following someone", "10 sin, up to 5 a week"],
-  ["Rating, tier-ranking or a note", "5 sin, up to 50 a day"],
+  ["Rating or a note", "5 sin, up to 50 a day"],
   ["A fire mark", "2 sin, up to 40 a day"],
 ];
 
@@ -481,7 +481,7 @@ export function Seasons({ progress }: { progress: Progress }) {
           <h3 className="text-3xl font-black tracking-tight md:text-4xl">How sin is earned</h3>
           <p className="mt-4 max-w-md text-muted-foreground">
             Every sin counts twice: towards your rank, which never falls, and towards this season's level, which
-            starts again each quarter. Videos in the Vault earn nothing.
+            starts again each quarter.
           </p>
         </div>
         <dl>

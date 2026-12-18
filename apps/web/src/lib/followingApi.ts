@@ -43,7 +43,6 @@ export type SuggestedPerformer = SuggestionFigures & {
   name: string;
   hasImage: boolean;
   hasBanner: boolean;
-  isFavorite: boolean;
 };
 
 export type SuggestedStudio = SuggestionFigures & { id: number; name: string };
@@ -110,7 +109,7 @@ export { setPerformerFollowed, setStudioFollowed };
  * Why something is suggested, in a few words: the two or three strongest
  * figures, strongest first. "6 h watched · 3 counted · 4 favourites".
  */
-export function suggestionReasons(figures: SuggestionFigures, isFavorite = false): string[] {
+export function suggestionReasons(figures: SuggestionFigures): string[] {
   const reasons: { weight: number; text: string }[] = [];
   const hours = figures.secondsWatched / 3600;
   if (hours >= 1) reasons.push({ weight: hours * 2, text: `${Math.round(hours)} h watched` });
@@ -126,7 +125,6 @@ export function suggestionReasons(figures: SuggestionFigures, isFavorite = false
     });
   if (figures.averageRating !== null)
     reasons.push({ weight: figures.averageRating, text: `${figures.averageRating}★ on average` });
-  if (isFavorite) reasons.push({ weight: 5, text: "a favourite" });
   return reasons
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 3)

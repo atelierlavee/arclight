@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Heart, Pin } from "lucide-react";
-import { invalidatePerformer } from "@/lib/invalidate";
+import { Pin } from "lucide-react";
 
 // Dwell before the panel appears, matching the media tiles.
 const HOVER_DELAY_MS = 450;
@@ -12,11 +10,9 @@ import { cn } from "@/lib/utils";
 import {
   performerPortraitUrl,
   portraitStyle,
-  setPerformerFavorite,
   type PerformerSummary,
 } from "@/lib/performerApi";
 import { isPinned, togglePin } from "@/lib/pinned";
-import { useToast } from "@/lib/toast";
 import { MuseBadge } from "./MuseBadge";
 import { PerformerHoverCard } from "./PerformerHoverCard";
 import { arrivedAgo } from "@/lib/followingApi";
@@ -50,8 +46,6 @@ export function PerformerCard({
   const [imageFailed, setImageFailed] = useState(false);
   const portrait = performerPortraitUrl(performer);
   const showImage = portrait !== null && !imageFailed;
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
   const [pinned, setPinned] = useState(() => isPinned(`performer:${performer.id}`));
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -65,24 +59,6 @@ export function PerformerCard({
       if (hoverTimer.current) clearTimeout(hoverTimer.current);
     };
   }, []);
-
-  const favorite = useMutation({
-    mutationFn: (next: boolean) => setPerformerFavorite(performer.id, next),
-    onSuccess: () => {
-      // The list re-sorts around this, so it has to come back from the server
-      // rather than being patched in place.
-      invalidatePerformer(queryClient, performer.id);
-    },
-    // The heart fills from server state, so a failure just leaves it looking
-    // unpressed — indistinguishable from the click not registering at all.
-    onError: (error) => {
-      toast({
-        title: "Could not update favourite",
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "error",
-      });
-    },
-  });
 
   function open() {
     if (cardRef.current) setAnchorRect(cardRef.current.getBoundingClientRect());
@@ -106,9 +82,9 @@ export function PerformerCard({
 
   return (
     <>
-      {/* A wrapper rather than the card itself being the button: the favourite
+      {/* A wrapper rather than the card itself being the button: the pin
         toggle is a button too, and a button inside a button is invalid HTML —
-        browsers drop the inner one, so the heart would simply not work. */}
+        browsers drop the inner one, so the pin would simply not work. */}
       <div
         ref={cardRef}
         onMouseEnter={handleMouseEnter}
@@ -215,30 +191,6 @@ export function PerformerCard({
           )}
         >
           <Pin className={cn("size-4", pinned && "fill-white")} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => favorite.mutate(!performer.isFavorite)}
-          disabled={favorite.isPending}
-          aria-pressed={performer.isFavorite}
-          aria-label={
-            performer.isFavorite
-              ? `Remove ${performer.name} from favourites`
-              : `Add ${performer.name} to favourites`
-          }
-          title={performer.isFavorite ? "Remove from favourites" : "Add to favourites"}
-          className={cn(
-            "absolute right-2 top-2 z-10 hidden size-8 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/20 backdrop-blur-sm transition-all hover:bg-black/85 focus-visible:opacity-100 disabled:opacity-50 md:flex",
-            // Hidden until hover on a pointer device, but a favourited card
-            // keeps its heart — that mark is why the card is sitting at the top
-            // of the page, so hiding it would make the ordering look arbitrary.
-            // Small screens have no hover state, so it stays put there.
-            "md:opacity-0 md:group-hover:opacity-100",
-            performer.isFavorite && "md:opacity-100",
-          )}
-        >
-          <Heart className={cn("size-4", performer.isFavorite && "fill-red-500 text-red-500")} />
         </button>
       </div>
       {anchorRect && (

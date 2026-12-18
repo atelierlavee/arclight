@@ -5,15 +5,14 @@ import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { fireMarks, mediaItems } from "../db/schema.js";
-import { hiddenGate, itemReachable } from "../library/visibility.js";
+import { decoyGate, itemReachable } from "../library/visibility.js";
 import { profileId } from "../auth/profileContext.js";
 
 /**
  * The fire button: "this is hot", marked mid-scene with one key.
  *
- * Deliberately lighter than a bookmark — no label, no note, no activity log
- * entry — because it is pressed in the moment, often several times in one
- * scene, and a log line per press would bury everything else. One row per
+ * Deliberately light — no label, no note, no activity log entry — because
+ * it is pressed in the moment, often several times in one scene, and a log line per press would bury everything else. One row per
  * press: the seek bar draws their density, Best bits ranks by it, and the
  * sin system counts them.
  */
@@ -35,7 +34,7 @@ const columns = {
 export async function fireMarkRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id/fire-marks", async (request, reply) => {
     const id = Number(request.params.id);
-    // Where a vault item got you going is as revealing as the item itself.
+    // 404 like the item's detail, so the decoy cannot read marks by id.
     if (!(await itemReachable(request, id))) {
       reply.code(404);
       return { error: "Not found" };
@@ -61,7 +60,7 @@ export async function fireMarkRoutes(app: FastifyInstance): Promise<void> {
       const [item] = await db
         .select({ durationSeconds: mediaItems.durationSeconds })
         .from(mediaItems)
-        .where(and(eq(mediaItems.id, id), hiddenGate(request)));
+        .where(and(eq(mediaItems.id, id), decoyGate(request)));
       if (!item) {
         reply.code(404);
         return { error: "Not found" };
@@ -77,7 +76,8 @@ export async function fireMarkRoutes(app: FastifyInstance): Promise<void> {
         return { id: null, positionSeconds: Math.floor(positionSeconds), createdAt: null };
       }
 
-      // Clamped like a bookmark: the last frame reports a time a hair past the end.
+      // Clamped to the length: the last frame reports a time a hair past the end,
+      // and a mark past 100% would hang off the end of the seek bar.
       const whole = Math.floor(positionSeconds);
       const position = item.durationSeconds != null ? Math.min(whole, item.durationSeconds) : whole;
       const [created] = await db

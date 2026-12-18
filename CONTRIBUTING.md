@@ -121,19 +121,19 @@ where the code is.
 - **Decide who may call each new route.** Library-wide changes (folders,
   scans, backups, cleanup, settings) belong to the owner, so add them to
   `OWNER_ONLY_ROUTES` in `auth/ownerRoutes.ts`. Per-profile actions (ratings,
-  bookmarks, history, vault) go in `PROFILE_ROUTES` in the same file, with a
+  fire marks, history) go in `PROFILE_ROUTES` in the same file, with a
   one-line reason. `api/profiles.test.ts` fails if a non-GET route is in
   neither list.
 - **Never filter visibility by hand.** Use the helpers in
-  `library/visibility.ts` (`visibleItems`, `itemReachable`, `hiddenGate`) for
-  any query that returns media. They handle vault items, missing files, folders
-  that are no longer scanned, and items still in the Inbox.
-  `api/hiddenLeaks.test.ts` checks that vault items don't leak. Add your
-  endpoint to it if it returns media.
+  `library/visibility.ts` (`visibleItems`, `itemReachable`, `decoyGate`) for
+  any query that returns media. They handle missing files, folders that are no
+  longer scanned, items still in the Inbox, and the decoy profile's empty
+  library. `api/decoy.test.ts` checks that a decoy sign-in sees nothing. Add
+  your endpoint to it if it returns media.
 - **Scope per-profile data with `profileId(request)`.** One profile must never
-  see another's history, ratings or bookmarks.
+  see another's history, ratings or fire marks.
 - **Cap and clean input.** Trim strings, cap lengths and list sizes, and parse
-  ids with `parseId`. See `api/bookmarks.ts` for the pattern.
+  ids with `parseId`. See `api/collections.ts` for the pattern.
 
 ### Database
 

@@ -141,9 +141,8 @@ describe("GET /api/disk/tree", () => {
     expect(find(root, "Studio A/2024")).toMatchObject({ files: 1 });
   });
 
-  it("leaves out vault, missing and inbox videos, and folders holding only those", async () => {
+  it("leaves out missing and inbox videos, and folders holding only those", async () => {
     await video("/media/Shown/a.mp4");
-    await video("/media/Vault/a.mp4", { hiddenAt: new Date() });
     await video("/media/Gone/a.mp4", { missingSince: new Date() });
     await video("/media/Inbox/a.mp4", { triagedAt: null });
 
@@ -224,11 +223,6 @@ describe("GET /api/disk/files", () => {
     await video("/media/100x/b.mp4");
     const res = (await get(`/api/disk/files?root=${rootId}&path=${encodeURIComponent("100%")}`)).json();
     expect(res.files.map((f: { name: string }) => f.name)).toEqual(["a.mp4"]);
-  });
-
-  it("hides vault videos", async () => {
-    await video("/media/a.mp4", { hiddenAt: new Date() });
-    expect((await get(`/api/disk/files?root=${rootId}`)).json().files).toEqual([]);
   });
 
   it("rejects a bad root or a path that climbs out", async () => {

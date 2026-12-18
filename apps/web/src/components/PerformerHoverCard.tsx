@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Heart, Users } from "lucide-react";
+import { ArrowRight, Users } from "lucide-react";
 import { fetchPerformer, performerBannerUrl } from "@/lib/performerApi";
 import { flyoutBox } from "@/lib/hoverCard";
 import { Portal } from "./Portal";
@@ -185,12 +185,6 @@ export function PerformerHoverCard({
           <h2 className="sensitive absolute bottom-3 left-4 right-4 truncate text-lg font-bold text-white drop-shadow-md">
             {performer.name}
           </h2>
-          {performer.isFavorite && (
-            <Heart
-              className="absolute right-3 top-3 size-4 fill-red-500 text-red-500 drop-shadow"
-              aria-label="Favourite performer"
-            />
-          )}
         </div>
 
         <div className="space-y-3 p-4">

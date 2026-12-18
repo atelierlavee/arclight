@@ -44,7 +44,7 @@ describe("tag families", () => {
     const { outdoor, vacation, beach } = await tagFamily();
     await send("PATCH", `/api/tags/${beach}`, { description: "Sand." });
     await linkTag(await makeItem(libraryId), beach);
-    await linkTag(await makeItem(libraryId, { hiddenAt: new Date() }), beach);
+    await linkTag(await makeItem(libraryId, { missingSince: new Date() }), beach);
 
     const listed = (await get("/api/tags")).json().tags.find((t: { id: number }) => t.id === beach);
     expect(listed).toMatchObject({ description: "Sand.", itemCount: 1 });

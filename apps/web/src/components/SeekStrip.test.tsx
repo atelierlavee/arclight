@@ -14,7 +14,6 @@ function strip(props: Partial<React.ComponentProps<typeof SeekStrip>> = {}) {
       duration={100}
       currentTime={0}
       sprite={undefined}
-      bookmarks={[]}
       visible
       onSeek={() => {}}
       {...props}

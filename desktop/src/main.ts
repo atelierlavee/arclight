@@ -290,7 +290,6 @@ function showLoading(message: string): BrowserWindow {
 const TOUCH_ID_REASONS: Record<string, string> = {
   register: "set up Touch ID for Arc Light",
   privacy: "turn off discreet mode",
-  vault: "open the vault",
   login: "sign in to Arc Light",
 };
 

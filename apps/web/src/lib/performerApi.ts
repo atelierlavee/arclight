@@ -11,9 +11,7 @@ export type PerformerSummary = {
   /** Change with every upload; folded into the image URLs so they refresh. */
   imageVersion?: string | null;
   bannerVersion?: string | null;
-  /** Pins them to the top of the performers page. */
-  isFavorite: boolean;
-  /** Followed by the current profile: their own section, above favourites. */
+  /** Followed by the current profile: their own section on the performers page. */
   isFollowed?: boolean;
   /** When they were archived, as an ISO string; null while active. Only the
    *  performers page asks for archived ones, so elsewhere this is always null. */
@@ -49,7 +47,7 @@ export type YearGroup = { year: number | null; count: number };
 export type CoPerformer = {
   id: number;
   name: string;
-  isFavorite: boolean;
+  isFollowed: boolean;
   hasImage: boolean;
   hasBanner: boolean;
   imageVersion?: string | null;
@@ -291,7 +289,7 @@ export function withStudioCircles(network: PerformerNetwork): PerformerNetwork {
           videoCount: studio.videoCount,
           hasImage: false,
           hasBanner: false,
-          isFavorite: false,
+          isFollowed: false,
           representativeItemId: null,
           imagePositionX: 50,
           imagePositionY: 0,
@@ -473,15 +471,6 @@ export async function setPerformerFollowed(id: number, follow: boolean): Promise
     body: JSON.stringify({ follow }),
   });
   if (!res.ok) throw new Error(`Failed to update following: ${res.status}`);
-}
-
-export async function setPerformerFavorite(id: number, isFavorite: boolean): Promise<void> {
-  const res = await fetch(`/api/performers/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ isFavorite }),
-  });
-  if (!res.ok) throw new Error(`Failed to save favourite: ${res.status}`);
 }
 
 export async function setPerformerArchived(id: number, archived: boolean): Promise<void> {

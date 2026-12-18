@@ -680,7 +680,7 @@
 
 /*
   The player draws its own seek bar (SeekStrip) for the previews and
-  bookmark ticks the native one cannot show. Two bars stacked one above the
+  heat strip the native one cannot show. Two bars stacked one above the
   other read as a glitch, so the native timeline goes while the custom one is
   there — only the timeline: play, volume and fullscreen stay native.
 

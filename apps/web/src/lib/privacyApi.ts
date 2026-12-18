@@ -49,7 +49,7 @@ export async function unlockPrivacy(password: string): Promise<UnlockResult> {
 }
 
 /**
- * Locks this session's privacy and vault unlocks on the server. Best effort:
+ * Locks this session's privacy unlock on the server. Best effort:
  * the lock screen goes up whether or not this reaches the server.
  */
 export async function lockPrivacy(): Promise<void> {

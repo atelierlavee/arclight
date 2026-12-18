@@ -11,7 +11,7 @@
  * alternative spelling of the path cannot slip past an entry.
  *
  * The rule of thumb: the owner manages the library and the site; every
- * profile manages its own history, favourites, ratings, bookmarks, vault,
+ * profile manages its own history, favourites, ratings, fire marks,
  * privacy password and appearance. api/ownerRoutes.test.ts makes every
  * non-GET route appear either here or in PROFILE_ROUTES with a reason, so a
  * new route cannot be added without someone deciding which it is.
@@ -90,6 +90,7 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/series",
   "POST /api/series/:id/cover",
   "DELETE /api/series/:id/cover",
+  "PATCH /api/performers/:id",
   "POST /api/performers/:id/image",
   "DELETE /api/performers/:id/image",
 
@@ -128,15 +129,15 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/webauthn/login": "public: passkey sign-in",
   "POST /api/webauthn/register/options": "registers a passkey for the current profile (PIN or account password proof)",
   "POST /api/webauthn/register": "registers a passkey for the current profile",
-  "POST /api/webauthn/auth/options": "unlocks the current profile's vault/privacy with its own passkey",
-  "POST /api/webauthn/auth": "unlocks the current profile's vault/privacy with its own passkey",
+  "POST /api/webauthn/auth/options": "unlocks the current profile's privacy with its own passkey",
+  "POST /api/webauthn/auth": "unlocks the current profile's privacy with its own passkey",
   "DELETE /api/webauthn/credentials/:id": "a profile removes its own passkeys (owner: any)",
   "POST /api/webauthn/desktop/login/options": "public: Touch ID sign-in in the Mac app",
   "POST /api/webauthn/desktop/login": "public: Touch ID sign-in in the Mac app",
   "POST /api/webauthn/desktop/register/options": "enrols Touch ID for the current profile (PIN or account password proof)",
   "POST /api/webauthn/desktop/register": "enrols Touch ID for the current profile",
-  "POST /api/webauthn/desktop/auth/options": "unlocks the current profile's vault/privacy with its own Touch ID",
-  "POST /api/webauthn/desktop/auth": "unlocks the current profile's vault/privacy with its own Touch ID",
+  "POST /api/webauthn/desktop/auth/options": "unlocks the current profile's privacy with its own Touch ID",
+  "POST /api/webauthn/desktop/auth": "unlocks the current profile's privacy with its own Touch ID",
   "POST /api/profiles/:id/select": "picking who is watching (PIN-checked)",
   "POST /api/profiles/deselect": "back to the picker",
   "PATCH /api/profiles/:id": "self may rename/recolour; anyone else's is checked in the handler (owner)",
@@ -146,24 +147,16 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "PUT /api/browser-state": "per-profile copy of the browser's pins, searches and recents",
   "PUT /api/privacy/password": "per-profile privacy password",
   "POST /api/privacy/unlock": "per-profile privacy unlock",
-  "POST /api/privacy/lock": "locks this session's own privacy and vault unlocks (panic key, auto-lock)",
-  "PUT /api/vault/pin": "per-profile vault PIN",
-  "POST /api/vault/unlock": "per-profile vault",
-  "POST /api/vault/lock": "per-profile vault",
-  "PUT /api/media-items/:id/hidden": "hides in the current profile's vault",
+  "POST /api/privacy/lock": "locks this session's own privacy unlock (panic key, auto-lock)",
   "PUT /api/media-items/:id/playback": "per-profile watch progress",
   "PUT /api/media-items/:id/watched": "per-profile watched state",
   "PUT /api/media-items/:id/watch-later": "per-profile Watch Later list",
   "PUT /api/media-items/:id/note": "per-profile private note",
   "PUT /api/performers/:id/follow": "per-profile following",
   "PUT /api/studios/:id/follow": "per-profile following",
-  "PUT /api/tiers/:kind": "per-profile tier list",
   "DELETE /api/continue-watching": "per-profile history",
-  "POST /api/media-items/:id/bookmarks": "per-profile bookmarks",
   "POST /api/media-items/:id/transcodes": "per-profile on-demand video playback",
   "DELETE /api/transcodes/:sessionId": "stops this profile's temporary video transcode",
-  "PATCH /api/bookmarks/:id": "per-profile bookmarks",
-  "DELETE /api/bookmarks/:id": "per-profile bookmarks",
   "POST /api/media-items/:id/fire-marks": "per-profile fire marks",
   "DELETE /api/fire-marks/:id": "per-profile fire marks",
   "POST /api/achievements/unlock": "per-profile trophies",
@@ -175,8 +168,6 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
   "PATCH /api/media-items/:id":
     "mixed: isFavorite/rating are per profile; every metadata field is refused for non-owners in the handler (OWNER_FIELDS)",
-  "PATCH /api/performers/:id":
-    "mixed: isFavorite is per profile; every other field is refused for non-owners in the handler",
 };
 
 /**
@@ -216,11 +207,6 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "PUT /api/privacy/password",
   "POST /api/privacy/unlock",
   "POST /api/privacy/lock",
-  "GET /api/vault",
-  "GET /api/vault/items",
-  "PUT /api/vault/pin",
-  "POST /api/vault/unlock",
-  "POST /api/vault/lock",
   "GET /api/achievements",
   // Quests and the channel dial, both empty for a decoy (below).
   "GET /api/quests",
@@ -253,7 +239,6 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/albums",
   "GET /api/stats",
   "GET /api/insights",
-  "GET /api/tiers/:kind",
   "GET /api/following",
   "GET /api/following/feed",
   "GET /api/following/summary",

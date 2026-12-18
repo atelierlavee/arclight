@@ -10,7 +10,7 @@ import {
   makeLibrary,
   makePerformer,
   ownerProfileId,
-  setPerformerFavoriteFor,
+  setPerformerFollowedFor,
 } from "../test/fixtures.js";
 import { db } from "../db/client.js";
 import { profileSettings, watchLog } from "../db/schema.js";
@@ -44,21 +44,20 @@ const weekQuery = () => {
   return `start=${encodeURIComponent(start)}&week=${week}`;
 };
 
-/** A favourited performer with one video. */
-async function favourite(name: string, opts: { hidden?: boolean } = {}) {
+/** A followed performer with one video. */
+async function followed(name: string, opts: { missing?: boolean } = {}) {
   const performerId = await makePerformer(name);
-  const itemId = await makeItem(libraryId, { title: `${name} scene`, hiddenAt: opts.hidden ? new Date() : undefined });
+  const itemId = await makeItem(libraryId, { title: `${name} scene`, missingSince: opts.missing ? new Date() : undefined });
   await linkPerformer(itemId, performerId);
-  await setPerformerFavoriteFor(performerId, true);
+  await setPerformerFollowedFor(performerId, true);
   return { performerId, itemId };
 }
 
 describe("drawMuse", () => {
-  const c = (id: number, recentSeconds = 0, favorite = false): MuseCandidate => ({
+  const c = (id: number, recentSeconds = 0): MuseCandidate => ({
     id,
     name: `P${id}`,
     recentSeconds,
-    favorite,
   });
 
   it("is stable for the same seed", () => {
@@ -90,13 +89,13 @@ describe("drawMuse", () => {
 });
 
 describe("GET /api/muse", () => {
-  it("is null with no favourites or follows", async () => {
+  it("is null with no follows", async () => {
     await makePerformer("Nobody");
     expect((await get(`/api/muse?${weekQuery()}`)).json()).toEqual({ muse: null });
   });
 
-  it("draws a favourite with a visible video, and holds it all week", async () => {
-    const { performerId, itemId } = await favourite("Alex");
+  it("draws someone followed with a visible video, and holds it all week", async () => {
+    const { performerId, itemId } = await followed("Alex");
     const first = (await get(`/api/muse?${weekQuery()}`)).json().muse;
     expect(first.performer).toMatchObject({ id: performerId, name: "Alex" });
     expect(first.best.map((i: { id: number }) => i.id)).toEqual([itemId]);
@@ -106,14 +105,14 @@ describe("GET /api/muse", () => {
     expect(again.performer.id).toBe(performerId);
   });
 
-  it("never draws someone whose only videos are in the vault", async () => {
-    await favourite("Hidden", { hidden: true });
+  it("never draws someone whose only videos are missing", async () => {
+    await followed("Gone", { missing: true });
     expect((await get(`/api/muse?${weekQuery()}`)).json()).toEqual({ muse: null });
   });
 
-  it("keeps vaulted videos out of the muse's best", async () => {
-    const { performerId, itemId } = await favourite("Sam");
-    const secret = await makeItem(libraryId, { title: "Secret", hiddenAt: new Date() });
+  it("keeps missing videos out of the muse's best", async () => {
+    const { performerId, itemId } = await followed("Sam");
+    const secret = await makeItem(libraryId, { title: "Secret", missingSince: new Date() });
     await linkPerformer(secret, performerId);
     const muse = (await get(`/api/muse?${weekQuery()}`)).json().muse;
     expect(muse.best.map((i: { id: number }) => i.id)).toEqual([itemId]);
@@ -126,8 +125,8 @@ describe("GET /api/muse", () => {
 
 describe("reroll and pick", () => {
   it("reroll draws someone else", async () => {
-    await favourite("One");
-    await favourite("Two");
+    await followed("One");
+    await followed("Two");
     const first = (await get(`/api/muse?${weekQuery()}`)).json().muse.performer.id;
     const rerolled = (await send("POST", "/api/muse/reroll", thisWeek())).json().muse.performer.id;
     expect(rerolled).not.toBe(first);
@@ -135,8 +134,8 @@ describe("reroll and pick", () => {
   });
 
   it("pick sets the muse by hand, only from candidates", async () => {
-    await favourite("One");
-    const { performerId } = await favourite("Two");
+    await followed("One");
+    const { performerId } = await followed("Two");
     const stranger = await makePerformer("Stranger");
     const pickRes = await send("POST", "/api/muse/pick", { performerId, ...thisWeek() });
     const picked = pickRes.json().muse;
@@ -146,8 +145,8 @@ describe("reroll and pick", () => {
   });
 
   it("lists past muses in the hall of fame, this week marked", async () => {
-    const { performerId } = await favourite("Old");
-    await favourite("New");
+    const { performerId } = await followed("Old");
+    await followed("New");
     const pid = await ownerProfileId();
     const { start, week } = thisWeek();
     await db.insert(profileSettings).values({
@@ -165,8 +164,8 @@ describe("reroll and pick", () => {
 
 describe("drawing the muse", () => {
   it("weighs who was watched least lately", async () => {
-    const busy = await favourite("Busy");
-    const quiet = await favourite("Quiet");
+    const busy = await followed("Busy");
+    const quiet = await followed("Quiet");
     const pid = await ownerProfileId();
     await db.insert(watchLog).values({ profileId: pid, mediaItemId: busy.itemId, hour: new Date(), seconds: 200 * 3600 });
     const muse = (await get(`/api/muse?${weekQuery()}`)).json().muse;

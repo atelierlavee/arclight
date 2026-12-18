@@ -20,8 +20,8 @@ import { logActivity } from "../activity/log.js";
  * manager): a dialog in the UI protects nothing while the endpoint behind it
  * is one request away. Restoring is the most destructive thing the app can
  * do; deleting a backup throws away the way back from it; and downloading one
- * hands over the entire library — every hidden item and vault entry
- * included — in a single file.
+ * hands over the entire library — every profile's history, notes and
+ * settings included — in a single file.
  *
  * With nothing configured there is nothing to prove, and the gate
  * deliberately lets the request through — which is what makes a fresh clone

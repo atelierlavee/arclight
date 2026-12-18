@@ -5,7 +5,6 @@ import { and, eq, notLike } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { autoSelectProfile, createSession } from "../auth/sessions.js";
 import { setSessionCookie } from "./auth.js";
-import { getVaultPinHash, unlockVault } from "../auth/vaultUnlock.js";
 import { profileId, unlockKey } from "../auth/profileContext.js";
 import { proveProfile } from "../auth/profileProof.js";
 import { markUnlocked, privacyLocked } from "../auth/privacyUnlock.js";
@@ -221,11 +220,11 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
    * password.
    *
    * A passkey is not just another way to sign in: it unlocks discreet mode
-   * and the vault on its own (see /api/webauthn/auth). Enrolling one with
-   * nothing but a session meant anyone at an unlocked browser could add their
-   * own fingerprint and walk straight past the vault PIN. The account
-   * password is what setting that PIN already demands, so it is the proof
-   * here too. Only the options step asks: the challenge it issues is the
+   * on its own (see /api/webauthn/auth). Enrolling one with nothing but a
+   * session meant anyone at an unlocked browser could add their own
+   * fingerprint and walk straight past the privacy password. The account
+   * password is what setting that password already demands, so it is the
+   * proof here too. Only the options step asks: the challenge it issues is the
    * only one /register will accept, so the proof carries through.
    */
   app.post<{ Body: { accountPassword?: string } | undefined }>(
@@ -339,18 +338,14 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
       return { error: "Not signed in" };
     }
     const purpose = request.body?.purpose ?? "privacy";
-    if (purpose !== "privacy" && purpose !== "vault") {
+    if (purpose !== "privacy") {
       reply.code(400);
       return { error: "Invalid unlock purpose" };
-    }
-    if (purpose === "vault" && !(await getVaultPinHash(profileId(request)))) {
-      reply.code(400);
-      return { error: "Set a vault PIN first" };
     }
     const existing = await db
       .select({ id: webauthnCredentials.id })
       .from(webauthnCredentials)
-      // Only this profile's own passkeys can unlock its vault or privacy.
+      // Only this profile's own passkeys can unlock its privacy.
       .where(
         and(
           eq(webauthnCredentials.userId, request.user.id),
@@ -386,16 +381,14 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
         return { error: "Not signed in" };
       }
       const purpose = request.body?.purpose ?? "privacy";
-      if (purpose !== "privacy" && purpose !== "vault") {
+      if (purpose !== "privacy") {
         reply.code(400);
         return { error: "Invalid unlock purpose" };
       }
       const expected = takeChallenge(`${purpose}:${unlockKey(request)}`);
       const credentialId = request.body?.response?.id;
-      // Logged as the password or PIN route for the same purpose would be:
-      // only the owner's, since another profile's vault and discreet mode
-      // are not the library's story (see api/vault.ts).
-      const what = purpose === "vault" ? "Vault" : "Privacy lock";
+      // Logged as the password route would be: only the owner's, since
+      // another profile's discreet mode is not the library's story.
       const log = request.profile?.isOwner
         ? (message: string) => logActivity(purpose, message, { method: "passkey" })
         : async () => {};
@@ -418,29 +411,21 @@ export async function webauthnRoutes(app: FastifyInstance): Promise<void> {
           )
         );
       if (!stored) {
-        await log(`Failed ${what.toLowerCase()} unlock attempt with a passkey`);
+        await log("Failed privacy lock unlock attempt with a passkey");
         reply.code(403);
         return { ok: false, error: "Unknown passkey" };
       }
 
       if (!request.body.response || !(await verifyAssertion(request.body.response, expected, stored))) {
-        await log(`Failed ${what.toLowerCase()} unlock attempt with a passkey`);
+        await log("Failed privacy lock unlock attempt with a passkey");
         reply.code(403);
         return { ok: false, error: "That didn't verify" };
       }
 
       // Same standing as the password: either credential guards discreet
       // mode, so either has to unlock what the password unlocks.
-      if (purpose === "vault") {
-        if (!(await getVaultPinHash(profileId(request)))) {
-          reply.code(400);
-          return { error: "Set a vault PIN first" };
-        }
-        unlockVault(unlockKey(request)!);
-      } else {
-        markUnlocked(unlockKey(request)!);
-      }
-      await log(`${what} unlocked with a passkey`);
+      markUnlocked(unlockKey(request)!);
+      await log("Privacy lock unlocked with a passkey");
       return { ok: true };
     }
   );

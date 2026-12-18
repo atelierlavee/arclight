@@ -62,7 +62,7 @@ export async function pickMuse(performerId: number): Promise<{ muse: Muse | null
   );
 }
 
-export async function fetchMuseCandidates(): Promise<{ performers: { id: number; name: string; favorite: boolean }[] }> {
+export async function fetchMuseCandidates(): Promise<{ performers: { id: number; name: string }[] }> {
   return json(await fetch("/api/muse/candidates"));
 }
 

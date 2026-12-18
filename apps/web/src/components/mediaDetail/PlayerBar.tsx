@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Maximize, Minimize, Pause, Play, Volume1, Volume2, VolumeX } from "lucide-react";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 import { cn } from "@/lib/utils";
 
 /**

@@ -8,12 +8,13 @@ import { describe, expect, it } from "vitest";
 /**
  * Routes must ask library/visibility.ts what is visible, not spell it out.
  *
- * The visibility rule has grown a column at a time — in scope, then not
- * missing, then not hidden — and every query that wrote the rule out by hand
- * froze it at whatever it was that day. That is how the storage, duplicates
- * and performer-network views came to leak vault items. This reads the route
- * files and fails when one filters on scope and missing-ness itself, so the
- * next hand-rolled copy is caught in review rather than in the vault.
+ * The visibility rule has grown a part at a time — in scope, then not
+ * missing, then approved, then empty for the decoy — and every query that
+ * wrote the rule out by hand froze it at whatever it was that day. That is
+ * how the storage, duplicates and performer-network views once came to show
+ * items the rest of the app left out. This reads the route files and fails
+ * when one filters on scope and missing-ness itself, so the next hand-rolled
+ * copy is caught in review rather than in use.
  *
  * Static and approximate on purpose: it looks for the filter shapes the code
  * actually uses (Drizzle `eq(x.inScope, …)` / `isNull(x.missingSince)` and
@@ -28,9 +29,6 @@ const API_DIR = path.resolve(import.meta.dirname, "../api");
  * would be the wrong answer rather than a missed helper.
  */
 const EXEMPT: Record<string, string> = {
-  // The vault's own listing: hidden items that are otherwise visible — the
-  // inverse of visibleItems() on one column, which no helper expresses.
-  "vault.ts": "lists hidden items, i.e. the complement of visibleItems() on hidden_at",
   // Library health counts missing videos, which visibleItems() excludes by
   // definition.
   "stats.ts": "counts missing videos for library health",
@@ -89,20 +87,18 @@ describe("visibility rule drift", () => {
 });
 
 /**
- * "Hidden" is per profile (profile_item_state), and only means anything for
- * the profile asking. A query that reads hidden_at by hand can easily forget
- * the profile and hide one person's vault from everybody — or, worse, show
- * it. So outside the helpers, only these files may touch it, each because it
- * lists the vault itself rather than filtering it out.
+ * The decoy rule — the decoy profile sees nothing — is written once, as
+ * `notDecoy` in library/visibility.ts, and every list and by-id lookup goes
+ * through it. A query that checks profiles.is_decoy itself is a second copy
+ * that can drift from the first, so outside that file no query may.
+ * (Drizzle's `profiles.isDecoy`, used by auth to find or refuse the decoy
+ * profile, is about the profile rather than the library and is not matched.)
  */
-const HIDDEN_STATE_ALLOWED: Record<string, string> = {
-  "library/profileState.ts": "the helpers themselves",
-  "api/vault.ts": "lists this profile's vault",
-  "api/missing.ts": "drops this profile's vault items from the missing list",
-  "activity/log.ts": "drops this profile's vault items from the log",
+const DECOY_RULE_ALLOWED: Record<string, string> = {
+  "library/visibility.ts": "notDecoy itself",
 };
 
-const HIDDEN_STATE = /\bprofileItemState\.hiddenAt\b|\bhidden_at\b/;
+const DECOY_RULE = /\bis_decoy\b/;
 const SRC_DIR = path.resolve(import.meta.dirname, "..");
 
 function sourceFiles(dir = SRC_DIR, prefix = ""): string[] {
@@ -113,21 +109,21 @@ function sourceFiles(dir = SRC_DIR, prefix = ""): string[] {
   });
 }
 
-describe("per-profile hidden state drift", () => {
-  it("only the vault's own listings read hidden_at outside library/profileState.ts", () => {
+describe("decoy rule drift", () => {
+  it("only library/visibility.ts checks is_decoy in a query", () => {
     const offenders = sourceFiles().filter((file) => {
-      if (file in HIDDEN_STATE_ALLOWED) return false;
-      return HIDDEN_STATE.test(stripComments(readFileSync(path.join(SRC_DIR, file), "utf8")));
+      if (file in DECOY_RULE_ALLOWED) return false;
+      return DECOY_RULE.test(stripComments(readFileSync(path.join(SRC_DIR, file), "utf8")));
     });
     expect(
       offenders,
-      "use visibleItems(profile)/notHidden(profile)/hiddenGate(request) or the profileState helpers",
+      "use visibleItems(profile)/visibleItemsSql(alias, profile)/notDecoy(profile)/decoyGate(request)",
     ).toEqual([]);
   });
 
   it("every allowance is still needed", () => {
-    const unneeded = Object.keys(HIDDEN_STATE_ALLOWED).filter(
-      (file) => !HIDDEN_STATE.test(stripComments(readFileSync(path.join(SRC_DIR, file), "utf8"))),
+    const unneeded = Object.keys(DECOY_RULE_ALLOWED).filter(
+      (file) => !DECOY_RULE.test(stripComments(readFileSync(path.join(SRC_DIR, file), "utf8"))),
     );
     expect(unneeded).toEqual([]);
   });

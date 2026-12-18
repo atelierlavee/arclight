@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { resetDatabase, signIn, testApp } from "../test/harness.js";
-import { attachFile, linkPerformer, makeItem, makeLibrary, makePerformer, makePhoto, setItemStateFor } from "../test/fixtures.js";
+import { attachFile, linkPerformer, makeItem, makeLibrary, makePerformer, makePhoto } from "../test/fixtures.js";
 import { db } from "../db/client.js";
 import { albums, mediaItems } from "../db/schema.js";
 
@@ -28,9 +28,9 @@ const favourite = (id: number, isFavorite = true) =>
   app.inject({ method: "PATCH", url: `/api/media-items/${id}`, headers: { cookie }, payload: { isFavorite } });
 
 /** An album folder with a video and two photos in it. */
-async function scene(name: string, { performerId, hiddenVideo = false }: { performerId?: number; hiddenVideo?: boolean } = {}) {
+async function scene(name: string, { performerId, missingVideo = false }: { performerId?: number; missingVideo?: boolean } = {}) {
   const [album] = await db.insert(albums).values({ path: `/lib/${name}`, title: name }).returning();
-  const video = await makeItem(libraryId, { title: `${name} video`, albumId: album.id, hiddenAt: hiddenVideo ? new Date() : undefined });
+  const video = await makeItem(libraryId, { title: `${name} video`, albumId: album.id, missingSince: missingVideo ? new Date() : undefined });
   await attachFile(video, rootId, `/lib/${name}/video.mp4`);
   if (performerId) await linkPerformer(video, performerId);
   const photos: number[] = [];
@@ -61,11 +61,11 @@ describe("GET /api/stills", () => {
     expect((await get("/api/stills")).json().photos).toEqual([]);
   });
 
-  it("leaves out a hidden photo", async () => {
+  it("leaves out a missing photo", async () => {
     const { photos } = await scene("Beach");
     await favourite(photos[0]);
     await favourite(photos[1]);
-    await setItemStateFor(photos[0], { hiddenAt: new Date() });
+    await db.update(mediaItems).set({ missingSince: new Date() }).where(eq(mediaItems.id, photos[0]));
     expect((await get("/api/stills")).json().photos.map((p: { id: number }) => p.id)).toEqual([photos[1]]);
   });
 });
@@ -86,9 +86,9 @@ describe("GET /api/performers/:id/photos", () => {
     expect((await get(`/api/performers/${pat}/photos`)).json().photos).toHaveLength(photos.length);
   });
 
-  it("doesn't borrow the cast of a hidden video", async () => {
+  it("doesn't borrow the cast of a missing video", async () => {
     const pat = await makePerformer("Pat");
-    await scene("Secret", { performerId: pat, hiddenVideo: true });
+    await scene("Secret", { performerId: pat, missingVideo: true });
     expect((await get(`/api/performers/${pat}/photos`)).json().photos).toEqual([]);
   });
 

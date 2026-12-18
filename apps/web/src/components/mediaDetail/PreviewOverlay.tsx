@@ -3,7 +3,7 @@
 
 import { Play, Volume2, VolumeX } from "lucide-react";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
-import { formatTimestamp } from "@/lib/bookmarkApi";
+import { formatTimestamp } from "@/lib/scrubSprite";
 
 /**
  * What sits over the still before playback: one play button in the middle,

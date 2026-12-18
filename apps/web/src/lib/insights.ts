@@ -51,8 +51,6 @@ export type Insights = {
   studios: InsightStudio[];
   /** Every count with its time. Optional so older payloads still parse. */
   oLog?: OLogEntry[];
-  /** Saved bookmarks across the library. Optional so older payloads still parse. */
-  bookmarkCount?: number;
 };
 
 /** A day counts towards a streak once you've watched at least this much. */
@@ -371,7 +369,7 @@ function longestRun(days: Set<string>): number {
 
 /**
  * Every badge, earned or not, with how close the locked ones are. Built from
- * the watch log, play counts, ratings, bookmarks and how much of each
+ * the watch log, play counts, ratings and how much of each
  * performer and studio you've finished.
  *
  * Tier one of each family keeps the id it had before tiers existed, so a
@@ -447,7 +445,6 @@ export function achievements(data: Insights, today: string): Achievement[] {
       .filter((item) => daysByItem.has(item.id) || item.completedAt || item.playCount > 0)
       .flatMap((item) => item.performerIds),
   ).size;
-  const bookmarks = data.bookmarkCount ?? 0;
 
   const goal = (
     id: string,
@@ -518,11 +515,6 @@ export function achievements(data: Insights, today: string): Achievement[] {
       ["people-t1", "People person", "Watch videos with 10 different performers.", 10],
       ["people-t2", "Social butterfly", "Watch videos with 25 different performers.", 25],
       ["people-t3", "Who's who", "Watch videos with 50 different performers.", 50],
-    ]),
-    ...tiers("moments", bookmarks, count_, [
-      ["moments-t1", "Moment keeper", "Save 10 bookmarks.", 10],
-      ["moments-t2", "Scrapbooker", "Save 50 bookmarks.", 50],
-      ["moments-t3", "Archivist", "Save 100 bookmarks.", 100],
     ]),
     ...tiers("counter", data.oLog?.length ?? 0, count_, [
       ["counter-t1", "First count", "Use the counter ten times.", 10],

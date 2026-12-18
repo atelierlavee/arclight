@@ -14,14 +14,14 @@ import { TagEditor } from "../TagEditor";
 import { TechnicalInfoPanel } from "../TechnicalInfoPanel";
 import { ThumbnailPicker } from "../ThumbnailPicker";
 import { FramingEditor, type FramingValue } from "../FramingEditor";
-import { BookmarkList } from "../BookmarkList";
+import { FireMarkList } from "../FireMarkList";
 import { NoteEditor } from "../NoteEditor";
 import { PerformerAvatar } from "../PerformerAvatar";
 import type { PerformerSummary } from "../PerformerCard";
 import { StarRating } from "../StarRating";
 import { circleStyle, fetchPerformer, performerPortraitUrl } from "@/lib/performerApi";
 import { ChapterFrames } from "./ChapterFrames";
-import type { Bookmark } from "@/lib/bookmarkApi";
+import type { FireMark } from "@/lib/fireMarksApi";
 import type { Marker } from "@/lib/markerApi";
 import type { Category } from "@/lib/categoryApi";
 import { setItemNote, thumbnailUrl, type MediaItemDetail, type VideoMetadata } from "@/lib/mediaItemApi";
@@ -271,12 +271,12 @@ function EditLabel({ children }: { children: React.ReactNode }) {
   return <span className="mb-2 block text-[13px] text-muted-foreground">{children}</span>;
 }
 
-type TabId = "overview" | "bookmarks" | "gallery" | "note";
+type TabId = "overview" | "hot" | "gallery" | "note";
 
 /**
  * Everything about the item under its title: its chapters as a row of
  * frames, then tabs — the overview (story, facts, tags, and every editor
- * while editing), your bookmarks, the stills beside it, and your note. One panel at a time,
+ * while editing), your fire marks, the stills beside it, and your note. One panel at a time,
  * rather than all of them stacked down the page.
  */
 export function DetailsPanel({
@@ -286,9 +286,9 @@ export function DetailsPanel({
   canEdit,
   onToggleEditing,
   categories,
-  bookmarks,
+  fireMarks,
   markers = [],
-  onJumpToBookmark,
+  onJump,
   kindPending,
   onChangeKind,
   reframing,
@@ -304,10 +304,10 @@ export function DetailsPanel({
   canEdit: boolean;
   onToggleEditing: () => void;
   categories: Category[];
-  bookmarks: Bookmark[];
+  fireMarks: FireMark[];
   /** The video's positions (chapters), from ThePornDB. */
   markers?: Marker[];
-  onJumpToBookmark: (seconds: number) => void;
+  onJump: (seconds: number) => void;
   kindPending: boolean;
   onChangeKind: (kind: string) => void;
   reframing: boolean;
@@ -322,7 +322,7 @@ export function DetailsPanel({
 
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
-    ...(isVideo ? [{ id: "bookmarks" as const, label: "Bookmarks", count: bookmarks.length }] : []),
+    ...(isVideo ? [{ id: "hot" as const, label: "Hot moments", count: fireMarks.length }] : []),
     // No count on the tab: the number of stills isn't worth the attention;
     // the tab appears only when there are some.
     ...(galleryTotal > 0 ? [{ id: "gallery" as const, label: "Gallery" }] : []),
@@ -358,7 +358,7 @@ export function DetailsPanel({
           can see at a glance, not a list hidden behind a tab. */}
       {isVideo && markers.length > 0 && (
         <div className="pb-6">
-          <ChapterFrames item={item} markers={markers} currentTime={currentTime} onJump={onJumpToBookmark} />
+          <ChapterFrames item={item} markers={markers} currentTime={currentTime} onJump={onJump} />
         </div>
       )}
 
@@ -552,9 +552,9 @@ export function DetailsPanel({
           </div>
         )}
 
-        {tab === "bookmarks" && (
+        {tab === "hot" && (
           <div className="max-w-2xl">
-            <BookmarkList itemId={item.id} bookmarks={bookmarks} onJump={onJumpToBookmark} />
+            <FireMarkList itemId={item.id} marks={fireMarks} onJump={onJump} />
           </div>
         )}
 

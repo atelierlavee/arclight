@@ -13,7 +13,6 @@ import { profileSettings } from "../db/schema.js";
  *   per profile (profile_settings) — one person's preference or secret
  *     appearance    theme, density, tile shape, pinned #1 video, …
  *     privacy       discreet-mode password hash
- *     vault         vault PIN hash
  *     achievements  which trophies this profile has seen unlocked
  *     quests        this week's quests, their baseline, and the weeks cleared
  *     sin           ranks and seasons: peaks, unlocked rewards, what's been announced
@@ -26,9 +25,10 @@ import { profileSettings } from "../db/schema.js";
  *     hero, scan, network, categories_seeded
  *
  * A new setting has to land in one list or the other; the migration copies
- * exactly PROFILE_SETTING_KEYS into the owner's profile.
+ * exactly PROFILE_SETTING_KEYS into the owner's profile. ("vault", the vault
+ * PIN hash, was one of them until the vault was removed.)
  */
-export const PROFILE_SETTING_KEYS = ["appearance", "privacy", "vault", "achievements", "browser", "quests", "muse", "sin"] as const;
+export const PROFILE_SETTING_KEYS = ["appearance", "privacy", "achievements", "browser", "quests", "muse", "sin"] as const;
 export type ProfileSettingKey = (typeof PROFILE_SETTING_KEYS)[number];
 
 export async function getProfileSetting(profileId: number, key: ProfileSettingKey): Promise<unknown> {

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import type { ScrubSprite } from "./bookmarkApi";
+import type { ScrubSprite } from "./scrubSprite";
 
 export type Frame = {
   /** Index of the cell in the sprite. */

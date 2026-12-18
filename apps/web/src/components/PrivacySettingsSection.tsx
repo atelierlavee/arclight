@@ -30,7 +30,7 @@ export function PrivacySettingsSection() {
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   // Asked for at the moment of enrolling rather than shared with the field
   // above, which belongs to the privacy password: a passkey unlocks discreet
-  // mode and the vault by itself, so the server wants the account password
+  // mode by itself, so the server wants the account password
   // before it will issue the challenge.
   const [enrolling, setEnrolling] = useState(false);
   const [enrollPassword, setEnrollPassword] = useState("");
@@ -221,7 +221,7 @@ export function PrivacySettingsSection() {
                 className={settingsInputClass}
               />
               <span className="block text-[11px] text-muted-foreground/70">
-                Touch ID unlocks discreet mode and the vault on its own, so adding it needs{" "}
+                Touch ID unlocks discreet mode on its own, so adding it needs{" "}
                 {prompt.numeric ? "your profile PIN" : "your password"}.
               </span>
             </label>

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, desc, eq, getTableColumns, inArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, type SQL } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { activityEvents, mediaItems } from "../db/schema.js";
 
@@ -18,11 +18,11 @@ export type ActivityType =
   | "edit"
   | "tag"
   | "performer"
-  | "hide"
-  | "vault"
+  // "hide" and "vault" are gone with the vault, and "bookmark" with
+  // bookmarks; old rows of those types are still in the table and still
+  // listed — `type` is plain text.
   // Added with "record everything":
   | "o"
-  | "bookmark"
   | "note"
   | "inbox"
   | "follow"
@@ -46,23 +46,12 @@ export async function logActivity(
   }
 }
 
-/**
- * Events about items the reader has hidden are left out unless their vault
- * is open, so the log doesn't name what the vault is there to conceal.
- */
-export async function listActivity(limit = 100, type?: string, hiddenFor: number | null = null) {
+export async function listActivity(limit = 100, type?: string) {
   const conditions: SQL[] = [];
   // One type, or several comma-separated: the page's filters are groups.
   const types = (type ?? "").split(",").map((t) => t.trim()).filter(Boolean);
   if (types.length === 1) conditions.push(eq(activityEvents.type, types[0]));
   else if (types.length > 1) conditions.push(inArray(activityEvents.type, types));
-  // `hiddenFor` is the profile whose vault to respect (the reader's), or
-  // null when that vault is open.
-  if (hiddenFor !== null) {
-    conditions.push(
-      sql`not exists (select 1 from profile_item_state pis where pis.profile_id = ${hiddenFor} and pis.media_item_id = ${activityEvents.mediaItemId} and pis.hidden_at is not null)`,
-    );
-  }
   return db
     // The item's thumbnail version too, so the log can show the picture
     // under the same cache key as everywhere else.

@@ -33,7 +33,7 @@ import { fetchPerformerCatalogue, getStashDbKey } from "../metadata/stashdb.js";
  * rather than offered. And only from studios you collect (a studio with a
  * video here): a performer's whole catalogue runs to thousands, and the
  * scenes worth suggesting are the ones from places you already watch. The
- * Wanted page narrows further, to the performers this profile follows. Every video counts, vaulted ones too: the point is not
+ * Wanted page narrows further, to the performers this profile follows. Every video on disk counts: the point is not
  * to suggest something already on disk.
  */
 

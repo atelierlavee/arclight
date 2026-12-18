@@ -124,7 +124,7 @@ export async function lookUpChapters(
 export async function markerRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id/markers", async (request, reply) => {
     const id = Number(request.params.id);
-    // Named positions in a vault item say as much as the item does.
+    // 404 like the item's detail, so the decoy cannot read markers by id.
     if (!(await itemReachable(request, id))) {
       reply.code(404);
       return { error: "Not found" };

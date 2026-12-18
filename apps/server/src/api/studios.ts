@@ -23,8 +23,7 @@ import { normalizeName } from "../scanner/performerNames.js";
 import { serialized } from "../auth/serialize.js";
 import { profileId } from "../auth/profileContext.js";
 import { logActivity } from "../activity/log.js";
-import { performerIsFavorite } from "../library/profileState.js";
-import { followedStudioIds, studioFollowedAt } from "../library/following.js";
+import { followedStudioIds, performerIsFollowed, studioFollowedAt } from "../library/following.js";
 import { isId, playbackJoin } from "./mediaItemQueries.js";
 /**
  * Studios: who released a scene, derived from the filename's leading
@@ -223,7 +222,7 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
       .select({
         id: performers.id,
         name: performers.name,
-        isFavorite: performerIsFavorite(profile, performers.id),
+        isFollowed: performerIsFollowed(profile, performers.id),
         hasImage: sql<boolean>`(${performers.imageFile} is not null)`,
         hasBanner: sql<boolean>`(${performers.bannerFile} is not null)`,
         imagePositionX: performers.imagePositionX,
@@ -239,7 +238,7 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
       .groupBy(
         performers.id,
         performers.name,
-        performerIsFavorite(profile, performers.id),
+        performerIsFollowed(profile, performers.id),
         performers.imageFile,
         performers.bannerFile,
         performers.imagePositionX,

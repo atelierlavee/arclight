@@ -221,9 +221,8 @@ export async function libraryRoutes(app: FastifyInstance): Promise<void> {
    * which paths are duplicates is the whole of what the app can safely offer.
    *
    * Scoped the same way the count is, so the dashboard and this list agree:
-   * visible videos only (in a scanned folder, on disk, not in the vault — a
-   * vault item's path and title are exactly what this list would expose). Duplicate stills inside an album are how albums
-   * work rather than a fault, and a folder you stopped scanning should not
+   * visible videos only (in a scanned folder, on disk, approved). Duplicate
+   * stills inside an album are how albums work rather than a fault, and a folder you stopped scanning should not
    * still be reporting problems.
    */
   app.get("/api/library/duplicates", async (request) => {

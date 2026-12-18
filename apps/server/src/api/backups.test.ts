@@ -37,7 +37,7 @@ async function configurePrivacy() {
 describe("privacy gate on backups and the activity log", () => {
   it("refuses download, delete and clearing the log until the session unlocks", async () => {
     await configurePrivacy();
-    await logActivity("vault", "something worth keeping");
+    await logActivity("privacy", "something worth keeping");
 
     for (const [method, url] of [
       ["GET", `/api/backups/${NAME}`],

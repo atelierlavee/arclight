@@ -5,7 +5,6 @@ import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
-  bookmarks,
   mediaItemPerformers,
   mediaItems,
   mediaItemTypes,
@@ -15,7 +14,7 @@ import {
   studios,
   watchLog,
 } from "../db/schema.js";
-import { notHidden, visibleItems } from "../library/visibility.js";
+import { notDecoy, visibleItems } from "../library/visibility.js";
 
 import { profileId } from "../auth/profileContext.js";
 import { itemNote, itemOCount, itemRating } from "../library/profileState.js";
@@ -40,10 +39,9 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
     const visibleVideo = and(visibleItems(profile), inArray(mediaItems.itemTypeId, videoTypeIds));
 
     // History survives a file going missing or a folder leaving the scan —
-    // you did watch it — but not a hide: a vault item's hours, badges and
-    // recap entries would name exactly what the vault is there to keep out
-    // of sight. Kept per video per hour because the page tallies time by
-    // video, performer and studio in the viewer's own time zone.
+    // you did watch it — but the decoy still sees none of it. Kept per video
+    // per hour because the page tallies time by video, performer and studio
+    // in the viewer's own time zone.
     const log = await db
       .select({
         mediaItemId: watchLog.mediaItemId,
@@ -52,7 +50,7 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
       })
       .from(watchLog)
       .innerJoin(mediaItems, and(eq(mediaItems.id, watchLog.mediaItemId), eq(watchLog.profileId, profile)))
-      .where(notHidden(profile))
+      .where(notDecoy(profile))
       .orderBy(watchLog.hour);
 
     // Every video with any history worth showing: in the log, finished,
@@ -79,7 +77,7 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
       .where(
         and(
           inArray(mediaItems.itemTypeId, videoTypeIds),
-          notHidden(profile),
+          notDecoy(profile),
           or(
             sql`exists (select 1 from ${watchLog} where ${watchLog.mediaItemId} = ${mediaItems.id} and ${watchLog.profileId} = ${profile})`,
             isNotNull(playbackStates.completedAt),
@@ -144,12 +142,6 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
       .where(visibleVideo)
       .groupBy(studios.name);
 
-    const [{ bookmarkCount }] = await db
-      .select({ bookmarkCount: sql<number>`count(*)::int` })
-      .from(bookmarks)
-      .innerJoin(mediaItems, and(eq(mediaItems.id, bookmarks.mediaItemId), eq(bookmarks.profileId, profile)))
-      .where(notHidden(profile));
-
     // Each count with its time, for the O-counter section: totals, a calendar,
     // and "most counted" by video and performer are all worked out from these
     // in the viewer's own time zone, like the watch log.
@@ -157,7 +149,7 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
       .select({ mediaItemId: oEvents.mediaItemId, createdAt: oEvents.createdAt })
       .from(oEvents)
       .innerJoin(mediaItems, and(eq(mediaItems.id, oEvents.mediaItemId), eq(oEvents.profileId, profile)))
-      .where(notHidden(profile))
+      .where(notDecoy(profile))
       .orderBy(oEvents.createdAt);
 
     return {
@@ -170,7 +162,6 @@ export async function insightsRoutes(app: FastifyInstance): Promise<void> {
       })),
       performers: performerRows,
       studios: studioRows,
-      bookmarkCount,
     };
   });
 }

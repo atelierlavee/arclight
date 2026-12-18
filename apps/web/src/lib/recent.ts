@@ -129,26 +129,6 @@ export function clearRecent(kind: RecentKind): void {
 }
 
 /**
- * Drops an item from every kind at once — for an item that has gone away
- * (hidden, moved to the vault), which should stop being "recent" anywhere.
- */
-export function forgetRecent(id: number): void {
-  const kinds: RecentKind[] = ["browsed", "played", "edited", "favourited"];
-  try {
-    for (const kind of kinds) {
-      const entries = readRecent(kind);
-      const kept = entries.filter((entry) => entry.id !== id);
-      if (kept.length !== entries.length) {
-        localStorage.setItem(pkey(storageKey(kind)), JSON.stringify(kept));
-      }
-    }
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  } catch {
-    // As above.
-  }
-}
-
-/**
  * Everything you have touched, newest first, however you touched it (§3's
  * "Recently Interacted").
  *

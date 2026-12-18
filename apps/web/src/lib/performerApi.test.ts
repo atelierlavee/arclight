@@ -95,7 +95,7 @@ describe("withStudioCircles", () => {
     name: "Ann",
     hasImage: false,
     hasBanner: false,
-    isFavorite: false,
+    isFollowed: false,
     videoCount: 3,
     representativeItemId: null,
     imagePositionX: 50,

@@ -142,7 +142,7 @@ function Suggested() {
       hasImage: p.hasImage,
       hasBanner: p.hasBanner,
       representativeItemId: p.representativeItemId,
-      reason: suggestionReasons(p, p.isFavorite)[0] ?? "",
+      reason: suggestionReasons(p)[0] ?? "",
     })),
     ...data.studios.map((s) => ({
       kind: "studio" as const,
