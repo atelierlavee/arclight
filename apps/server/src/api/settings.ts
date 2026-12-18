@@ -1,8 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { serialized } from "../auth/serialize.js";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { appSettings } from "../db/schema.js";
@@ -14,8 +13,7 @@ import { logActivity } from "../activity/log.js";
 /** More than any hero carousel shows; bounds what one save can store. */
 const MAX_HERO_ITEMS = 100;
 
-// "muse" resolves per viewing profile: each one's muse of the week (library/muse.ts).
-export type HeroSource = "recent" | "favorites" | "random" | "manual" | "muse";
+export type HeroSource = "recent" | "favorites" | "random" | "manual";
 
 export type HeroSettings = {
   source: HeroSource;
@@ -24,7 +22,6 @@ export type HeroSettings = {
 };
 
 const HERO_KEY = "hero";
-const KIND_COVERS_KEY = "kindCovers";
 const SCAN_KEY = "scan";
 const NETWORK_KEY = "network";
 
@@ -90,60 +87,10 @@ export async function setNetworkSettings(lanExposed: boolean): Promise<NetworkSe
   return value;
 }
 
-/** Uploaded cover filename per category, when one has been set. */
-export type KindCovers = Partial<Record<string, string>>;
-
-/**
- * The stored covers, as a prototype-free map holding only string filenames.
- *
- * Callers index this with a category slug from a URL. On a plain object,
- * `covers["constructor"]` is Object's constructor function, not undefined —
- * which reached the file streamer as a "filename". With no prototype, and
- * non-string entries from a hand-edited row dropped, a lookup is either a
- * filename or undefined.
- */
-export async function getKindCovers(): Promise<KindCovers> {
-  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, KIND_COVERS_KEY));
-  const value = row?.value as Record<string, unknown> | null;
-  const covers: KindCovers = Object.create(null);
-  if (!value || typeof value !== "object" || Array.isArray(value)) return covers;
-  for (const [kind, fileName] of Object.entries(value)) {
-    if (typeof fileName === "string" && fileName) covers[kind] = fileName;
-  }
-  return covers;
-}
-
-/** A category's cover filename, or undefined — never an inherited property. */
-export function kindCoverFor(covers: KindCovers, kind: string): string | undefined {
-  const fileName = Object.hasOwn(covers, kind) ? covers[kind] : undefined;
-  return typeof fileName === "string" && fileName ? fileName : undefined;
-}
-
-export function setKindCover(kind: string, fileName: string | null): Promise<KindCovers> {
-  // One JSON row holds every cover, so concurrent read-modify-writes would
-  // lose one of the entries.
-  return serialized("kind-covers", () => writeKindCover(kind, fileName));
-}
-
-async function writeKindCover(kind: string, fileName: string | null): Promise<KindCovers> {
-  const current = await getKindCovers();
-  const next: KindCovers = Object.assign(Object.create(null), current);
-  if (fileName) next[kind] = fileName;
-  else delete next[kind];
-
-  await db
-    .insert(appSettings)
-    .values({ key: KIND_COVERS_KEY, value: next })
-    .onConflictDoUpdate({
-      target: appSettings.key,
-      set: { value: next, updatedAt: new Date() },
-    });
-  return next;
-}
-
 const DEFAULT_HERO: HeroSettings = { source: "recent", itemIds: [] };
 
-const HERO_SOURCES: HeroSource[] = ["recent", "favorites", "random", "manual", "muse"];
+// A server still set to "muse" (a source since removed) reads as the default.
+const HERO_SOURCES: HeroSource[] = ["recent", "favorites", "random", "manual"];
 
 export async function getHeroSettings(): Promise<HeroSettings> {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, HERO_KEY));
@@ -312,12 +259,3 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 }
-
-/** Ids to feature, in display order — empty means "fall back to recent". */
-export async function heroItemIds(): Promise<number[] | null> {
-  const hero = await getHeroSettings();
-  if (hero.source !== "manual") return null;
-  return hero.itemIds;
-}
-
-export { inArray };

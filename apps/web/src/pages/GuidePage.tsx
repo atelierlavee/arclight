@@ -260,10 +260,10 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Stats", <>Your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/stats">Stats</To>.</>],
+            ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
             ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
             ["Tier list", <>Rank performers or videos your own way, from S to D, by dragging them into rows. See <To to="/tiers">Tiers</To>.</>],
-            ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a few moments to bookmark. Finish all three to clear the week. They're on <To to="/stats">Stats</To>, above the trophies.</>],
+            ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a few moments to bookmark. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
           ]}
         />
       </>

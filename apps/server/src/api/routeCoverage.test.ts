@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -451,7 +451,6 @@ function parameterisedGets(s: Seeded): Record<string, string | null> {
     // Answers from StashDB about a performer, not from the library.
     "/api/stashdb/performers/:stashdbId": null,
     "/api/categories/:slug/cover": "/api/categories/video/cover",
-    "/api/kinds/:kind/cover": "/api/kinds/video/cover",
     // An archive of the whole database, vault included, by design — that is
     // what a backup is. Behind the privacy credential instead (see below).
     "/api/backups/:name": null,
@@ -479,7 +478,6 @@ function queryVariants(s: Seeded): string[] {
     `/api/albums?performer=${s.performerId}`,
     `/api/albums?studio=${s.studioId}`,
     "/api/activity?type=playback",
-    `/api/storage/treemap?path=${encodeURIComponent(s.dir)}`,
   ];
 }
 
@@ -624,7 +622,6 @@ describe.each(["owner", "guest"] as const)("a locked vault leaves no trace in an
 const GATED_DELETES: Record<string, string> = {
   "/api/activity": "/api/activity",
   "/api/backups/:name": "/api/backups/arc-light-backup.tar.gz",
-  "/api/performers/:id": "/api/performers/1",
   // Purging a folder's records; removing the folder alone is reversible
   // (its items come back when it is re-added), see the allow-list.
   "/api/library/roots/:id": "/api/library/roots/1?deleteData=true",
@@ -639,9 +636,6 @@ const UNGATED_DELETES: Record<string, string> = {
   "/api/fire-marks/:id": "one fire mark the user made; no library record or history goes",
   "/api/collections/:id": "a hand-made grouping; the items themselves are untouched",
   "/api/collections/:id/items/:mediaItemId": "takes an item out of a collection, not the library",
-  "/api/categories/:id": "a home-page label; its items move to another category, none are deleted",
-  "/api/categories/:slug/cover": "custom artwork; falls back to the automatic cover",
-  "/api/kinds/:kind/cover": "custom artwork; falls back to the automatic cover",
   "/api/performers/:id/image": "custom artwork; the performer and their links stay",
   "/api/media-items/:id/thumbnail": "custom artwork; falls back to the generated thumbnail",
   "/api/series/:id/cover": "owner only (ownerRoutes.ts); custom artwork, falls back to the episode stills",

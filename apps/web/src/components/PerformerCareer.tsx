@@ -10,21 +10,12 @@ import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 import { useAppearance } from "@/lib/appearance";
 import { PreviewClip } from "./PreviewClip";
+import { shuffled } from "@/lib/shuffle";
 
 export async function fetchCareer(id: number): Promise<{ birthdate: string | null; items: CareerItem[] }> {
   const res = await fetch(`/api/performers/${id}/career`);
   if (!res.ok) throw new Error(`Failed to load the career: ${res.status}`);
   return res.json();
-}
-
-/** A copy in random order (Fisher–Yates). */
-function shuffled<T>(list: T[]): T[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
 
 /** How long a spin takes, and how many times round it goes before slowing. */

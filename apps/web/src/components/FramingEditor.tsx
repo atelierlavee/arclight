@@ -17,7 +17,7 @@ export type FramingValue = Framing & { scale: number };
 /**
  * Drag-and-zoom to choose which part of an image is shown.
  *
- * Nothing here is specific to what's being framed — a category cover and a
+ * Nothing here is specific to what's being framed — a performer banner and a
  * video's thumbnail are the same problem, and forking this for the second one
  * would mean maintaining the travel maths twice. The caller supplies the
  * image, the current value, the aspect ratio to preview at, and what to do on

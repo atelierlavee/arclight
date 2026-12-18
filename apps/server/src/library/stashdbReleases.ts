@@ -13,7 +13,7 @@ import {
   stashdbScenes,
   studios,
 } from "../db/schema.js";
-import { refreshAllCatalogues } from "./missingScenes.js";
+import { ownershipCheck, refreshAllCatalogues } from "./missingScenes.js";
 import { fetchRecentScenes, getStashDbKey, type StashDbRelease } from "../metadata/stashdb.js";
 
 /**
@@ -158,10 +158,18 @@ export async function releasesFor(profileId: number) {
       ),
     )
     .orderBy(desc(stashdbReleases.date))
-    .limit(60);
+    // Read past the 60 shown: some are dropped just below.
+    .limit(120);
+
+  // "Do you have it" decided the way Wanted and the Released calendar decide
+  // it (synced, or a local video of someone in it with the same date or a
+  // matching title), so this card never lists as missing a scene the
+  // calendar on the next tab marks as yours.
+  const owned = await ownershipCheck(rows);
+  const missing = rows.filter((row) => !owned(row)).slice(0, 60);
 
   return {
-    releases: rows.map((row) => ({
+    releases: missing.map((row) => ({
       sceneId: row.sceneId,
       title: row.title,
       date: row.date,

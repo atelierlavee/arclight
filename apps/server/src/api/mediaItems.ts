@@ -6,7 +6,6 @@ import {
   and,
   desc,
   eq,
-  gte,
   ilike,
   inArray,
   isNotNull,
@@ -587,28 +586,6 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
    * paginated, so the client only ever holds one page and could never see
    * every year from it.
    */
-  app.get("/api/release-years", async (request) => {
-    const profile = profileId(request);
-    const rows = await db
-      .select({
-        year: sql<number>`extract(year from ${mediaItems.releaseDate})::int`,
-        total: sql<number>`count(*)::int`,
-      })
-      .from(mediaItems)
-      .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
-      .where(
-        and(
-          visibleItems(profile),
-          ne(mediaItemTypes.name, "photo"),
-          isNotNull(mediaItems.releaseDate)
-        )
-      )
-      .groupBy(sql`extract(year from ${mediaItems.releaseDate})`)
-      .orderBy(sql`extract(year from ${mediaItems.releaseDate}) desc`);
-
-    return { years: rows };
-  });
-
   /**
    * A month-by-month histogram for timeline navigation (§14).
    *

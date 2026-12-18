@@ -9,7 +9,6 @@ import type { FastifyInstance } from "fastify";
 import { resetDatabase, signIn, testApp } from "../test/harness.js";
 import {
   attachFile,
-  makeFolder,
   makeItem,
   makeLibrary,
   makeLibraryAt,

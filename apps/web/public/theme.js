@@ -20,7 +20,7 @@
     root.setAttribute("data-theme", "light");
     var meta = document.querySelector("meta[name='theme-color']");
     if (meta) meta.setAttribute("content", "#ffffff");
-  } catch (e) {
+  } catch {
     // No storage, or something odd stored: dark, the default.
   }
 })();

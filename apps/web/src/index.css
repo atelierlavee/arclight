@@ -285,6 +285,49 @@
     transform: scale(1) translate(0, 0);
   }
 }
+/* Home's muse strip: the portrait breathes slowly in and out. Skipped
+   under reduced motion by the global rule, and not applied then anyway. */
+.muse-drift {
+  animation: muse-drift 20s ease-in-out infinite alternate;
+  transform-origin: 60% 30%;
+}
+@keyframes muse-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+/* The rank pill's flame: an uneven flicker, the base fixed so it sways
+   from the bottom like a real flame. Only applied at full motion. */
+.flame-flicker {
+  transform-origin: 50% 90%;
+  animation: flame-flicker 1.6s ease-in-out infinite;
+}
+@keyframes flame-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1.08, 1.14) rotate(-4deg);
+    opacity: 0.9;
+  }
+  40% {
+    transform: scale(0.96, 1.02) rotate(3deg);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(1.06, 1.12) rotate(-2deg);
+    opacity: 0.85;
+  }
+  80% {
+    transform: scale(0.98, 1.04) rotate(2deg);
+    opacity: 1;
+  }
+}
 @keyframes lightbox-fade-in {
   from {
     opacity: 0;
@@ -1053,6 +1096,25 @@ video.custom-seek::-webkit-media-controls-timeline {
 }
 
 /* The stats story's headline word, in the brand gradient. */
+/* A 1px outline in the brand gradient with nothing filled inside, so it
+   sits on whatever is behind it (the rank pill in the top bar). */
+.brand-outline {
+  position: relative;
+}
+.brand-outline::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(to right, #ff6bb3, #c56bff);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
 .brand-word {
   background-image: linear-gradient(to right, #ff2d95, #b026ff);
   -webkit-background-clip: text;

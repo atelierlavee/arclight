@@ -12,7 +12,6 @@ import { ClearContinueWatching } from "@/components/ClearContinueWatching";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
 import { CastScene } from "@/components/home/LibraryScenes";
 import { MuseTakeover } from "@/components/home/MuseTakeover";
-import { weekQuery } from "@/lib/museApi";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { PageScope } from "@/lib/appearance";
@@ -41,11 +40,7 @@ export function HomePage() {
   });
   const { data: heroData } = useQuery({
     queryKey: qk.heroItems,
-    // The week goes along for the "muse" banner source, which draws per week.
-    queryFn: () =>
-      fetchJson<{ items: MediaCardItem[]; muse?: { performerId: number; name: string | null } }>(
-        `/api/hero-items?${weekQuery()}`,
-      ),
+    queryFn: () => fetchJson<{ items: MediaCardItem[] }>("/api/hero-items"),
   });
   const { data: followingNew, isLoading: followingLoading } = useQuery({
     queryKey: qk.mediaItems.following,
@@ -105,16 +100,14 @@ export function HomePage() {
             loading={recentLoading || continueLoading || followingLoading}
             onOpen={openItem}
             resumeAction={<ClearContinueWatching />}
-            featureLabel={heroData?.muse?.name ? `This week's muse · ${heroData.muse.name}` : undefined}
           />
-          <MuseTakeover onOpen={openItem} />
           <BestBitsCard />
           <FavouriteStillsRow />
+          <MuseTakeover onOpen={openItem} />
           <CastScene onOpen={openItem} />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">
             <EndCard
-              onOpen={openItem}
               stills={[
                 ...withoutFolders(heroItems),
                 ...recentItems,

@@ -23,7 +23,6 @@ export type Challenge = {
   description: string;
   goal: number;
   progress: number;
-  unit: "count" | "minutes";
   done: boolean;
 };
 

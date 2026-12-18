@@ -223,10 +223,10 @@ function Opening() {
   return (
     <header className="mx-auto max-w-[1320px] px-4 pb-8 pt-10 md:px-8 md:pt-14">
       <h1 className="text-4xl font-black leading-[0.95] tracking-tighter sm:text-5xl lg:text-6xl">
+        Your{" "}
         <span className="bg-gradient-to-r from-[#ff2d95] to-[#b026ff] bg-clip-text text-transparent">
-          Sin
-        </span>{" "}
-        Journal
+          diary.
+        </span>
       </h1>
       <p className="mt-3 text-base text-muted-foreground md:text-lg">
         Your desires leave a trail.

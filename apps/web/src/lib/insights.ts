@@ -699,31 +699,6 @@ export function personalRecords(data: Insights): PersonalRecord[] {
     });
   }
 
-  const mostRewatched = data.items.reduce<(typeof data.items)[number] | null>(
-    (best, item) => (!best || item.playCount > best.playCount ? item : best),
-    null,
-  );
-  if (mostRewatched && mostRewatched.playCount > 1) {
-    records.push({
-      label: "Most rewatched",
-      value: `${mostRewatched.playCount} plays`,
-      detail: mostRewatched.title,
-      itemId: mostRewatched.id,
-    });
-  }
-
-  const { longest, longestEnded } = streaks(days, localDay(new Date()));
-  if (longest > 0) {
-    records.push({
-      label: "Longest streak",
-      value: `${longest} day${longest !== 1 ? "s" : ""}`,
-      detail: longestEnded
-        ? `ended ${new Date(longestEnded + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
-        : null,
-      itemId: null,
-    });
-  }
-
   const finishesByDay = new Map<string, number>();
   for (const item of data.items) {
     if (!item.completedAt) continue;
@@ -740,19 +715,6 @@ export function personalRecords(data: Insights): PersonalRecord[] {
       label: "Most in a day",
       value: `${count} videos`,
       detail: new Date(day + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }),
-      itemId: null,
-    });
-  }
-
-  const topPerformer = data.performers.reduce<(typeof data.performers)[number] | null>(
-    (best, p) => (!best || p.finishedCount > best.finishedCount ? p : best),
-    null,
-  );
-  if (topPerformer && topPerformer.finishedCount > 0) {
-    records.push({
-      label: "Top performer",
-      value: `${topPerformer.finishedCount} finished`,
-      detail: topPerformer.name,
       itemId: null,
     });
   }
@@ -795,7 +757,9 @@ export function libraryMilestones(data: Insights): Milestone[] {
     });
   }
 
-  const watchedThresholds = [10, 50, 100, 250, 500, 1000];
+  // Not 10, 100 or 500 here, nor 100 or 500 hours below: those steps are
+  // trophies already.
+  const watchedThresholds = [50, 250, 1000];
   for (const n of watchedThresholds) {
     if (sorted.length >= n) {
       milestones.push({
@@ -817,20 +781,8 @@ export function libraryMilestones(data: Insights): Milestone[] {
     });
   }
 
-  const bestDayEntry = [...days.entries()].reduce<[string, number] | null>(
-    (best, e) => (!best || e[1] > best[1] ? e : best),
-    null,
-  );
-  if (bestDayEntry && bestDayEntry[1] >= 3600) {
-    milestones.push({
-      date: bestDayEntry[0],
-      label: "Biggest single day",
-      detail: formatWatchTime(bestDayEntry[1]),
-    });
-  }
-
   let cumulativeSeconds = 0;
-  const hourThresholds = [100, 500, 1000];
+  const hourThresholds = [1000];
   const logByDay = [...days.entries()].sort(([a], [b]) => a.localeCompare(b));
   for (const [day, seconds] of logByDay) {
     cumulativeSeconds += seconds;

@@ -1,17 +1,17 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Armchair, ChevronDown, Dices, Play, RotateCcw, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Dices, Play, RotateCcw, Sparkles } from "lucide-react";
 import { fetchBestBits, planBestBits, startBestBits } from "@/lib/bestBits";
 import { filterParams } from "@/lib/filters";
-import { LEAN_BACK_LENGTHS, endLeanBack, startLeanBack } from "@/lib/leanBack";
-import { fetchHeatmap } from "./mediaDetail/useLeanBack";
+import { endLeanBack } from "@/lib/leanBack";
 import { useQueue, type QueueItem } from "@/lib/queue";
 import type { MediaCardItem } from "./MediaCard";
 import type { GridSource } from "./MediaGrid";
 import { qk } from "@/lib/queryKeys";
+import { shuffled } from "@/lib/shuffle";
 
 const MIN_RESUMABLE_SECONDS = 15;
 const PLAY_EVENT = "media-server:play-item";
@@ -64,22 +64,6 @@ export function PlaySurface({
   label?: string;
 }) {
   const { add, clear } = useQueue();
-  const queryClient = useQueryClient();
-  const [leanBackMenu, setLeanBackMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Click away closes the length menu.
-  useEffect(() => {
-    if (!leanBackMenu) {
-      setNoBestBits(false);
-      return;
-    }
-    function onPointerDown(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) setLeanBackMenu(false);
-    }
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [leanBackMenu]);
   const { data, isLoading } = useQuery({
     queryKey: qk.playSurface.list(source, directItems?.map((item) => item.id)),
     queryFn: async () => {
@@ -120,35 +104,11 @@ export function PlaySurface({
 
   function play(items: PageItem[]) {
     if (!items[0]) return;
-    // An ordinary Play All is not a lean-back session, even if one was running.
+    // An ordinary Play All is not a best-bits session, even if one was running.
     endLeanBack();
     clear();
     items.slice(1).forEach((item) => add(toQueueItem(item)));
     window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: items[0].id }));
-  }
-
-  /**
-   * Shuffles everything here into the queue and plays it hands-free — see
-   * lib/leanBack.ts. For clips, the first video's heatmap is fetched first
-   * so even it starts at its best part.
-   */
-  async function leanBack(clipSeconds: number | null) {
-    setLeanBackMenu(false);
-    const shuffled = shuffle(videos);
-    if (!shuffled[0]) return;
-    if (clipSeconds) {
-      await queryClient
-        .prefetchQuery({
-          queryKey: qk.heatmap(shuffled[0].id),
-          queryFn: () => fetchHeatmap(shuffled[0].id),
-          staleTime: 60_000,
-        })
-        .catch(() => {});
-    }
-    clear();
-    shuffled.slice(1).forEach((item) => add(toQueueItem(item)));
-    startLeanBack({ clipSeconds });
-    window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: shuffled[0].id }));
   }
 
   const [noBestBits, setNoBestBits] = useState(false);
@@ -163,7 +123,6 @@ export function PlaySurface({
       setNoBestBits(true);
       return;
     }
-    setLeanBackMenu(false);
     const byId = new Map(videos.map((v) => [v.id, v]));
     clear();
     order.slice(1).forEach((id) => {
@@ -196,59 +155,21 @@ export function PlaySurface({
       </button>
       <button
         type="button"
-        onClick={() => play(shuffle(videos))}
+        onClick={() => play(shuffled(videos))}
         disabled={isLoading || videos.length === 0}
         className="flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:opacity-40"
       >
         <Dices className="size-4" /> Shuffle
       </button>
-      <div ref={menuRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setLeanBackMenu((open) => !open)}
-          disabled={isLoading || videos.length === 0}
-          aria-expanded={leanBackMenu}
-          aria-haspopup="menu"
-          title="Shuffle and play hands-free in cinema mode"
-          className="flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:opacity-40"
-        >
-          <Armchair className="size-4" /> Lean back
-          <ChevronDown className="size-3.5 opacity-60" />
-        </button>
-        {leanBackMenu && (
-          <div
-            role="menu"
-            className="animate-soft-pop absolute left-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-md border border-border bg-card py-1 shadow-xl"
-          >
-            {LEAN_BACK_LENGTHS.map((length) => (
-              <button
-                key={length.label}
-                type="button"
-                role="menuitem"
-                onClick={() => void leanBack(length.clipSeconds)}
-                className="block w-full px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
-              >
-                {length.label}
-              </button>
-            ))}
-            <div className="my-1 border-t border-border" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void bestBits()}
-              title="The chapters you favourited, then the parts of loved videos you can’t stop replaying"
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent"
-            >
-              <Sparkles className="size-3.5" /> Best bits
-            </button>
-            {noBestBits && (
-              <p className="px-3 pb-1.5 text-xs text-muted-foreground">
-                No best bits yet. Favourite the moments that push you over the edge, or love the videos you can’t stop going back to.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => void bestBits()}
+        disabled={isLoading || videos.length === 0}
+        title="The chapters you favourited, then the parts of loved videos you can’t stop replaying, hands-free"
+        className="flex items-center gap-2 rounded-md bg-secondary px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:opacity-40"
+      >
+        <Sparkles className="size-4" /> Best bits
+      </button>
       {resumeItem && (
         <button
           type="button"
@@ -258,16 +179,12 @@ export function PlaySurface({
           <RotateCcw className="size-4" /> Resume
         </button>
       )}
+      {noBestBits && (
+        <p role="status" className="basis-full text-xs text-muted-foreground">
+          No best bits yet. Favourite the moments that push you over the edge, or love the videos you can’t stop going back to.
+        </p>
+      )}
     </div>
   );
 }
 
-/** A fair shuffle (Fisher–Yates); sorting by a random key is not one. */
-function shuffle<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}

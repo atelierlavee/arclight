@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Info, Play, Shuffle } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
@@ -16,6 +16,7 @@ import { displayName } from "@/lib/profilesApi";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn, formatDuration } from "@/lib/utils";
 import { lateHourLine, useNightShift } from "@/lib/nightShift";
+import { SurpriseMe } from "@/components/SurpriseMe";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
@@ -46,7 +47,6 @@ export function EditorialHome({
   loading,
   onOpen,
   resumeAction,
-  featureLabel,
 }: {
   featured: MediaCardItem[];
   continueWatching: MediaCardItem[];
@@ -60,8 +60,6 @@ export function EditorialHome({
   onOpen: Open;
   /** Under "Keep watching": the clear-the-list control. */
   resumeAction?: React.ReactNode;
-  /** Replaces "Tonight's feature" over the lead, as the muse banner names who it is. */
-  featureLabel?: string;
 }) {
   const { hoverPreview, discreet, motion, homeOpeningLight, homeOpeningDark } = useAppearance();
   const osReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -100,7 +98,6 @@ export function EditorialHome({
 
   return (
     // Scenes run edge to edge, so the page's own gutters are cancelled here.
-    <FeatureLabel.Provider value={featureLabel}>
     <div className="-mx-4 -mt-[72px] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]">
       {lead &&
         (shelf ? (
@@ -166,12 +163,9 @@ export function EditorialHome({
         <MoodPicker tags={tags} onOpen={onOpen} />
       </Reveal>
     </div>
-    </FeatureLabel.Provider>
   );
 }
 
-/** What the lead is labelled as, when something other than tonight's feature: see EditorialHome. */
-const FeatureLabel = createContext<string | undefined>(undefined);
 
 /**
  * A chapter marker: a hairline, then the scene's name.
@@ -325,7 +319,6 @@ function OpeningShot({
   parallax: boolean;
 }) {
   const { profile } = useProfile();
-  const featureLabel = useContext(FeatureLabel);
   const sectionRef = useRef<HTMLElement>(null);
   const [hovering, setHovering] = useState(false);
   const imageRef = useRef<HTMLDivElement>(null);
@@ -414,7 +407,7 @@ function OpeningShot({
         </div>
 
         <div className="relative w-full max-w-4xl space-y-4 px-6 pb-10 md:space-y-5 md:px-14 md:pb-14">
-          <p className="sensitive text-xs font-semibold uppercase tracking-[0.3em] text-primary">{featureLabel ?? "Tonight's feature"}</p>
+          <p className="sensitive text-xs font-semibold uppercase tracking-[0.3em] text-primary">Tonight's feature</p>
           <h1 className="sensitive line-clamp-3 text-4xl font-black leading-[0.95] tracking-tighter text-primary drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)] sm:text-5xl md:text-7xl lg:text-8xl">
             {item.title}
           </h1>
@@ -587,7 +580,6 @@ function ShelfPoster({
   onOpen: Open;
 }) {
   const night = useNightShift();
-  const featureLabel = useContext(FeatureLabel);
   // The clip starts after a short rest on the tile, so a sweep along the
   // shelf doesn't start five downloads; leaving unmounts it, which stops it.
   const [playing, setPlaying] = useState(false);
@@ -648,7 +640,7 @@ function ShelfPoster({
         {playing && <PreviewClip itemId={item.id} />}
         {featured && (
           <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-primary-foreground shadow">
-            {featureLabel ?? (night ? "2 a.m. obsession" : "Tonight’s obsession")}
+            {night ? "2 a.m. obsession" : "Tonight’s obsession"}
           </span>
         )}
         {unfinished && (
@@ -1224,26 +1216,14 @@ function StillWall({ items }: { items: MediaCardItem[] }) {
 
 /**
  * Scene six: the closing card. Where the page ends, it says so and offers
- * the next step — a random video, the whole library, the feed, or back up to
- * the feature — instead of ending on a logo with nothing to do.
+ * the next step — a pick from Surprise me, the whole library or the feed —
+ * instead of ending on a logo with nothing to do.
  */
-export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardItem[] }) {
+export function EndCard({ stills }: { stills: MediaCardItem[] }) {
   const night = useNightShift();
-  const [rolling, setRolling] = useState(false);
-
-  async function surprise() {
-    setRolling(true);
-    try {
-      const seed = Math.floor(Math.random() * 1_000_000);
-      const res = await fetch(`/api/media-items?type=video&sort=random&seed=${seed}`);
-      if (!res.ok) return;
-      const { items } = (await res.json()) as { items: MediaCardItem[] };
-      const pick = items.find((item) => item.itemType === "video");
-      if (pick) onOpen(pick.id, true);
-    } finally {
-      setRolling(false);
-    }
-  }
+  // The same picker as "Surprise me" in search: what it draws from, how long,
+  // and the pick shown before it plays, rather than a second, blind roll.
+  const [surprising, setSurprising] = useState(false);
 
   return (
     <section className="relative flex flex-col items-center gap-5 overflow-hidden px-6 py-28 text-center">
@@ -1281,11 +1261,10 @@ export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardIte
       <div className="relative flex flex-wrap items-center justify-center gap-3 pt-2">
         <button
           type="button"
-          onClick={() => void surprise()}
-          disabled={rolling}
-          className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-[1.04] disabled:opacity-70"
+          onClick={() => setSurprising(true)}
+          className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-[1.04]"
         >
-          <Shuffle className={cn("size-4", rolling && "animate-spin")} />
+          <Shuffle className="size-4" />
           Tempt me
         </button>
         <Link
@@ -1303,6 +1282,7 @@ export function EndCard({ onOpen, stills }: { onOpen: Open; stills: MediaCardIte
           <ArrowRight className="size-4" />
         </Link>
       </div>
+      {surprising && <SurpriseMe onClose={() => setSurprising(false)} />}
     </section>
   );
 }

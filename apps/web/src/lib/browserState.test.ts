@@ -10,7 +10,7 @@ afterEach(() => setStorageProfile(null));
 describe("which storage keys are kept on the server", () => {
   it("keeps the current profile's personal keys, by their bare name", () => {
     expect(syncedName("p3:pinned-items", 3)).toBe("pinned-items");
-    expect(syncedName("p3:saved-searches", 3)).toBe("saved-searches");
+    expect(syncedName("p3:recent-searches", 3)).toBe("recent-searches");
   });
 
   it("never sends another profile's keys", () => {

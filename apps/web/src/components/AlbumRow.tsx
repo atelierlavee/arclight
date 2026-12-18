@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
 import { qk } from "@/lib/queryKeys";
 
 /**
- * The photo sets belonging to one performer or one studio.
+ * The photo sets belonging to one studio. (A performer's photos are shown
+ * flattened instead, by PerformerPhotos, which also finds them through the
+ * scenes they are credited in.)
  *
  * A scrolling row rather than a grid: a profile page is about its videos, and
  * albums are a way across to the full set rather than the main event. Renders
@@ -21,12 +23,10 @@ import { qk } from "@/lib/queryKeys";
  * gives it edge arrows and a hidden scrollbar — this used to roll its own
  * overflow container and was the only section showing a native scrollbar.
  */
-export function AlbumRow({ performer, studio }: { performer?: string; studio?: string }) {
+export function AlbumRow({ studio }: { studio: string }) {
   const { data, isLoading } = useQuery({
-    // Both keys are always present, so a performer page and a studio page can
-    // never share a cache entry by accident.
-    queryKey: qk.albums.list(performer ?? null, studio ?? null),
-    queryFn: () => fetchAlbums({ performer, studio }),
+    queryKey: qk.albums.list(studio),
+    queryFn: () => fetchAlbums({ studio }),
   });
   const albums = data?.albums ?? [];
 

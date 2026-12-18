@@ -43,9 +43,3 @@ export function startBackupSchedule(): void {
   // Don't hold the process open on shutdown for a backup that hasn't fired.
   timer.unref?.();
 }
-
-export function stopBackupSchedule(): void {
-  if (!timer) return;
-  clearInterval(timer);
-  timer = null;
-}

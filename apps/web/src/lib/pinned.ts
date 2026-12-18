@@ -50,16 +50,6 @@ export function removePin(id: string): void {
   writePins(readPins().filter((pin) => pin.id !== id));
 }
 
-/** All pins, for signing out. */
-export function clearPins(): void {
-  try {
-    localStorage.removeItem(pkey(STORAGE_KEY));
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  } catch {
-    // As above.
-  }
-}
-
 export function pinsChangedEvent(): string {
   return CHANGE_EVENT;
 }

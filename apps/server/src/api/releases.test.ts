@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harness.js";
-import { makeItem, makeLibrary, makePerformer, makeStudio, ownerProfileId } from "../test/fixtures.js";
+import { linkPerformer, makeItem, makeLibrary, makePerformer, makeStudio, ownerProfileId } from "../test/fixtures.js";
 import { db } from "../db/client.js";
 import { performers, profilePerformerState, profileStudioState, studios } from "../db/schema.js";
 
@@ -91,6 +91,16 @@ describe("new releases from who you follow", () => {
     await follow();
     await check();
     await makeItem(libraryId, { title: "Have it", stashdbSceneId: sceneId(1) });
+    expect((await releases()).releases.map((r: { title: string }) => r.title)).toEqual(["Scene 4", "Scene 2"]);
+  });
+
+  it("leaves out a scene you have but never synced, as Wanted and the calendar do", async () => {
+    await follow();
+    await check();
+    // Her video, released the same day as Scene 1, filed without a StashDB link.
+    const [caprice] = await db.select({ id: performers.id }).from(performers).where(eq(performers.stashdbId, CAPRICE));
+    const mine = await makeItem(libraryId, { title: "Caprice at the villa", releaseDate: daysAgo(3) });
+    await linkPerformer(mine, caprice.id);
     expect((await releases()).releases.map((r: { title: string }) => r.title)).toEqual(["Scene 4", "Scene 2"]);
   });
 

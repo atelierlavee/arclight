@@ -4,7 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harness.js";
-import { makeItem, makeLibrary, makePerformer } from "../test/fixtures.js";
+import { makeItem, makeLibrary } from "../test/fixtures.js";
 
 let app: FastifyInstance;
 let cookie: string;
@@ -54,22 +54,5 @@ describe("private notes on items", () => {
     expect((await call("PUT", `/api/media-items/${id}/note`, { note: "x".repeat(10_001) })).statusCode).toBe(400);
     expect((await call("PUT", `/api/media-items/${hidden}/note`, { note: "hi" })).statusCode).toBe(404);
     expect((await call("PUT", "/api/media-items/999999/note", { note: "hi" })).statusCode).toBe(404);
-  });
-});
-
-describe("private notes on performers", () => {
-  it("any profile may write its own, and only sees its own", async () => {
-    const performerId = await makePerformer("Alice");
-    const guest = await signInOtherProfile();
-
-    expect((await call("PUT", `/api/performers/${performerId}/note`, { note: "owner's" })).statusCode).toBe(200);
-    expect((await call("PUT", `/api/performers/${performerId}/note`, { note: "guest's" }, guest.cookie)).statusCode).toBe(200);
-
-    expect((await call("GET", `/api/performers/${performerId}`)).json().note).toBe("owner's");
-    expect((await call("GET", `/api/performers/${performerId}`, undefined, guest.cookie)).json().note).toBe("guest's");
-  });
-
-  it("answers 404 for an unknown performer", async () => {
-    expect((await call("PUT", "/api/performers/999999/note", { note: "hi" })).statusCode).toBe(404);
   });
 });

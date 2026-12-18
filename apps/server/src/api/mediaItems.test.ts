@@ -11,7 +11,6 @@ import { performers } from "../db/schema.js";
 import {
   attachFile,
   linkPerformer,
-  makeFolder,
   makeItem,
   makeLibrary,
   makePerformer,
@@ -399,19 +398,6 @@ describe("GET /api/continue-watching", () => {
     const res = await get("/api/continue-watching");
     expect(res.statusCode).toBe(200);
     expect(res.json().items).toEqual([]);
-  });
-});
-
-describe("GET /api/release-years", () => {
-  it("lists the years present, newest first, with counts", async () => {
-    await makeItem(libraryId, { title: "A", releaseDate: "2019-05-01" });
-    await makeItem(libraryId, { title: "B", releaseDate: "2021-05-01" });
-    await makeItem(libraryId, { title: "C", releaseDate: "2021-08-01" });
-    const body = (await get("/api/release-years")).json();
-    expect(body.years).toEqual([
-      { year: 2021, total: 2 },
-      { year: 2019, total: 1 },
-    ]);
   });
 });
 

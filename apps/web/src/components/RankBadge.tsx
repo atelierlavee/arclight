@@ -9,24 +9,24 @@ import { Flame } from "lucide-react";
 import { useAppearance } from "@/lib/appearance";
 import { useToast } from "@/lib/toast";
 import { qk } from "@/lib/queryKeys";
-import { acknowledgeProgress, isProgress, levelFraction, useProgress, type Progress } from "@/lib/progressApi";
+import { acknowledgeProgress, isProgress, useProgress, type Progress } from "@/lib/progressApi";
 import { cn } from "@/lib/utils";
 
 /**
- * Ranks and seasons in the top bar: a ring that fills through the season
- * level, the level in the middle, and a link to the Season page.
+ * Ranks and seasons in the top bar: your rank by name in a pill outlined in
+ * the brand gradient, linking to Sins.
  *
  * It also owns the two side effects that have to live on every page: the
  * chosen accent finish (data-finish on <html>), and announcing what's new —
  * the one-time reveal and rank-ups full screen, level-ups and unlocks as
  * toasts — then telling the server they were seen, so each shows once.
  *
- * In discreet mode the rank's name never appears, only the level number: a
+ * In discreet mode the rank's name never appears, only the season level: a
  * title like "Depraved" over someone's shoulder says too much.
  */
 export function RankBadge() {
   const { data } = useProgress();
-  const { discreet } = useAppearance();
+  const { discreet, motion } = useAppearance();
   const progress = isProgress(data) ? data : null;
 
   useFinish(progress?.finish ?? null);
@@ -42,43 +42,25 @@ export function RankBadge() {
   return (
     <>
       <Link
-        to="/season"
+        to="/sins"
         aria-label={label}
         title={label}
-        className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground ring-1 ring-border transition-colors hover:bg-accent"
+        className={cn(
+          "brand-outline flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 transition-[background-color,transform] hover:-translate-y-px hover:bg-[#ff6bb3]/10",
+          // The Ember ring, once earned, gives the outline a soft glow.
+          ember && "shadow-[0_0_12px_-3px_rgba(255,107,179,0.7)]",
+        )}
       >
-        <LevelRing fraction={levelFraction(progress)} ember={ember} />
-        <span className="relative text-[11px] font-bold tabular-nums">{level}</span>
+        <Flame
+          className={cn("size-3 shrink-0 text-[#ff6bb3] fill-[#ff6bb3]/25", motion === "full" && "flame-flicker")}
+          aria-hidden
+        />
+        <span className="brand-word hidden text-[9px] font-bold uppercase leading-none tracking-[0.16em] sm:inline">
+          {discreet ? `Level ${level}` : progress.rank.name}
+        </span>
       </Link>
       {moment}
     </>
-  );
-}
-
-/** The season ring: a thin arc in the accent colour, glowing once the Ember ring is earned. */
-function LevelRing({ fraction, ember }: { fraction: number; ember: boolean }) {
-  const r = 16;
-  const circumference = 2 * Math.PI * r;
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      aria-hidden
-      className={cn("absolute inset-0 size-full -rotate-90", ember && "drop-shadow-[0_0_4px_var(--primary)]")}
-    >
-      <circle cx="18" cy="18" r={r} fill="none" stroke="currentColor" strokeOpacity={0.12} strokeWidth={2.5} />
-      <circle
-        cx="18"
-        cy="18"
-        r={r}
-        fill="none"
-        stroke="var(--primary)"
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - fraction)}
-        className="transition-[stroke-dashoffset] duration-700"
-      />
-    </svg>
   );
 }
 
@@ -108,7 +90,7 @@ function useAnnouncements(progress: Progress | null, discreet: boolean) {
     if (shown.has(key)) return;
     shown.add(key);
 
-    const view = { label: "View", onClick: () => void navigate({ to: "/season" }) };
+    const view = { label: "View", onClick: () => void navigate({ to: "/sins" }) };
     const big = reveal ? { kind: "reveal" as const, rank: reveal.rank } : rankUp ? { kind: "rankUp" as const, rank: rankUp.rank } : null;
     if (big) {
       if (discreet) toast({ variant: "achievement", title: big.kind === "reveal" ? "Your rank is waiting" : "New rank reached", action: view });
@@ -140,7 +122,7 @@ function useAnnouncements(progress: Progress | null, discreet: boolean) {
       onClose={() => setOverlay(null)}
       onSeason={() => {
         setOverlay(null);
-        void navigate({ to: "/season" });
+        void navigate({ to: "/sins" });
       }}
     />,
     document.body,

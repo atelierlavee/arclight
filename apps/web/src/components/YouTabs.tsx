@@ -4,16 +4,15 @@
 import { Link } from "@tanstack/react-router";
 
 const TABS = [
-  { to: "/stats", label: "Stats" },
-  { to: "/season", label: "Season" },
-  { to: "/diary", label: "Sin Journal" },
+  { to: "/sins", label: "Sins" },
+  { to: "/diary", label: "Diary" },
   { to: "/tiers", label: "Tier list" },
 ] as const;
 
 /**
- * Your stats, season, Sin Journal and tier list as one place with tabs, rather than
+ * Sins, the Diary and the tier list as one place with tabs, rather than
  * separate sidebar links. Sits in the page header so it is in the same
- * spot on each of them, including Stats, whose opening fills the top.
+ * spot on each of them, including Sins, whose opening fills the top.
  */
 export function YouTabs() {
   return (

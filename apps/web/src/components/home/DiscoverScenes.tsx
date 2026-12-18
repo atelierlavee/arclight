@@ -13,6 +13,7 @@ import { cn, formatDuration } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useAppearance } from "@/lib/appearance";
 import { nightMoods, useNightShift } from "@/lib/nightShift";
+import { whyRelated } from "@/components/RelatedItems";
 
 type Open = (id: number, autoPlay: boolean) => void;
 
@@ -397,22 +398,6 @@ const RELATED_SHOWN = 4;
 const STAGGER = [0, 48, 16, 64];
 const STILL_WIDTH = 220;
 
-/**
- * Why a related video is here, in a few words: the performers it shares with
- * the one you watched, or failing that, that it is tagged alike.
- */
-function relatedBecause(source: MediaCardItem, video: MediaCardItem): string {
-  const sourceIds = new Set((source.performers ?? []).map((performer) => performer.id));
-  const shared = (video.performers ?? []).filter((performer) => sourceIds.has(performer.id));
-  if (shared.length > 0) {
-    return `Same performer · ${shared
-      .slice(0, 2)
-      .map((performer) => performer.name)
-      .join(", ")}`;
-  }
-  return "Similar tags";
-}
-
 type Branch = { d: string };
 
 /**
@@ -593,7 +578,7 @@ export function BecauseYouWatched({
                   </span>
                   <span className="min-w-0 max-w-md space-y-0.5">
                     <span className="sensitive block truncate text-[10px] font-bold uppercase tracking-[0.2em] text-primary/90">
-                      {relatedBecause(item, video)}
+                      {whyRelated({ performers: item.performers ?? [], studio: item.studio ?? null, tags: item.tags ?? [] }, video)}
                     </span>
                     <span
                       className={cn(

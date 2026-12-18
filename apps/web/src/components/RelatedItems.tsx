@@ -69,9 +69,10 @@ export function RelatedItems({
 
 /**
  * Why a suggestion follows this video, in a few words: the performers it
- * shares, else the studio, else the tags it has in common.
+ * shares, else the studio, else the tags it has in common. Also Home's
+ * "Because you watched", so the two can't explain the same pair differently.
  */
-function whyRelated(source: RelatedSource | undefined, item: MediaCardItem): string | null {
+export function whyRelated(source: RelatedSource | undefined, item: MediaCardItem): string | null {
   if (!source) return null;
   const shared = (item.performers ?? []).filter((performer) =>
     source.performers.some((own) => own.id === performer.id),
@@ -94,7 +95,7 @@ function whyRelated(source: RelatedSource | undefined, item: MediaCardItem): str
 }
 
 /**
- * "Up next" on the watch page: a slider of tiles, each a still (its clip on
+ * "More like this" on the watch page: a slider of tiles, each a still (its clip on
  * hover) with a pink line saying why it follows this one, its title, and
  * studio · year over it; scrolled sideways or with the arrows.
  */
@@ -194,7 +195,7 @@ function RelatedRows({
 }
 
 /**
- * "Up next" on the watch page: one row of cards, scrolled sideways or with
+ * "More like this" on the watch page: one row of cards, scrolled sideways or with
  * the arrows; each a rounded still (its clip on hover) with its length, then
  * the title and why it follows this one.
  */

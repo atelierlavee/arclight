@@ -19,7 +19,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 if [[ "$(cat resources/pgsql/VERSION 2>/dev/null)" != "$PG_VERSION" ]]; then
-  echo "Downloading Postgres $PG_VERSION…"
+  echo "Downloading Postgres ${PG_VERSION}…"
   curl -fL --progress-bar -o "$tmp/pg.zip" "$PG_URL"
   rm -rf resources/pgsql
   # Only the server and its tools: the zip also carries pgAdmin and
@@ -39,7 +39,7 @@ fi
 
 for tool in ffmpeg ffprobe; do
   if [[ "$(cat "resources/bin/.$tool-version" 2>/dev/null)" != "$FFMPEG_BUILD" ]]; then
-    echo "Downloading $tool…"
+    echo "Downloading ${tool}…"
     curl -fL --progress-bar -o "$tmp/$tool.zip" "$FFMPEG_BASE/$tool.zip"
     unzip -o -q "$tmp/$tool.zip" -d resources/bin
     chmod +x "resources/bin/$tool"

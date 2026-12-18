@@ -37,10 +37,9 @@ export type AlbumDetail = {
 };
 
 export async function fetchAlbums(
-  filter: { performer?: string; studio?: string } = {}
+  filter: { studio?: string } = {}
 ): Promise<{ albums: AlbumSummary[] }> {
   const params = new URLSearchParams();
-  if (filter.performer) params.set("performer", filter.performer);
   if (filter.studio) params.set("studio", filter.studio);
   const query = params.toString();
   const res = await fetch(`/api/albums${query ? `?${query}` : ""}`);

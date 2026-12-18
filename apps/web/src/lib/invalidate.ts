@@ -54,8 +54,6 @@ export function invalidateItemEverywhere(queryClient: QueryClient, id?: number):
     id === undefined ? qk.mediaItem.all : qk.mediaItem.detail(id),
     qk.collectionItems.all,
     qk.continueWatching,
-    qk.onThisDay,
-    qk.forgottenGems,
     qk.dailyPick.all,
     qk.heroItems,
     qk.relatedItems.all,

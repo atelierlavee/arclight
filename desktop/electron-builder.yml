@@ -10,6 +10,10 @@ extraResources:
   # (scripts/stage-server.sh), laid out as server/{dist,web-dist,node_modules}.
   - from: staging/server
     to: server
+  # Copied on its own: electron-builder always drops a node_modules sitting at
+  # the root of a copied folder (util/filter.js), whatever the patterns say.
+  - from: staging/server/node_modules
+    to: server/node_modules
   # Postgres 17 and ffmpeg/ffprobe (scripts/fetch-binaries.sh).
   - from: resources/pgsql
     to: pgsql

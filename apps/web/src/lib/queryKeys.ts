@@ -96,7 +96,7 @@ export const qk = {
   tiers: (kind: string) => ["tiers", kind] as const,
   /** The tier list's library search for videos to add to the pool. */
   tierSearch: (q: string) => ["tier-search", q] as const,
-  /** The Following page: who is followed, and who might be. */
+  /** Following, managed from the feed: who is followed, and who might be. */
   following: {
     all: ["following"] as const,
     list: ["following", "list"] as const,
@@ -125,8 +125,6 @@ export const qk = {
     picked: ["home-banner", "picked"] as const,
     search: (term: string) => ["home-banner", "search", term] as const,
   },
-  onThisDay: ["on-this-day"] as const,
-  forgottenGems: ["forgotten-gems"] as const,
   dailyPick: {
     all: ["daily-pick"] as const,
     forSeed: (seed: unknown) => ["daily-pick", seed] as const,
@@ -202,8 +200,7 @@ export const qk = {
   },
   albums: {
     all: ["albums"] as const,
-    list: (performer: string | null, studio: string | null) =>
-      ["albums", performer, studio] as const,
+    list: (studio: string) => ["albums", studio] as const,
   },
   album: {
     all: ["album"] as const,
@@ -305,8 +302,6 @@ export const qk = {
     lineup: (key: string) => ["channels", "lineup", key] as const,
   },
   insights: ["insights"] as const,
-  streak: ["streak"] as const,
-  funStat: ["fun-stat"] as const,
 } as const;
 
 /**

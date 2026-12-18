@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { parsePage } from "./mediaItemQueries.js";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { visibleItems } from "../library/visibility.js";
 import { itemIsFavorite } from "../library/profileState.js";
 import type { FastifyInstance } from "fastify";
@@ -22,11 +22,10 @@ const PAGE_SIZE = 100;
  * album is.
  */
 export async function albumRoutes(app: FastifyInstance): Promise<void> {
-  app.get<{ Querystring: { performer?: string; studio?: string } }>(
+  app.get<{ Querystring: { studio?: string } }>(
     "/api/albums",
     async (request) => {
     const profile = profileId(request);
-    const performerFilter = request.query.performer?.trim();
     const studioFilter = request.query.studio?.trim();
     // Grouped, not a correlated subquery per row. Drizzle renders an
     // unaliased column unqualified, which is ambiguous inside a subquery, and
@@ -77,15 +76,8 @@ export async function albumRoutes(app: FastifyInstance): Promise<void> {
       .leftJoin(performers, eq(performers.id, albums.performerId))
       .leftJoin(studios, eq(studios.id, albums.studioId))
       .where(
-        and(
-          // lower(...) = lower(...) rather than ilike: `_` is a LIKE wildcard
-          // and a legal character in a name.
-          performerFilter
-            ? sql`lower(${performers.name}) = lower(${performerFilter})`
-            : undefined,
-          // A network's albums include its sites', like its videos do.
-          studioFilter ? sql`${albums.studioId} in ${studioIdsUnderName(studioFilter)}` : undefined
-        )
+        // A network's albums include its sites', like its videos do.
+        studioFilter ? sql`${albums.studioId} in ${studioIdsUnderName(studioFilter)}` : undefined
       )
       .groupBy(
         albums.id,

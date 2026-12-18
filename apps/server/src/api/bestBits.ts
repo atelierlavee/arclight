@@ -11,7 +11,7 @@ import { itemFavoriteFilter, itemRating } from "../library/profileState.js";
 
 /**
  * Best bits: the parts of videos worth watching again, as clips for the
- * lean-back player.
+ * best-bits player.
  *
  * Three kinds, in this order:
  * - the profile's favourite chapters, from where each starts to where the

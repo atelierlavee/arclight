@@ -126,9 +126,10 @@ export function ScanLine() {
  * password, the same check as the shortcut. Lit while it's on, so it's plain
  * at a glance that the blur is deliberate.
  */
-export function DiscreetToggle() {
+export function DiscreetToggle({ onlyWhenOn = false }: { onlyWhenOn?: boolean }) {
   const actions = useAppActions();
   const on = actions.discreet;
+  if (onlyWhenOn && !on) return null;
   const label = `${on ? "Discreet mode is on — turn off" : "Discreet mode"} (${DISCREET_SHORTCUT})`;
   return (
     <button

@@ -90,16 +90,8 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/series",
   "POST /api/series/:id/cover",
   "DELETE /api/series/:id/cover",
-  "DELETE /api/performers/:id",
   "POST /api/performers/:id/image",
   "DELETE /api/performers/:id/image",
-  "POST /api/categories",
-  "PATCH /api/categories/:id",
-  "DELETE /api/categories/:id",
-  "POST /api/categories/:slug/cover",
-  "DELETE /api/categories/:slug/cover",
-  "POST /api/kinds/:kind/cover",
-  "DELETE /api/kinds/:kind/cover",
 
   // Collections are shared; the owner curates them.
   "POST /api/collections",
@@ -163,7 +155,6 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "PUT /api/media-items/:id/watched": "per-profile watched state",
   "PUT /api/media-items/:id/watch-later": "per-profile Watch Later list",
   "PUT /api/media-items/:id/note": "per-profile private note",
-  "PUT /api/performers/:id/note": "per-profile private note",
   "PUT /api/performers/:id/follow": "per-profile following",
   "PUT /api/studios/:id/follow": "per-profile following",
   "PUT /api/tiers/:kind": "per-profile tier list",
@@ -249,14 +240,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/continue-watching",
   "GET /api/hero-items",
   "GET /api/daily-pick",
-  "GET /api/on-this-day",
-  "GET /api/forgotten-gems",
-  "GET /api/fun-stat",
-  "GET /api/streak",
   "GET /api/timeline",
-  "GET /api/release-years",
   "GET /api/search/suggestions",
-  "GET /api/kinds",
   "GET /api/categories",
   "GET /api/collections",
   "GET /api/performers",
@@ -268,7 +253,6 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/albums",
   "GET /api/stats",
   "GET /api/insights",
-  "GET /api/taste-twins",
   "GET /api/tiers/:kind",
   "GET /api/following",
   "GET /api/following/feed",
@@ -318,10 +302,9 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   "GET /api/studios": { studios: [] },
   "GET /api/tags": { tags: [] },
   "GET /api/collections": { collections: [] },
-  // Both list every category (label or slug), even ones with no visible
-  // video, so a decoy would see the owner's categories on the home page.
+  // Lists every category, even ones with no visible video, so a decoy
+  // would see the owner's categories on the home page.
   "GET /api/categories": { categories: [] },
-  "GET /api/kinds": { kinds: [] },
   // "Switch profile" in the menu: a no-op, so it neither errors (which would
   // look odd) nor reaches the real picker. The app simply stays put.
   "POST /api/profiles/deselect": { ok: true },

@@ -89,9 +89,9 @@ describe("GET /api/inbox/count", () => {
 
 describe("GET /api/inbox", () => {
   it("returns unsorted items newest first", async () => {
-    const older = await makeItem(libraryId, { title: "Older", triagedAt: null });
+    await makeItem(libraryId, { title: "Older", triagedAt: null });
     // Slight delay so createdAt differs
-    const newer = await makeItem(libraryId, { title: "Newer", triagedAt: null });
+    await makeItem(libraryId, { title: "Newer", triagedAt: null });
 
     const res = await get("/api/inbox?page=1");
     expect(res.statusCode).toBe(200);
@@ -138,7 +138,7 @@ describe("GET /api/inbox", () => {
 describe("POST /api/inbox/triage", () => {
   it("marks specific items as triaged", async () => {
     const id1 = await makeItem(libraryId, { triagedAt: null });
-    const id2 = await makeItem(libraryId, { triagedAt: null });
+    await makeItem(libraryId, { triagedAt: null });
 
     const res = await post("/api/inbox/triage", { ids: [id1] });
     expect(res.statusCode).toBe(200);

@@ -10,27 +10,37 @@ export function Records({ data, onOpenItem }: { data: Insights; onOpenItem: (id:
   if (records.length === 0) return null;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    // Big figures over hairlines, like the rest of the page: no cards.
+    <dl className="grid gap-x-12 sm:grid-cols-2">
       {records.map((record) => (
-        <button
-          key={record.label}
-          type="button"
-          disabled={!record.itemId}
-          onClick={() => record.itemId && onOpenItem(record.itemId)}
-          className={cn(
-            "rounded-xl bg-foreground/[0.04] p-5 text-left ring-1 ring-foreground/[0.06] transition-colors",
-            record.itemId && "hover:bg-foreground/[0.07] cursor-pointer",
-          )}
-        >
-          <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+        <div key={record.label} className="border-t border-foreground/10 py-7">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
             {record.label}
-          </p>
-          <p className="mt-1 text-2xl font-bold tabular-nums">{record.value}</p>
-          {record.detail && (
-            <p className="mt-1 truncate text-sm text-muted-foreground">{record.detail}</p>
-          )}
-        </button>
+          </dt>
+          <dd className="mt-2">
+            <button
+              type="button"
+              disabled={!record.itemId}
+              onClick={() => record.itemId && onOpenItem(record.itemId)}
+              className={cn("group block w-full text-left", record.itemId && "cursor-pointer")}
+            >
+              <span className="block text-5xl font-black tabular-nums tracking-tighter md:text-6xl">
+                {record.value}
+              </span>
+              {record.detail && (
+                <span
+                  className={cn(
+                    "sensitive mt-2 block truncate text-muted-foreground",
+                    record.itemId && "transition-colors group-hover:text-foreground",
+                  )}
+                >
+                  {record.detail}
+                </span>
+              )}
+            </button>
+          </dd>
+        </div>
       ))}
-    </div>
+    </dl>
   );
 }

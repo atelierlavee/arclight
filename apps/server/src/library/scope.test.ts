@@ -92,7 +92,7 @@ describe("purgeEmptyEntities", () => {
   it("removes a performer left with no visible items", async () => {
     // This is what cleans up a performer created by a filename typo once the
     // filename is corrected.
-    const stray = await makePerformer("Typo Name");
+    await makePerformer("Typo Name");
     const kept = await makePerformer("Real Name");
     await linkPerformer(await makeItem(libraryId, { title: "X" }), kept);
 

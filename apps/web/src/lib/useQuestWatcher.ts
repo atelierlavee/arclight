@@ -24,7 +24,7 @@ export function useQuestWatcher() {
 
   useEffect(() => {
     if (!data?.week || data.fresh.length === 0) return;
-    const view = { label: "View", onClick: () => void navigate({ to: "/stats", hash: "quests" }) };
+    const view = { label: "View", onClick: () => void navigate({ to: "/sins", hash: "quests" }) };
     for (const id of data.fresh) {
       const key = `${data.week}:${id}`;
       if (announced.has(key)) continue;

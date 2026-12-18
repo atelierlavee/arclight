@@ -16,8 +16,3 @@ import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 export function anyInt(column: AnyColumn, ids: readonly number[]): SQL {
   return sql`${column} = any(${sql.param([...ids])}::int[])`;
 }
-
-/** As anyInt, for text columns such as file paths. */
-export function anyText(column: AnyColumn, values: readonly string[]): SQL {
-  return sql`${column} = any(${sql.param([...values])}::text[])`;
-}

@@ -17,7 +17,6 @@ import { GuidePage } from "@/pages/GuidePage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { FeedPage } from "./pages/FeedPage";
 import { TiersPage } from "./pages/TiersPage";
-import { SeasonPage } from "./pages/SeasonPage";
 import { HomePage } from "@/pages/HomePage";
 import { InboxPage } from "@/pages/InboxPage";
 import { VaultPage } from "@/pages/VaultPage";
@@ -28,7 +27,7 @@ import { PerformersPage } from "@/pages/PerformersPage";
 import { StudioPage } from "@/pages/StudioPage";
 import { StudiosPage } from "@/pages/StudiosPage";
 import { TagsPage } from "@/pages/TagsPage";
-import { StatsPage } from "@/pages/StatsPage";
+import { SinsPage } from "@/pages/SinsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SeriesPage } from "@/pages/SeriesPage";
 import { SeriesPageIndex } from "@/pages/SeriesPageIndex";
@@ -162,10 +161,21 @@ const performersRoute = createRoute({
   component: PerformersPage,
 });
 
+// Your rank, season, quests, stats and trophies, all on one page.
+const sinsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sins",
+  component: SinsPage,
+});
+
+// Stats and Season are one page now, Sins; old links (and the hash a toast
+// sends, #quests or #trophies) land there.
 const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/stats",
-  component: StatsPage,
+  beforeLoad: ({ location }) => {
+    throw redirect({ to: "/sins", hash: location.hash || undefined });
+  },
 });
 
 const albumsRoute = createRoute({
@@ -382,11 +392,12 @@ const tiersRoute = createRoute({
   component: TiersPage,
 });
 
-// Ranks and seasons: your rank, this season's level, trials and rewards.
 const seasonRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/season",
-  component: SeasonPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/sins", hash: "season" });
+  },
 });
 
 const accountRoute = createRoute({
@@ -403,6 +414,7 @@ const routeTree = rootRoute.addChildren([
   browseRoute,
   performerRoute,
   performersRoute,
+  sinsRoute,
   statsRoute,
   albumsRoute,
   stillsRoute,

@@ -240,7 +240,7 @@ describe("GET /api/disk/files", () => {
 
 describe("new, duplicates and previews", () => {
   const DAY = 24 * 60 * 60 * 1000;
-  const row = (path: string, itemId: number, createdAt: number) => ({
+  const row = (path: string, itemId: number, createdAt: number, contentHash: string | null = null) => ({
     rootId: 1,
     rootPath: "/media",
     path,
@@ -250,6 +250,7 @@ describe("new, duplicates and previews", () => {
     itemId,
     thumbnailFile: null,
     createdAt: new Date(createdAt),
+    contentHash,
   });
 
   it("counts a video new for a week, but never the first import", () => {
@@ -262,21 +263,23 @@ describe("new, duplicates and previews", () => {
     expect(newSince([new Date(now - 3 * DAY)], now)).toBe(now - 2 * DAY);
   });
 
-  it("rolls up new videos, the newest's date, duplicate names and a few previews", () => {
+  it("rolls up new videos, the newest's date, duplicate copies and a few previews", () => {
     const now = Date.UTC(2026, 5, 30);
     const [root] = buildTree(
       [{ id: 1, path: "/media" }],
       [
-        row("/media/A/clip.mp4", 1, now - 60 * DAY),
-        row("/media/A/fresh.mp4", 2, now - DAY),
-        row("/media/B/CLIP.mp4", 3, now - 60 * DAY),
+        row("/media/A/clip.mp4", 1, now - 60 * DAY, "same"),
+        row("/media/A/fresh.mp4", 2, now - DAY, "fresh"),
+        // Same contents under another name, and the same name with other contents.
+        row("/media/B/copy.mp4", 3, now - 60 * DAY, "same"),
+        row("/media/B/fresh.mp4", 4, now - 60 * DAY, "other"),
         ...Array.from({ length: 6 }, (_, i) => row(`/media/C/${i}.mp4`, 10 + i, now - 60 * DAY)),
       ],
       () => 0.5,
       now - 7 * DAY,
     );
     expect(find(root, "A")).toMatchObject({ newFiles: 1, duplicates: 1, addedAt: new Date(now - DAY).toISOString() });
-    expect(find(root, "B")).toMatchObject({ newFiles: 0, duplicates: 1 });
+    expect(find(root, "B")).toMatchObject({ newFiles: 0, duplicates: 1, files: 2 });
     expect(root).toMatchObject({ newFiles: 1, duplicates: 2 });
     expect(find(root, "C")?.previews).toHaveLength(4);
     expect(

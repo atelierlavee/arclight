@@ -88,10 +88,6 @@ export function performerIsFavorite(profileId: number, performer: ItemRef): SQL<
   );
 }
 
-export function performerFavoriteFilter(profileId: number, performer: ItemRef): SQL {
-  return sql`exists (select 1 from profile_performer_state pps where pps.profile_id = ${profileId} and pps.performer_id = ${performer} and pps.is_favorite)`;
-}
-
 /**
  * Writes part of one profile's state for one item, creating the row if it
  * is the first thing this profile has done with it. Only the fields given
@@ -157,20 +153,6 @@ export function itemNote(profileId: number, item: ItemRef): SQL<string | null> {
 /** As a search condition: this profile's note on the item contains the pattern. */
 export function itemNoteMatches(profileId: number, item: ItemRef, pattern: string): SQL {
   return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.note ilike ${pattern})`;
-}
-
-export async function setPerformerNote(
-  profileId: number,
-  performerId: number,
-  note: string | null,
-): Promise<void> {
-  await db
-    .insert(profilePerformerState)
-    .values({ profileId, performerId, note })
-    .onConflictDoUpdate({
-      target: [profilePerformerState.profileId, profilePerformerState.performerId],
-      set: { note },
-    });
 }
 
 /** One item's state for one profile, defaults when it has never been touched. */

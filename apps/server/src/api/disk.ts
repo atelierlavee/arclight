@@ -47,7 +47,7 @@ export type DiskFolder = {
   newFiles: number;
   /** When the newest video under it was added, or null. */
   addedAt: string | null;
-  /** Videos under it whose file name is also used by a video somewhere else. */
+  /** Videos under it whose contents match another video somewhere in the library. */
   duplicates: number;
   folders: DiskFolder[];
 };
@@ -63,15 +63,14 @@ type FileRow = {
   isVideo: boolean;
   itemId: number;
   thumbnailFile: string | null;
+  /** A hash of the file's contents, once the scanner has read it. */
+  contentHash?: string | null;
   /** When the scanner first saw the file. */
   createdAt?: string | Date;
 };
 
 /** How many pictures a folder offers to flick through on hover. */
 const PREVIEWS = 4;
-
-/** A file's name without its folders, for spotting the same name used twice. */
-export const fileName = (path: string) => (path.split("/").pop() ?? path).toLowerCase();
 
 function emptyFolder(name: string, path: string): DiskFolder {
   return {
@@ -118,12 +117,12 @@ export function buildTree(
   /** Videos the scanner first saw at or after this time (ms) count as new. */
   newSince: number | null = null,
 ): DiskRoot[] {
-  // Names used by more than one video, wherever they are.
-  const nameCounts = new Map<string, number>();
+  // Contents shared by more than one video, wherever they are: the same test
+  // the library's duplicates list uses.
+  const hashCounts = new Map<string, number>();
   for (const file of files) {
-    if (!file.isVideo) continue;
-    const name = fileName(file.path);
-    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+    if (!file.isVideo || !file.contentHash) continue;
+    hashCounts.set(file.contentHash, (hashCounts.get(file.contentHash) ?? 0) + 1);
   }
   // Covers are picked by reservoir sampling: the nth candidate replaces the
   // current pick with chance 1/n, so every file is equally likely without
@@ -198,7 +197,7 @@ export function buildTree(
           if (newSince !== null && added >= newSince) folder.newFiles += 1;
           if (!folder.addedAt || added > Date.parse(folder.addedAt)) folder.addedAt = new Date(added).toISOString();
         }
-        if ((nameCounts.get(fileName(file.path)) ?? 0) > 1) folder.duplicates += 1;
+        if (file.contentHash && (hashCounts.get(file.contentHash) ?? 0) > 1) folder.duplicates += 1;
       }
     }
     offer(chain[chain.length - 1], file, true);
@@ -279,7 +278,8 @@ export async function diskRoutes(app: FastifyInstance): Promise<void> {
     const files = await db.execute<FileRow>(sql`
       select mf.root_id as "rootId", lr.path as "rootPath", mf.path, mf.size_bytes as "sizeBytes",
         (ps.completed_at is not null) as watched, (mit.name = 'video') as "isVideo",
-        mi.id as "itemId", mi.thumbnail_file as "thumbnailFile", mf.created_at as "createdAt"
+        mi.id as "itemId", mi.thumbnail_file as "thumbnailFile", mf.created_at as "createdAt",
+        mf.content_hash as "contentHash"
       from media_files mf
       join library_roots lr on lr.id = mf.root_id
       join media_items mi on mi.id = mf.media_item_id

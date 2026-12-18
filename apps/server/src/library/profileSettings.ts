@@ -19,11 +19,11 @@ import { profileSettings } from "../db/schema.js";
  *     sin           ranks and seasons: peaks, unlocked rewards, what's been announced
  *     muse          this week's muse of the week and the past ones (library/muse.ts)
  *     browser       what the web app keeps in the browser that a rescan
- *                   could never bring back: pins, saved searches, recents,
+ *                   could never bring back: pins, recents,
  *                   dismissed hints, a few view choices (api/browserState.ts)
  *
  *   global (app_settings) — the library's, managed by the owner
- *     hero, kindCovers, scan, network, categories_seeded
+ *     hero, scan, network, categories_seeded
  *
  * A new setting has to land in one list or the other; the migration copies
  * exactly PROFILE_SETTING_KEYS into the owner's profile.

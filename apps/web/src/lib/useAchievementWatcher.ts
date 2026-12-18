@@ -74,7 +74,7 @@ export function useAchievementWatcher() {
       });
 
     function announce(badges: Achievement[]) {
-      const view = { label: "View", onClick: () => void navigate({ to: "/stats", hash: "trophies" }) };
+      const view = { label: "View", onClick: () => void navigate({ to: "/sins", hash: "trophies" }) };
       if (badges.length > GROUP_AFTER) {
         toast({
           variant: "achievement",

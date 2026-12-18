@@ -112,7 +112,7 @@ function CardSkeleton() {
   );
 }
 
-/** How many suggestions the card lists; the rest are on the Following page. */
+/** How many suggestions the card lists; the rest are in the feed's manage panel. */
 const SUGGESTED_SHOWN = 5;
 
 type Suggestion = {

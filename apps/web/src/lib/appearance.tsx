@@ -144,17 +144,6 @@ export const RADIUS_MAX = 1.5;
 export const TYPE_SCALE_MIN = 0.85;
 export const TYPE_SCALE_MAX = 1.3;
 
-export const ACCENT_PRESETS: { label: string; hue: number }[] = [
-  { label: "Blue", hue: 250 },
-  { label: "Purple", hue: 290 },
-  { label: "Pink", hue: 340 },
-  { label: "Red", hue: 25 },
-  { label: "Orange", hue: 55 },
-  { label: "Yellow", hue: 85 },
-  { label: "Green", hue: 145 },
-  { label: "Teal", hue: 185 },
-];
-
 export type Appearance = {
   /**
    * Tile size as a percentage of the widest a tile goes — one number drives
@@ -588,16 +577,6 @@ function parseStored(raw: string | null): Appearance {
   } catch {
     return DEFAULTS;
   }
-}
-
-/**
- * Whether anything differs from the defaults — including the settings that
- * live on the Settings page, since Reset in the panel resets all of them.
- * Comparing the whole object means a setting added later is covered without
- * anyone remembering to extend a list of comparisons.
- */
-export function isDefaultAppearance(value: Appearance): boolean {
-  return JSON.stringify(value) === JSON.stringify(DEFAULTS);
 }
 
 type Store = Appearance & {

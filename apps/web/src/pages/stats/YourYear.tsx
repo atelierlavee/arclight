@@ -80,16 +80,16 @@ function MonthStory({
     <div className="flex flex-col justify-center">
       <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">{name}</p>
       <p className="mt-3 text-2xl font-bold leading-snug tracking-tight sm:text-3xl">
-        You watched <span className="text-amber-300">{formatWatchTime(recap.seconds)}</span> across {recap.videos}{" "}
+        You watched <span className="brand-word">{formatWatchTime(recap.seconds)}</span> across {recap.videos}{" "}
         {recap.videos === 1 ? "video" : "videos"}
         {recap.topPerformer && (
           <>
-            , mostly <span className="sensitive text-amber-300">{recap.topPerformer.performer.name}</span>
+            , mostly <span className="sensitive brand-word">{recap.topPerformer.performer.name}</span>
           </>
         )}
         {recap.topStudio && (
           <>
-            {" "}from <span className="text-amber-300">{recap.topStudio.name}</span>
+            {" "}from <span className="brand-word">{recap.topStudio.name}</span>
           </>
         )}
         .
@@ -109,12 +109,12 @@ function MonthStory({
         <button
           type="button"
           onClick={() => onOpenItem(recap.mostWatched!.item.id)}
-          className="group mt-6 flex items-center gap-4 rounded-2xl border border-border p-3 text-left transition-colors hover:bg-secondary/40"
+          className="group mt-8 flex items-center gap-5 text-left"
         >
-          <img src={thumbnailUrl(recap.mostWatched.item)} alt="" className="aspect-video w-28 shrink-0 rounded-lg object-cover" />
+          <img src={thumbnailUrl(recap.mostWatched.item)} alt="" className="aspect-video w-40 shrink-0 rounded-lg object-cover transition-[scale] duration-500 group-hover:scale-[1.04]" />
           <span className="min-w-0">
             <span className="block text-[11px] uppercase tracking-wider text-muted-foreground">On repeat</span>
-            <span className="sensitive line-clamp-2 font-semibold">{recap.mostWatched.item.title}</span>
+            <span className="sensitive line-clamp-2 text-lg font-semibold transition-colors group-hover:text-foreground/80">{recap.mostWatched.item.title}</span>
             <span className="text-xs text-muted-foreground">{formatWatchTime(recap.mostWatched.seconds)} watched</span>
           </span>
         </button>
@@ -123,7 +123,7 @@ function MonthStory({
   );
 }
 
-const LEVELS = ["bg-foreground/[0.06]", "bg-foreground/25", "bg-foreground/45", "bg-foreground/70", "bg-amber-300"];
+const LEVELS = ["bg-foreground/[0.06]", "bg-foreground/25", "bg-foreground/45", "bg-foreground/70", "bg-gradient-to-br from-[#ff2d95] to-[#b026ff]"];
 
 /**
  * The last twelve months as separate little calendars, GitHub-style: each

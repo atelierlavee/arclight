@@ -57,7 +57,7 @@ export function Bars({
                   value === 0
                     ? "h-[2px] bg-foreground/10"
                     : active
-                      ? "bg-amber-300"
+                      ? "bg-gradient-to-t from-[#b026ff] to-[#ff2d95]"
                       : i === peakIndex
                         ? "bg-foreground/90"
                         : "bg-foreground/35",

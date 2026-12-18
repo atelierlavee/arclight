@@ -13,8 +13,8 @@ const execFileAsync = promisify(execFile);
 // The preview is a montage: several short segments sampled from across the
 // whole file, so hovering a thumbnail conveys what the video is rather than
 // what one arbitrary moment of it looks like.
-const SEGMENT_COUNT = 6;
-const SEGMENT_SECONDS = 2.5;
+export const SEGMENT_COUNT = 6;
+export const SEGMENT_SECONDS = 2.5;
 
 // Segments are sampled from this slice of the file. Starting part-way in
 // clears intros, title cards and slow build-ups; trimming the tail keeps the
@@ -107,22 +107,18 @@ function buildFfmpegArgs(videoPath: string, outputPath: string, offsets: number[
   ];
 }
 
-export async function generatePreviewClip(
-  videoPath: string,
-  mediaItemId: number,
-  contentHash: string | null,
-  durationSeconds: number | null
-): Promise<void> {
+/**
+ * Encodes a montage of `offsets` to `outputPath`. Throws on failure, leaving
+ * nothing at `outputPath`.
+ *
+ * Encoded aside and renamed into place. The timeout below kills ffmpeg
+ * part-way through writing, and a half-written mp4 at the final name passed
+ * ensurePreviewClip's existence check — so it was "cached", unplayable, and
+ * never rebuilt.
+ */
+export async function encodePreviewMontage(videoPath: string, outputPath: string, offsets: number[]): Promise<void> {
   await ensureCacheDirs();
-
-  const offsets = previewSegmentOffsets(durationSeconds);
-  const outputPath = previewPathFor(mediaItemId, contentHash);
-  // Encoded aside and renamed into place. The timeout below kills ffmpeg
-  // part-way through writing, and a half-written mp4 at the final name passed
-  // ensurePreviewClip's existence check — so it was "cached", unplayable, and
-  // never rebuilt.
   const tempPath = tempPathFor(outputPath);
-
   try {
     await execFileAsync("ffmpeg", buildFfmpegArgs(videoPath, tempPath, offsets), {
       timeout: ENCODE_TIMEOUT_MS,
@@ -131,6 +127,19 @@ export async function generatePreviewClip(
     await rename(tempPath, outputPath);
   } catch (err) {
     await rm(tempPath, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+export async function generatePreviewClip(
+  videoPath: string,
+  mediaItemId: number,
+  contentHash: string | null,
+  durationSeconds: number | null
+): Promise<void> {
+  try {
+    await encodePreviewMontage(videoPath, previewPathFor(mediaItemId, contentHash), previewSegmentOffsets(durationSeconds));
+  } catch (err) {
     markFailed("preview", mediaItemId, contentHash);
     // Best-effort, exactly like posters: without a clip the UI falls back to
     // the still image rather than failing the scan. Logged rather than

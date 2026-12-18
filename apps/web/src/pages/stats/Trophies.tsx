@@ -173,7 +173,7 @@ function LockedBadge({
 }) {
   return (
     <li
-      className="flex items-center gap-4 border-b border-border py-3"
+      className="flex items-center gap-4 border-b border-foreground/10 py-3"
       style={{
         opacity: visible ? 1 : 0,
         animation: visible ? `badge-enter 400ms cubic-bezier(0.22, 1, 0.36, 1) ${index * 40}ms both` : "none",
@@ -225,12 +225,12 @@ export function Trophies({ list, unlocked }: { list: Achievement[]; unlocked: Re
     <div ref={sectionRef} className="space-y-12">
       <div>
         <div className="mb-6 flex items-end gap-4">
-          <p className="text-2xl font-bold tracking-tight">
-            <span className="text-amber-300 tabular-nums">{earnedCount}</span> of {list.length} unlocked
+          <p className="text-3xl font-black tracking-tight">
+            <span className="brand-word tabular-nums">{earnedCount}</span> of {list.length} unlocked
           </p>
-          <div className="mb-1 flex h-2 w-32 overflow-hidden rounded-full bg-secondary/60">
+          <div className="mb-2 flex h-0.5 w-40 overflow-hidden rounded-full bg-foreground/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-1000 ease-out"
+              className="h-full rounded-full bg-gradient-to-r from-[#ff2d95] to-[#b026ff] transition-all duration-1000 ease-out"
               style={{ width: visible ? `${pct}%` : "0%" }}
             />
           </div>

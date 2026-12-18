@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { resetDatabase, signIn, testApp } from "../test/harness.js";
-import { makeFolder, makeItem, makeLibrary } from "../test/fixtures.js";
+import { makeItem, makeLibrary } from "../test/fixtures.js";
 import { db } from "../db/client.js";
 import { mediaItems, playbackStates, series } from "../db/schema.js";
 
@@ -90,16 +90,6 @@ describe("hidden items", () => {
   });
 });
 
-describe("GET /api/kinds/:kind/cover", () => {
-  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(
-    "returns 404 for the inherited property %s",
-    async (kind) => {
-      const res = await inject("GET", `/api/kinds/${kind}/cover`);
-      expect(res.statusCode).toBe(404);
-    },
-  );
-});
-
 describe("query-string validation", () => {
   it("rejects malformed ids and pages on /api/media-items", async () => {
     expect((await inject("GET", "/api/media-items?libraryId=abc")).statusCode).toBe(400);
@@ -148,14 +138,3 @@ describe("PATCH /api/settings", () => {
   });
 });
 
-describe("categories", () => {
-  it("rejects a non-string label and a non-integer position", async () => {
-    expect((await inject("POST", "/api/categories", { label: 5 })).statusCode).toBe(400);
-    const created = await inject("POST", "/api/categories", { label: "Clips" });
-    const id = created.json().category.id;
-    expect((await inject("PATCH", `/api/categories/${id}`, { label: 5 })).statusCode).toBe(400);
-    expect((await inject("PATCH", `/api/categories/${id}`, { position: "2" })).statusCode).toBe(400);
-    expect((await inject("PATCH", `/api/categories/${id}`, { position: 2 })).statusCode).toBe(200);
-    expect((await inject("PATCH", "/api/categories/abc", { position: 2 })).statusCode).toBe(404);
-  });
-});

@@ -11,7 +11,6 @@ import {
   attachFile,
   makeItem,
   makeLibrary,
-  makePerformer,
   makePhoto,
 } from "../test/fixtures.js";
 
@@ -196,19 +195,6 @@ describe("GET /api/albums", () => {
     const listed = (await get("/api/albums")).json().albums;
     expect(listed).toHaveLength(1);
     expect(listed[0].photoCount).toBe(1);
-  });
-
-  it("filters to one performer's albums", async () => {
-    const alice = await makePerformer("Alice");
-    const hers = await makeAlbum("Hers", "/media/a");
-    await db.update(albums).set({ performerId: alice }).where(eq(albums.id, hers));
-    await addPhoto(hers, "a1");
-
-    const theirs = await makeAlbum("Theirs", "/media/b");
-    await addPhoto(theirs, "b1");
-
-    const body = (await get("/api/albums?performer=alice")).json();
-    expect(body.albums.map((a: { title: string }) => a.title)).toEqual(["Hers"]);
   });
 
   it("sorts alphabetically", async () => {

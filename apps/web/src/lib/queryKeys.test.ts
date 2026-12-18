@@ -58,7 +58,7 @@ describe("qk — prefixes", () => {
     ["in progress", qk.performerInProgress.all, qk.performerInProgress.forPerformer(1)],
     ["studio panels", qk.studios.all, qk.studios.videos("S")],
     ["series page", qk.series.all, qk.series.detail(1)],
-    ["albums row", qk.albums.all, qk.albums.list("A", null)],
+    ["albums row", qk.albums.all, qk.albums.list("A")],
     ["related", qk.relatedItems.all, qk.relatedItems.forItem(1)],
     ["daily pick", qk.dailyPick.all, qk.dailyPick.forSeed(1)],
     ["search", qk.searchSuggestions.all, qk.searchSuggestions.forQuery("q")],

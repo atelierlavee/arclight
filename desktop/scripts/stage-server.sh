@@ -25,6 +25,9 @@ cp "$repo/package.json" "$repo/package-lock.json" "$deps/"
 cp "$repo/apps/server/package.json" "$deps/apps/server/"
 (cd "$deps" && npm ci --omit=dev --workspace apps/server --include-workspace-root=false --no-audit --no-fund)
 mv "$deps/node_modules" "$out/node_modules"
+# npm links the workspace into node_modules/@media-server/server -> ../../apps/server,
+# which dangles once $deps is gone and makes signing fail. Nothing imports it.
+rm -rf "$out/node_modules/@media-server"
 cp "$repo/apps/server/package.json" "$out/package.json"
 rm -rf "$deps"
 echo "Server staged in $out"

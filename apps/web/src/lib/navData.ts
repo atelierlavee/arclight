@@ -24,9 +24,9 @@ export function isLibrarySubpage(pathname: string): boolean {
   return ["/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Stats, Sin Journal and Tier list are one place with three tabs. */
+/** Sins, Diary and Tier list are one place with three tabs. */
 export function isYouPage(pathname: string): boolean {
-  return ["/stats", "/diary", "/tiers"].includes(pathname);
+  return ["/sins", "/diary", "/tiers"].includes(pathname);
 }
 
 export function useInboxCount(): number {
@@ -46,8 +46,8 @@ export function useInboxCount(): number {
  * The library's health, worded and linked by what is wrong.
  *
  * Missing files have a page built to act on them, so that is where the link
- * goes when there are any. With only duplicates — which have a count but no
- * manager yet — the health panel in settings is still the whole story.
+ * goes when there are any. With only duplicates, the list in settings is
+ * where to look.
  */
 export function useLibraryHealth() {
   const { data: health } = useLibraryStats();

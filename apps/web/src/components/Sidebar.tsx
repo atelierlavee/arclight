@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Telescope,
-  BarChart3,
+  Flame,
   Settings,
   FolderOpen,
   Home,
@@ -186,11 +186,11 @@ export function Sidebar({
           </Link>
         )}
         <Link
-          to="/stats"
+          to="/sins"
           className={cn(itemClass, isYouPage(pathname) && "bg-accent font-medium text-foreground")}
         >
-          <BarChart3 className="size-4 shrink-0" />
-          Your stats
+          <Flame className="size-4 shrink-0" />
+          Sins
         </Link>
         <Link to="/settings" className={cn(itemClass, "mt-1")} activeProps={activeProps}>
           <Settings className="size-4 shrink-0" />

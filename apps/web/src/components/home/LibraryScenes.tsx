@@ -1,10 +1,10 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { PreviewClip } from "../PreviewClip";
 import { useAppearance, useLightTheme } from "@/lib/appearance";
 import { PerformerCard } from "../PerformerCard";
@@ -19,7 +19,6 @@ import {
 } from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
 import { PageRibbon } from "../PageRibbon";
-import { fetchStudios, randomStudioFrame, studioFrameUrl, type StudioSummary } from "@/lib/studioApi";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -381,151 +380,6 @@ export function CastScene({ onOpen }: { onOpen: (id: number, autoPlay: boolean) 
           );
         })}
       </div>
-    </section>
-  );
-}
-
-
-/** How many studios are in the row of cards. */
-const CARD_STUDIOS = 12;
-
-/**
- * The studios as big landscape cards in a row you swipe along: each a frame
- * from the studio filling the card, its name large across it and how many
- * videos it has. Pointing at one lifts it and plays a clip from it; a click
- * opens it. Who you follow first, then the busiest.
- */
-export function StudiosScene() {
-  const { hoverPreview, discreet } = useAppearance();
-  const touch = useMediaQuery("(hover: none)");
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const previews = hoverPreview && !discreet && !touch;
-  const { data } = useQuery({ queryKey: qk.studios.all, queryFn: fetchStudios });
-  const studios = [...(data?.studios ?? [])]
-    .filter(
-      (studio) =>
-        studio.videoCount > 0 && (studio.frameItemIds.length > 0 || studio.representativeItemId != null),
-    )
-    .sort(
-      (a, b) => Number(b.isFollowed ?? false) - Number(a.isFollowed ?? false) || b.videoCount - a.videoCount,
-    )
-    .slice(0, CARD_STUDIOS);
-  // A random still per studio, picked once per visit; its clip is the same video's.
-  const [covers] = useState(() => new Map<number, number | null>());
-  const coverOf = (studio: StudioSummary) => {
-    if (!covers.has(studio.id)) covers.set(studio.id, randomStudioFrame(studio));
-    return covers.get(studio.id) ?? null;
-  };
-  const [hovered, setHovered] = useState<number | null>(null);
-
-  // Swiping, and the arrows for a mouse.
-  const row = useRef<HTMLUListElement>(null);
-  const [ends, setEnds] = useState({ start: true, end: false });
-  const measure = () => {
-    const el = row.current;
-    if (!el) return;
-    setEnds({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
-  };
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [studios.length]);
-  const page = (direction: 1 | -1) => {
-    const el = row.current;
-    if (el) el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduced ? "auto" : "smooth" });
-  };
-
-  if (studios.length < 2) return null;
-
-  return (
-    <section className="relative isolate -mx-4 overflow-hidden py-16 md:-mx-6 md:py-24">
-      <PageRibbon />
-      <div className="flex flex-wrap items-end justify-between gap-4 px-6 md:px-14">
-        <div className="space-y-3">
-          <Kicker>Where your sins are made</Kicker>
-          <p className="max-w-2xl text-2xl font-black leading-tight tracking-tight md:text-3xl">
-            Lights. Camera. <span className="text-primary">Sin.</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-5">
-          <Link
-            to="/studios"
-            className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
-          >
-            All studios
-            <ArrowRight className="size-4" />
-          </Link>
-          <div className="hidden items-center gap-1 md:flex">
-            {([-1, 1] as const).map((direction) => (
-              <button
-                key={direction}
-                type="button"
-                onClick={() => page(direction)}
-                disabled={direction === -1 ? ends.start : ends.end}
-                aria-label={direction === -1 ? "Previous" : "Next"}
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
-              >
-                {direction === -1 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* The cards. Room above for a lifted one. */}
-      <ul
-        ref={row}
-        onScroll={measure}
-        onMouseLeave={() => setHovered(null)}
-        className="mt-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-4 pt-3 [scrollbar-width:none] md:mt-12 md:scroll-px-14 md:gap-5 md:px-14"
-      >
-        {studios.map((studio) => {
-          const cover = coverOf(studio);
-          const lit = hovered === studio.id;
-          return (
-            <li key={studio.id} className="w-[82vw] shrink-0 snap-start sm:w-[60vw] md:w-[44vw] lg:w-[34vw] 2xl:w-[28vw]">
-              <Link
-                to="/studio/$studioId"
-                params={{ studioId: String(studio.id) }}
-                onMouseEnter={() => setHovered(studio.id)}
-                onFocus={() => setHovered(studio.id)}
-                onBlur={() => setHovered(null)}
-                className={cn(
-                  "group relative block aspect-video overflow-hidden rounded-2xl bg-secondary shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] ring-1 transition-[transform,box-shadow] duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none",
-                  lit ? "-translate-y-1.5 shadow-[0_35px_60px_-20px_rgba(0,0,0,0.95)] ring-foreground/30" : "ring-foreground/10",
-                )}
-              >
-                {cover != null && (
-                  <img
-                    src={studioFrameUrl(studio, cover)}
-                    alt=""
-                    loading="lazy"
-                    className="sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
-                  />
-                )}
-                {previews && lit && cover != null && <PreviewClip itemId={cover} />}
-                <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 md:p-6">
-                  <span className="min-w-0">
-                    <span className="sensitive block truncate text-3xl font-black uppercase leading-none tracking-tight text-white md:text-5xl">
-                      {studio.name}
-                    </span>
-                    <span className="mt-2 block text-sm tabular-nums text-white/70">
-                      {studio.videoCount.toLocaleString()} {studio.videoCount === 1 ? "video" : "videos"}
-                    </span>
-                  </span>
-                  {studio.isFollowed && (
-                    <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-primary-foreground">
-                      Following
-                    </span>
-                  )}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-export type HeroSource = "recent" | "favorites" | "random" | "manual" | "muse";
+export type HeroSource = "recent" | "favorites" | "random" | "manual";
 export type HeroSettings = { source: HeroSource; itemIds: number[] };
 export type ScanSettings = { intervalMinutes: number };
 

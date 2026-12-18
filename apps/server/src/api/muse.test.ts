@@ -163,24 +163,7 @@ describe("reroll and pick", () => {
   });
 });
 
-describe("the hero's muse source", () => {
-  it("leads with the muse's videos and says who it is", async () => {
-    const { performerId, itemId } = await favourite("Rae");
-    await makeItem(libraryId, { title: "Someone else" });
-    expect((await send("PATCH", "/api/settings", { hero: { source: "muse" } })).statusCode).toBe(200);
-    const body = (await get(`/api/hero-items?${weekQuery()}`)).json();
-    expect(body.items.map((i: { id: number }) => i.id)).toEqual([itemId]);
-    expect(body.muse).toMatchObject({ performerId, name: "Rae" });
-  });
-
-  it("falls back to the newest videos with no muse", async () => {
-    await makeItem(libraryId, { title: "Newest" });
-    await send("PATCH", "/api/settings", { hero: { source: "muse" } });
-    const body = (await get("/api/hero-items")).json();
-    expect(body.items.map((i: { title: string }) => i.title)).toEqual(["Newest"]);
-    expect(body.muse).toBeUndefined();
-  });
-
+describe("drawing the muse", () => {
   it("weighs who was watched least lately", async () => {
     const busy = await favourite("Busy");
     const quiet = await favourite("Quiet");

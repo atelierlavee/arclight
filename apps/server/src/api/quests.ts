@@ -243,7 +243,7 @@ export const QUESTS: QuestDef[] = [
   {
     id: "long-haul",
     group: "watch",
-    title: "The long haul",
+    title: "Go the distance",
     description: "Spend three hours watching this week.",
     goal: 180,
     unit: "minutes",

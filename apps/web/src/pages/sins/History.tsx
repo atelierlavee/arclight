@@ -4,8 +4,6 @@
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
-import { AppShell } from "@/components/AppShell";
-import { YouTabs } from "@/components/YouTabs";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
 import { fetchAuthStatus } from "@/lib/authApi";
 import {
@@ -19,8 +17,8 @@ import {
 } from "@/lib/insights";
 import { fetchInsights } from "@/lib/insightsApi";
 import { fetchAchievements } from "@/lib/achievementsApi";
-import { MilestonesTimeline } from "./stats/MilestonesTimeline";
-import { Records } from "./stats/Records";
+import { MilestonesTimeline } from "../stats/MilestonesTimeline";
+import { Records } from "../stats/Records";
 import {
   ClockScene,
   GRADIENT,
@@ -31,40 +29,29 @@ import {
   SceneTitle,
   StreakScene,
   VideoScene,
-} from "./stats/Scenes";
-import { Tally } from "./stats/Tally";
-import { libraryReach, totalSeconds } from "./stats/statsData";
-import { Trophies } from "./stats/Trophies";
-import { Quests } from "./stats/Quests";
-import { useHeadline } from "./stats/useHeadline";
-import { YourYear } from "./stats/YourYear";
-import { Following } from "./stats/Following";
+} from "../stats/Scenes";
+import { Tally } from "../stats/Tally";
+import { libraryReach, totalSeconds } from "../stats/statsData";
+import { Trophies } from "../stats/Trophies";
+import { useHeadline } from "../stats/useHeadline";
+import { YourYear } from "../stats/YourYear";
+import { Following } from "../stats/Following";
 import { fetchFollowingStats } from "@/lib/followingApi";
 import { qk } from "@/lib/queryKeys";
 import { useProfile } from "@/lib/profile";
 import { displayName } from "@/lib/profilesApi";
 
 /**
- * Your viewing as a story told a screen at a time: the hours, your #1
- * performer and video full-bleed, what you play on repeat, when you watch,
- * your streak — then the year, records, journey, tally, following and
- * trophies, in the same big type.
+ * The history half of Sins: your viewing as a story told a screen at a time —
+ * the hours, your #1 performer and video full-bleed, what you play on repeat,
+ * when you watch, your streak — then the year, records, journey, tally,
+ * following and trophies, in the same big type.
  *
- * Everything here reads; nothing on this page writes. The watch log only
- * began when the page was added, so chapters appear as there is something
- * real to put in them.
+ * Everything here reads; nothing writes. The watch log only began when the
+ * page was added, so chapters appear as there is something real to put in
+ * them.
  */
-export function StatsPage() {
-  return (
-    // No shell title: the opening is the title.
-    <AppShell actions={<YouTabs />}>
-      <StatsView />
-    </AppShell>
-  );
-}
-
-/** Your viewing, looked back on. */
-function StatsView() {
+export function History() {
   const { data, isLoading } = useQuery({
     queryKey: qk.insights,
     queryFn: fetchInsights,
@@ -179,8 +166,8 @@ function StatsStory({
         )}
 
         {/* Always shown — an empty calendar is a goal to fill, not a gap. */}
-        <Scene full={false}>
-          <SceneTitle kicker="Month by month, sin by sin">
+        <Scene full={false} kicker="Month by month, sin by sin">
+          <SceneTitle>
             Your <span className={GRADIENT}>year.</span>
           </SceneTitle>
           <YourYear
@@ -192,28 +179,27 @@ function StatsStory({
         </Scene>
 
         {hasHistory && (
-          <Scene full={false}>
-            <SceneTitle kicker="Your most shameless records">
+          <Scene full={false} kicker="Your most shameless records">
+            <SceneTitle>
               Personal <span className={GRADIENT}>records.</span>
             </SceneTitle>
-            <Records data={data} onOpenItem={onOpenItem} />
-          </Scene>
-        )}
-
-        {hasHistory && (
-          <Scene full={false}>
-            <SceneTitle kicker="How deep you’ve gone">
-              Your <span className={GRADIENT}>journey.</span>
-            </SceneTitle>
-            <MilestonesTimeline data={data} />
+            <div className="grid gap-16 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+              <Records data={data} onOpenItem={onOpenItem} />
+              <div>
+                <p className="mb-8 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
+                  How deep you’ve gone
+                </p>
+                <MilestonesTimeline data={data} />
+              </div>
+            </div>
           </Scene>
         )}
 
         {/* Only once the counter has been used: an empty tally is not a goal
           the way an empty calendar is. */}
         {hasTally && (
-          <Scene full={false}>
-            <SceneTitle kicker="Your tally">
+          <Scene full={false} kicker="Your tally">
+            <SceneTitle>
               The <span className={GRADIENT}>count.</span>
             </SceneTitle>
             <Tally data={data} onOpenItem={onOpenItem} />
@@ -221,19 +207,16 @@ function StatsStory({
         )}
 
         {hasFollowing && (
-          <Scene full={false}>
-            <SceneTitle kicker="Who you can’t stop watching">
+          <Scene full={false} kicker="Who you can’t stop watching">
+            <SceneTitle>
               <span className={GRADIENT}>Following.</span>
             </SceneTitle>
             <Following stats={followingStats} />
           </Scene>
         )}
 
-        {/* Draws its own scene: none at all when there are no quests. */}
-        <Quests onOpenItem={onOpenItem} />
-
-        <Scene id="trophies" full={false}>
-          <SceneTitle kicker="Trophies of excess">
+        <Scene id="trophies" full={false} kicker="Trophies of excess">
+          <SceneTitle>
             Your <span className={GRADIENT}>trophies.</span>
           </SceneTitle>
           <Trophies

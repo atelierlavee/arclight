@@ -426,7 +426,6 @@ export type ChallengeView = {
   description: string;
   goal: number;
   progress: number;
-  unit: "count" | "minutes";
   done: boolean;
 };
 
@@ -435,8 +434,7 @@ type ChallengeDef = {
   title: string;
   description: string;
   goal: number;
-  unit?: "minutes";
-  progress: (profile: number, season: Season, quests: unknown) => Promise<number>;
+  progress: (profile: number, season: Season) => Promise<number>;
 };
 
 const inSeason = (column: SQL, season: Season) =>
@@ -456,42 +454,46 @@ const watchedInSeason = (profile: number, season: Season) => sql`(
 
 export const CHALLENGES: ChallengeDef[] = [
   {
-    id: "new-blood",
-    title: "New blood",
-    description: "Watch 10 performers you'd never seen before.",
-    goal: 10,
+    id: "fresh-arrivals",
+    title: "Fresh arrivals",
+    description: "Watch 15 videos added to your library this season.",
+    goal: 15,
     progress: (profile, season) =>
       scalar(sql`
-        select count(*) as n from (
-          select mip.performer_id, min(wl.hour) as first
-          from watch_log wl
-          join media_items mi on mi.id = wl.media_item_id
-          join media_item_performers mip on mip.media_item_id = wl.media_item_id
-          where wl.profile_id = ${profile} and ${notHidden(profile)}
-          group by mip.performer_id
-        ) firsts where ${inSeason(sql`firsts.first`, season)}
+        select count(*) as n from media_items mi
+        where ${inSeason(sql`mi.created_at`, season)} and mi.id in ${watchedInSeason(profile, season)}
       `),
   },
   {
-    id: "studio-crawl",
-    title: "Studio crawl",
-    description: "Watch scenes from 5 different studios.",
+    id: "one-obsession",
+    title: "One obsession",
+    description: "Finish 5 videos with the same performer.",
     goal: 5,
     progress: (profile, season) =>
       scalar(sql`
-        select count(distinct mi.studio_id) as n from media_items mi
-        where mi.studio_id is not null and mi.id in ${watchedInSeason(profile, season)}
+        select coalesce(max(n), 0) as n from (
+          select count(*) as n from playback_states ps
+          join media_items mi on mi.id = ps.media_item_id
+          join media_item_performers mip on mip.media_item_id = ps.media_item_id
+          where ps.profile_id = ${profile} and ${inSeason(sql`ps.completed_at`, season)} and ${notHidden(profile)}
+          group by mip.performer_id
+        ) per_performer
       `),
   },
   {
-    id: "finish-twenty",
-    title: "To the very end",
-    description: "Finish 20 videos.",
-    goal: 20,
+    id: "encore",
+    title: "Encore",
+    description: "Go back to 5 videos you'd already watched before the season began.",
+    goal: 5,
     progress: (profile, season) =>
       scalar(sql`
-        select count(*) as n from playback_states ps join media_items mi on mi.id = ps.media_item_id
-        where ps.profile_id = ${profile} and ${inSeason(sql`ps.completed_at`, season)} and ${notHidden(profile)}
+        select count(*) as n from media_items mi
+        where mi.id in ${watchedInSeason(profile, season)}
+          and exists (
+            select 1 from watch_log earlier
+            where earlier.profile_id = ${profile} and earlier.media_item_id = mi.id
+              and earlier.hour < ${season.start.toISOString()}
+          )
       `),
   },
   {
@@ -506,37 +508,6 @@ export const CHALLENGES: ChallengeDef[] = [
       `),
   },
   {
-    id: "marathon",
-    title: "All night long",
-    description: "Watch for three hours in a single day.",
-    goal: 180,
-    unit: "minutes",
-    progress: async (profile, season) =>
-      Math.floor(
-        (await scalar(sql`
-          select coalesce(max(s), 0) as n from (
-            select sum(wl.seconds) as s from watch_log wl join media_items mi on mi.id = wl.media_item_id
-            where wl.profile_id = ${profile} and ${inSeason(sql`wl.hour`, season)} and ${notHidden(profile)}
-            group by (wl.hour at time zone 'UTC')::date
-          ) days
-        `)) / 60,
-      ),
-  },
-  {
-    id: "devotion",
-    title: "Devotion",
-    description: "Watch something on 30 different days.",
-    goal: 30,
-    progress: (profile, season) =>
-      scalar(sql`
-        select count(*) as n from (
-          select 1 from watch_log wl join media_items mi on mi.id = wl.media_item_id
-          where wl.profile_id = ${profile} and ${inSeason(sql`wl.hour`, season)} and ${notHidden(profile)}
-          group by (wl.hour at time zone 'UTC')::date having sum(wl.seconds) >= 60
-        ) days
-      `),
-  },
-  {
     id: "fire-starter",
     title: "Fire starter",
     description: "Mark 50 moments with the fire button.",
@@ -547,31 +518,18 @@ export const CHALLENGES: ChallengeDef[] = [
         where fm.profile_id = ${profile} and ${inSeason(sql`fm.created_at`, season)} and ${notHidden(profile)}
       `),
   },
-  {
-    id: "hooked",
-    title: "Hooked",
-    description: "Clear every weekly quest in 4 different weeks.",
-    goal: 4,
-    progress: async (_profile, season, quests) => {
-      const cleared = (quests as QuestStore | null)?.cleared;
-      if (!Array.isArray(cleared)) return 0;
-      return cleared.filter((w) => typeof w === "string" && dayStart(w) >= season.start && dayStart(w) < season.end)
-        .length;
-    },
-  },
 ];
 
-async function challengeViews(profile: number, season: Season, quests: unknown): Promise<ChallengeView[]> {
+async function challengeViews(profile: number, season: Season): Promise<ChallengeView[]> {
   const views: ChallengeView[] = [];
   for (const def of CHALLENGES) {
-    const progress = Math.min(def.goal, await def.progress(profile, season, quests));
+    const progress = Math.min(def.goal, await def.progress(profile, season));
     views.push({
       id: def.id,
       title: def.title,
       description: def.description,
       goal: def.goal,
       progress,
-      unit: def.unit ?? "count",
       done: progress >= def.goal,
     });
   }
@@ -617,7 +575,7 @@ export async function syncSin(profile: number, state: SinState, now: Date): Prom
     ...questAwards(quests),
   ]);
   const season = seasonFor(now);
-  const views = await challengeViews(profile, season, quests);
+  const views = await challengeViews(profile, season);
   await insertOnce(
     profile,
     views.filter((c) => c.done).map((c) => ({ kind: "challenge", ref: `${season.key}:${c.id}`, points: SIN.challenge, at: now })),
@@ -720,7 +678,7 @@ export async function progressFor(profile: number, now = new Date()): Promise<Pr
       perLevel: PER_LEVEL,
       maxLevel: MAX_LEVEL,
     },
-    challenges: await challengeViews(profile, season, await getProfileSetting(profile, "quests")),
+    challenges: await challengeViews(profile, season),
     rewards,
     finish: state.finish,
     flair: latestFlair ? flairReward(latestFlair).name : null,

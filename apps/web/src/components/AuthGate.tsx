@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useState } from "react";
-import { BrandLogo } from "@/components/BrandLogo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Fingerprint, Loader2, Lock, Server, Smartphone, WifiOff, X } from "lucide-react";
 import {

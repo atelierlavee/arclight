@@ -6,18 +6,9 @@ import { fetchDiskVideos, type DiskVideo } from "./diskApi";
 import { openWatchPage } from "./appEvents";
 import { useQueue } from "./queue";
 import { useToast } from "./toast";
+import { shuffled } from "./shuffle";
 
 export type FolderPlayMode = "all" | "shuffle" | "resume";
-
-/** A fresh shuffled copy (Fisher–Yates). */
-export function shuffled<T>(items: T[], random = Math.random): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
 /**
  * What to play for each mode, first video first.

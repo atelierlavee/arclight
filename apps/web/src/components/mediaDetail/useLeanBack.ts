@@ -2,20 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { MediaItemDetail } from "@/lib/mediaItemApi";
-import { bestPartSeconds } from "@/lib/heatmap";
-import { clipStart, endLeanBack, isClipSession, useLeanBackSession } from "@/lib/leanBack";
-import { qk } from "@/lib/queryKeys";
-
-export async function fetchHeatmap(id: number): Promise<{ buckets: number[] }> {
-  const res = await fetch(`/api/media-items/${id}/heatmap`);
-  if (!res.ok) return { buckets: [] };
-  return res.json() as Promise<{ buckets: number[] }>;
-}
+import { endLeanBack, useLeanBackSession } from "@/lib/leanBack";
 
 /**
- * The player's half of lean-back mode (lib/leanBack.ts).
+ * The player's half of a best-bits session (lib/leanBack.ts).
  *
  * Split in two because the pieces are needed at different points in the
  * modal: where a video starts has to be known before playback begins, and
@@ -23,7 +14,6 @@ export async function fetchHeatmap(id: number): Promise<{ buckets: number[] }> {
  */
 export function useLeanBackStart() {
   const session = useLeanBackSession();
-  const queryClient = useQueryClient();
   /** Where the current clip stops, for the item it belongs to; `index` is its place among a best-bits video's clips. */
   const clipEnd = useRef<{ id: number; at: number; index?: number } | null>(null);
 
@@ -34,20 +24,8 @@ export function useLeanBackStart() {
       clipEnd.current = { id: item.id, at: bits[0].end, index: 0 };
       return bits[0].start;
     }
-    if (!session?.clipSeconds) {
-      clipEnd.current = null;
-      return requested;
-    }
-    const buckets = queryClient.getQueryData<{ buckets: number[] }>(qk.heatmap(item.id))?.buckets;
-    const duration = item.durationSeconds;
-    const start = clipStart(
-      item.id,
-      duration,
-      session.clipSeconds,
-      bestPartSeconds(buckets, duration ?? 0),
-    );
-    clipEnd.current = { id: item.id, at: start + session.clipSeconds };
-    return start;
+    clipEnd.current = null;
+    return requested;
   }
 
   return { session, clipEnd, resolveStart };
@@ -78,8 +56,6 @@ export function useLeanBackDriver({
   playNextQueued: () => void;
   videoRef: React.RefObject<HTMLVideoElement | null>;
 }) {
-  const queryClient = useQueryClient();
-
   // Cinema once, when the session's first video starts. Not forced after
   // that: leaving cinema mode is a choice the session should respect.
   const cinemaApplied = useRef(false);
@@ -93,17 +69,6 @@ export function useLeanBackDriver({
       setCinema(true);
     }
   }, [session, mode, mini, cinema, setCinema]);
-
-  // The next video's heatmap, ahead of time, so its clip can start at its
-  // best part rather than a guess.
-  useEffect(() => {
-    if (!session?.clipSeconds || nextQueuedId === undefined) return;
-    void queryClient.prefetchQuery({
-      queryKey: qk.heatmap(nextQueuedId),
-      queryFn: () => fetchHeatmap(nextQueuedId),
-      staleTime: 60_000,
-    });
-  }, [session, nextQueuedId, queryClient]);
 
   /** On to the next video, or the end of the session when there is none. */
   function advance() {
@@ -119,7 +84,7 @@ export function useLeanBackDriver({
   // The clip is over: the video's next best bit, or the next video.
   useEffect(() => {
     const end = clipEnd.current;
-    if (!isClipSession(session) || !end || !item || end.id !== item.id || mode !== "playing") return;
+    if (!session || !end || !item || end.id !== item.id || mode !== "playing") return;
     if (currentTime < end.at) return;
     const bits = session?.clips?.[item.id];
     const next = end.index !== undefined ? bits?.[end.index + 1] : undefined;

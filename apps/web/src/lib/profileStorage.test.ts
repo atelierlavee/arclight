@@ -54,7 +54,7 @@ describe("profile storage", () => {
 
   it("clears every profile's personal keys on sign-out", () => {
     localStorage.setItem("p1:pinned-items", "[1]");
-    localStorage.setItem("p2:saved-searches", "[]");
+    localStorage.setItem("p2:recent-searches", "[]");
     localStorage.setItem("recent-played", "[]");
     localStorage.setItem("player-volume", "0.5");
     sessionStorage.setItem("p2:dailyPickSeed", "4");
@@ -62,7 +62,7 @@ describe("profile storage", () => {
     clearAllProfileData();
 
     expect(localStorage.getItem("p1:pinned-items")).toBeNull();
-    expect(localStorage.getItem("p2:saved-searches")).toBeNull();
+    expect(localStorage.getItem("p2:recent-searches")).toBeNull();
     expect(localStorage.getItem("recent-played")).toBeNull();
     expect(sessionStorage.getItem("p2:dailyPickSeed")).toBeNull();
     expect(localStorage.getItem("player-volume")).toBe("0.5");

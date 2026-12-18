@@ -10,7 +10,6 @@ import {
   mediaItemTags,
   mediaItemTypes,
   performers,
-  playbackStates,
   studios,
   tags,
 } from "../db/schema.js";

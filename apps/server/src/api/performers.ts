@@ -7,7 +7,6 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { isUniqueViolation } from "../db/errors.js";
 import {
-  albums,
   mediaItemPerformers,
   mediaItems,
   mediaItemTypes,
@@ -19,7 +18,6 @@ import {
 } from "../db/schema.js";
 import { affinityEdges } from "../library/affinity.js";
 import { logActivity } from "../activity/log.js";
-import { privacyLocked } from "../auth/privacyUnlock.js";
 import { visibleItems, visibleItemsSql } from "../library/visibility.js";
 
 // The co-performer query joins media_item_performers and performers to
@@ -42,10 +40,8 @@ import { profileId } from "../auth/profileContext.js";
 import { performerIsFollowed } from "../library/following.js";
 import {
   itemRating,
-  parseNote,
   performerIsFavorite,
   setPerformerFavorite,
-  setPerformerNote,
 } from "../library/profileState.js";
 import {
   fetchRelated,
@@ -107,18 +103,16 @@ function dedupeNames(names: string[]): string[] {
 async function performerStateFor(
   profile: number,
   performerId: number,
-): Promise<{ isFavorite: boolean; note: string | null; followedAt: Date | null }> {
+): Promise<{ isFavorite: boolean; followedAt: Date | null }> {
   const [row] = await db
     .select({
       isFavorite: profilePerformerState.isFavorite,
-      note: profilePerformerState.note,
       followedAt: profilePerformerState.followedAt,
     })
     .from(profilePerformerState)
     .where(and(eq(profilePerformerState.profileId, profile), eq(profilePerformerState.performerId, performerId)));
   return {
     isFavorite: row?.isFavorite ?? false,
-    note: row?.note ?? null,
     followedAt: row?.followedAt ?? null,
   };
 }
@@ -579,8 +573,6 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       imageVersion: performer.imageFile,
       bannerVersion: performer.bannerFile,
       isFavorite: personal.isFavorite,
-      // This profile's private note, never another's.
-      note: personal.note,
       followedAt: personal.followedAt,
       archivedAt: performer.archivedAt,
       // Detail only, deliberately: a bio is prose, and the performers grid
@@ -1068,89 +1060,5 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       plays: plays?.plays ?? 0,
       mostWatched: top ?? null,
     };
-  });
-
-  /**
-   * Sets this profile's private note on a performer; null or "" clears it.
-   * Its own route rather than a PATCH field, because PATCH is owner-only for
-   * everything but the favourite and a note is every profile's to write.
-   */
-  app.put<{ Params: { id: string }; Body: { note: string | null } }>(
-    "/api/performers/:id/note",
-    async (request, reply) => {
-      const id = Number(request.params.id);
-      const parsed = parseNote((request.body as { note?: unknown } | undefined)?.note);
-      if (!parsed.ok) {
-        reply.code(400);
-        return { error: parsed.error };
-      }
-      if (!Number.isInteger(id)) {
-        reply.code(404);
-        return { error: "Not found" };
-      }
-      const [existing] = await db
-        .select({ id: performers.id, name: performers.name })
-        .from(performers)
-        .where(eq(performers.id, id));
-      if (!existing) {
-        reply.code(404);
-        return { error: "Not found" };
-      }
-      await setPerformerNote(profileId(request), id, parsed.note);
-      // The owner's notes only, and never their text.
-      if (request.profile?.isOwner) await logActivity(
-        "note",
-        parsed.note ? `Note on "${existing.name}" updated` : `Note on "${existing.name}" cleared`,
-        { performerId: id, cleared: !parsed.note },
-      );
-      return { ok: true, note: parsed.note };
-    },
-  );
-
-  app.delete<{ Params: { id: string } }>("/api/performers/:id", async (request, reply) => {
-    // Irreversible, and it strips credits off every video they're on, so it
-    // sits behind the privacy credential like every other destructive route.
-    if (await privacyLocked(request, reply)) return reply;
-    const id = Number(request.params.id);
-
-    // One transaction: the unlink, the album clear and the delete either all
-    // happen or none do. Separately, a failure partway left a performer with
-    // no credits but still listed, or albums pointing at nobody.
-    const result = await db.transaction(async (tx) => {
-      const [existing] = await tx.select().from(performers).where(eq(performers.id, id));
-      if (!existing) return null;
-
-      // No FK in this schema cascades, so the join rows have to go first.
-      const unlinked = await tx
-        .delete(mediaItemPerformers)
-        .where(eq(mediaItemPerformers.performerId, id))
-        .returning();
-      // Albums name a performer too. Cleared rather than deleted: the album
-      // stays and simply stops claiming someone who no longer exists.
-      await tx.update(albums).set({ performerId: null }).where(eq(albums.performerId, id));
-      await tx.delete(performers).where(eq(performers.id, id));
-      return { existing, unlinkedCount: unlinked.length };
-    });
-
-    if (!result) {
-      reply.code(404);
-      return { error: "Not found" };
-    }
-
-    // Image files only after the rows are committed: a file deleted for a
-    // transaction that then rolled back could not be put back.
-    await deletePerformerImage(result.existing.imageFile);
-    await deletePerformerImage(result.existing.bannerFile);
-
-    await logActivity(
-      "performer",
-      `Deleted performer "${result.existing.name}"`,
-      { performerId: id, unlinkedCount: result.unlinkedCount },
-    );
-
-    // Worth surfacing in the UI: a performer derived from a folder comes back
-    // on the next scan for any item still marked 'scanner'. That's correct —
-    // the folder still says so — but it looks like the delete failed.
-    return { ok: true, unlinkedCount: result.unlinkedCount };
   });
 }

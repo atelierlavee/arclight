@@ -177,9 +177,9 @@ export function NotificationCenter() {
         aria-label={count ? `${count} notifications` : "Notifications"}
         aria-expanded={open}
         title="Notifications"
-        className="relative flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+        className="relative flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
       >
-        {open ? <X className="size-4" /> : <Bell className="size-4" />}
+        {open ? <X className="size-[18px]" /> : <Bell className="size-[18px]" />}
         {count > 0 && (
           <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-amber-500 text-[9px] font-bold text-black">
             {count}

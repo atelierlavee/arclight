@@ -28,7 +28,6 @@ import { UserMenu } from "./UserMenu";
 import { cn } from "@/lib/utils";
 import { MediaPlayer } from "./MediaPlayer";
 import { ShellContext, type PageHeader } from "./shellContext";
-import { ThemeToggle } from "./ThemeToggle";
 import { NotificationCenter } from "./NotificationCenter";
 import { CardShortcutProvider } from "@/lib/cardShortcuts";
 import type { PlayItemDetail } from "@/lib/appEvents";
@@ -343,16 +342,17 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               {!isMobile && <HealthIndicator />}
               <RankBadge />
               <NotificationCenter />
-              <DiscreetToggle />
-              <ThemeToggle />
+              {/* Only while it's on, so you can see it is; it's switched on
+                  from the account menu or the shortcut. */}
+              <DiscreetToggle onlyWhenOn />
               <button
                 type="button"
                 onClick={openSpotlight}
                 aria-label="Search"
                 title={`Search (${SEARCH_SHORTCUT})`}
-                className="flex size-9 items-center justify-center rounded-full bg-secondary text-muted-foreground ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
-                <Search className="size-4" />
+                <Search className="size-[18px]" />
               </button>
               <UserMenu />
             </div>

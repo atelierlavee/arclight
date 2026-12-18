@@ -24,7 +24,6 @@ import { collectedStudios, followedPerformers, ownershipCheck, refreshCatalogue 
  * following someone who isn't in the library yet.
  */
 
-const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const anyOf = (ids: string[]) => sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::text[]`;
 

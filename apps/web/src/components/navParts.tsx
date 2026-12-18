@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * The lists of collections, saved searches and pins, shared by the top bar's
+ * The lists of collections and pins, shared by the top bar's
  * Library menu and the phone drawer so the two can't drift apart. Their
  * other shared pieces are in lib/navData.
  */
@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bookmark, Layers, Pin, Plus, Trash2 } from "lucide-react";
+import { Layers, Pin, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   isPinned,
@@ -23,11 +23,6 @@ import {
 import { isMediaDrag, readMediaDragData, type MediaDragPayload } from "@/lib/dragMedia";
 import { addItemsToCollection, removeItemsFromCollection } from "@/lib/bulkActions";
 import { useUndoable } from "@/lib/undo";
-import {
-  readSavedSearches,
-  removeSavedSearch,
-  savedSearchesChangedEvent,
-} from "@/lib/savedSearches";
 import { qk } from "@/lib/queryKeys";
 import { useIsOwner } from "@/lib/profile";
 
@@ -42,7 +37,7 @@ export function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Collections, saved searches and pins, each a list of links.
+ * Collections and pins, each a list of links.
  *
  * A manual collection takes dropped media (§13), through the same bulk
  * helper the action bar uses, with an undo — a drop is the easiest gesture in
@@ -56,7 +51,6 @@ export function LibraryShortcuts({
   onCreate: () => void;
 }) {
   const [pins, setPins] = useState<PinnedItem[]>(readPins);
-  const [saved, setSaved] = useState(readSavedSearches);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const runUndoable = useUndoable();
   const queryClient = useQueryClient();
@@ -67,14 +61,11 @@ export function LibraryShortcuts({
     // does not fire "storage" for its own writes.
     const refresh = () => {
       setPins(readPins());
-      setSaved(readSavedSearches());
     };
     window.addEventListener(pinsChangedEvent(), refresh);
-    window.addEventListener(savedSearchesChangedEvent(), refresh);
     window.addEventListener("storage", refresh);
     return () => {
       window.removeEventListener(pinsChangedEvent(), refresh);
-      window.removeEventListener(savedSearchesChangedEvent(), refresh);
       window.removeEventListener("storage", refresh);
     };
   }, []);
@@ -192,36 +183,6 @@ export function LibraryShortcuts({
           )}
         </div>
       ))}
-
-      {saved.length > 0 && (
-        <>
-          <SectionLabel>Saved searches</SectionLabel>
-          {saved.map((entry) => (
-            <div key={entry.id} className="group flex items-center">
-              <Link
-                to="/browse"
-                // Parsed back into a search object rather than navigated to
-                // as a raw href: the router owns the shape of this route's
-                // search, and handing it a string would skip its validation.
-                search={Object.fromEntries(new URLSearchParams(entry.search))}
-                className={cn(itemClass, "min-w-0 flex-1 truncate")}
-                title={entry.name}
-              >
-                <Bookmark className="size-4 shrink-0" />
-                <span className="truncate">{entry.name}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => removeSavedSearch(entry.id)}
-                aria-label={`Delete saved search ${entry.name}`}
-                className="hidden rounded p-1 text-muted-foreground hover:text-destructive group-hover:block"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-        </>
-      )}
 
       {pins.length > 0 && (
         <>

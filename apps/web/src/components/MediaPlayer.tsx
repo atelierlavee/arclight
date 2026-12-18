@@ -8,7 +8,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Maximize2, Play } from "lucide-react";
 import { AmbientLight } from "./AmbientLight";
 import { FlowingRibbons } from "./mediaDetail/FlowingRibbons";
-import { GalleryStrip } from "./GalleryStrip";
 import { Portal } from "./Portal";
 import { RelatedItems } from "./RelatedItems";
 import { useAppearance } from "@/lib/appearance";
@@ -167,7 +166,7 @@ export function MediaPlayer({
   // (bar, keyboard, click, end of file) agrees.
   const [videoPlaying, setVideoPlaying] = useState(false);
   const leanBack = useLeanBackStart();
-  // Closing the player is how a lean-back session ends.
+  // Closing the player is how a best-bits session ends.
   useEffect(() => () => endLeanBack(), []);
 
   const { showPlayerControls, revealPlayerControls, scheduleHideControls } =
@@ -327,7 +326,7 @@ export function MediaPlayer({
     mini,
     cinema,
     currentTime: playback.currentTime,
-    // A lean-back session always moves on, whatever the setting says.
+    // A best-bits session always moves on, whatever the setting says.
     autoplayNext: autoplayNext || leanBack.session !== null,
     markWatched: () => toggleWatched.mutate(true),
     showItem,
@@ -650,7 +649,6 @@ export function MediaPlayer({
 
             {leanBack.session && mode === "playing" && !mini && (
               <LeanBackBar
-                session={leanBack.session}
                 remaining={queue.queueItems.filter((queued) => queued.id !== item?.id).length}
                 visible={showPlayerControls}
                 onSkip={leanBackDriver.advance}
@@ -774,7 +772,7 @@ export function MediaPlayer({
                   )}
                   {item && (
                     <div className="animate-fade-up pb-16 pt-6 [animation-delay:180ms]">
-                      <WatchSection label="Up next">
+                      <WatchSection label="More like this">
                         <RelatedItems
                           itemId={item.id}
                           onSelect={showItem}
@@ -807,11 +805,6 @@ export function MediaPlayer({
                   <>
                     {masthead && <div className="px-4 pt-6 md:px-6">{masthead}</div>}
                     {details && <div className="mt-12 px-4 md:px-6">{details}</div>}
-                    {item && (
-                      <div className="mt-12">
-                        <GalleryStrip itemId={item.id} />
-                      </div>
-                    )}
                     {/* Cinema mode has its own stack, so a queue with something in
                         it falls back to the stack below. Empty, it stays hidden. */}
                     {item?.itemType === "video" && cinema && queue.queueItems.length > 0 && (

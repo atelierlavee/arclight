@@ -25,9 +25,7 @@ import {
   profileSettings,
   bookmarks,
   fireMarks,
-  mediaItemPerformers,
   mediaItems,
-  performers,
   watchLog,
 } from "../db/schema.js";
 import { hashPassword } from "../auth/passwords.js";
@@ -129,21 +127,6 @@ describe("hidden items stay out of aggregate views", () => {
     expect(body.bookmarkCount).toBe(0);
   });
 
-  it("streak sums visible watch time per hour", async () => {
-    const { shown, secret } = await pair();
-    const other = await makeItem(libraryId, { title: "Other" });
-    const hour = new Date("2026-01-01T10:00:00Z");
-    const pid = await ownerProfileId();
-    await db.insert(watchLog).values([
-      { profileId: pid, mediaItemId: shown, hour, seconds: 60 },
-      { profileId: pid, mediaItemId: other, hour, seconds: 30 },
-      { profileId: pid, mediaItemId: secret, hour, seconds: 600 },
-    ]);
-    expect((await get("/api/streak")).json()).toEqual({
-      log: [{ hour: hour.toISOString(), seconds: 90 }],
-    });
-  });
-
   it("best bits leave out fire marks on vault items", async () => {
     const { shown, secret } = await pair();
     const pid = await ownerProfileId();
@@ -153,17 +136,6 @@ describe("hidden items stay out of aggregate views", () => {
     ]);
     const ids = (await get("/api/best-bits")).json().clips.map((c: { itemId: number }) => c.itemId);
     expect(ids).toEqual([shown]);
-  });
-
-  it("storage insights", async () => {
-    await pair();
-    const body = (await get("/api/storage/insights")).json();
-    expect(body.totals.videos).toMatchObject({ items: 1, bytes: 1000 });
-    expect(body.largest.map((i: { title: string }) => i.title)).toEqual(["Shown"]);
-    expect(body.byStudio[0]).toMatchObject({ items: 1, bytes: 1000 });
-    expect(body.byPerformer[0]).toMatchObject({ items: 1, bytes: 1000 });
-    const tree = (await get("/api/storage/treemap")).json();
-    expect(tree.totalBytes).toBe(1000);
   });
 
   it("performer and studio counts and pictures", async () => {
@@ -195,13 +167,6 @@ describe("hidden items stay out of aggregate views", () => {
     expect((await get("/api/stats")).json()).toMatchObject({ videoDuplicateGroups: 1, videos: 2 });
   });
 
-  it("taste twins and fun stats ignore what was watched in the vault", async () => {
-    const { secret } = await pair();
-    const twin = await makePerformer("Twin");
-    await linkPerformer(secret, twin);
-    await db.insert(watchLog).values({ profileId: await ownerProfileId(), mediaItemId: secret, hour: new Date(), seconds: 600 });
-    expect((await get("/api/taste-twins")).json()).toEqual({ performers: [] });
-  });
 });
 
 describe("gallery walls", () => {
@@ -316,23 +281,6 @@ describe("destructive routes need the privacy credential", () => {
       key: "privacy",
       value: { passwordHash: await hashPassword("correct horse") },
     });
-  });
-
-  it("performer delete is refused while locked, and works once unlocked", async () => {
-    const performerId = await makePerformer("Pat");
-    const item = await makeItem(libraryId);
-    await linkPerformer(item, performerId);
-
-    const locked = await send("DELETE", `/api/performers/${performerId}`);
-    expect(locked.statusCode).toBe(403);
-    expect(locked.json().code).toBe("privacy_locked");
-    expect(await db.select().from(performers)).toHaveLength(1);
-
-    await send("POST", "/api/privacy/unlock", { password: "correct horse" });
-    const res = await send("DELETE", `/api/performers/${performerId}`);
-    expect(res.json()).toEqual({ ok: true, unlinkedCount: 1 });
-    expect(await db.select().from(performers)).toHaveLength(0);
-    expect(await db.select().from(mediaItemPerformers)).toHaveLength(0);
   });
 
   it("cleanup and a data-deleting folder removal are refused while locked", async () => {

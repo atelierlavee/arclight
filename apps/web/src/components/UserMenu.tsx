@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, BarChart3, Check, EyeOff, Flame, FolderTree, Lock, LogOut, Settings, Trophy } from "lucide-react";
+import { ArrowLeftRight, Contrast, EyeOff, Flame, FolderTree, Lock, LogOut, Settings, VenetianMask, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -13,12 +13,10 @@ import { useIsOwner, useProfile } from "@/lib/profile";
 import { displayName as personName } from "@/lib/profilesApi";
 import { ProfileAvatar } from "./ProfilePicker";
 import { notePrivateViewing, setPrivateViewing } from "@/lib/privateViewing";
+import { DISCREET_SHORTCUT, resolveTheme, useAppearance } from "@/lib/appearance";
+import { cn } from "@/lib/utils";
+import { useAppActions } from "./appActions";
 
-const YOU_LINKS = [
-  { to: "/stats", label: "Your stats", icon: BarChart3 },
-  { to: "/diary", label: "Sin Journal", icon: Flame },
-  { to: "/tiers", label: "Tier list", icon: Trophy },
-] as const;
 
 /**
  * Account avatar in the header, with a sign-out menu.
@@ -37,6 +35,9 @@ export function UserMenu() {
   const { profile, switchProfile } = useProfile();
   const isOwner = useIsOwner();
   const privateViewing = auth?.privateViewing === true;
+  const { discreet, toggleDiscreet } = useAppActions();
+  const { theme, set: setAppearance } = useAppearance();
+  const light = resolveTheme(theme) === "light";
   // The page's own history (recently viewed) follows the server's flag.
   useEffect(() => notePrivateViewing(privateViewing), [privateViewing]);
 
@@ -126,12 +127,12 @@ export function UserMenu() {
         title={privateViewing ? `${displayName} · private viewing` : displayName}
         className={
           privateViewing
-            ? "relative flex size-9 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold ring-2 ring-sky-400 transition-colors hover:bg-accent hover:text-foreground"
-            : "flex size-9 items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-semibold ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+            ? "relative flex size-7 items-center justify-center overflow-hidden rounded-full bg-secondary text-xs font-semibold ring-2 ring-sky-400 transition-colors hover:bg-accent hover:text-foreground"
+            : "flex size-7 items-center justify-center overflow-hidden rounded-full bg-secondary text-xs font-semibold ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
         }
       >
         {profile ? (
-          <ProfileAvatar name={personName(profile)} color={profile.color} className="size-9 rounded-full text-sm" />
+          <ProfileAvatar name={personName(profile)} color={profile.color} className="size-7 rounded-full text-xs" />
         ) : (
           initial
         )}
@@ -158,68 +159,80 @@ export function UserMenu() {
             </div>
           </div>
 
-          {/* Your own corner — stats, Sin Journal and tier list — lives here
-              rather than in the top bar. */}
-          <div className="border-b border-border py-1">
-            {YOU_LINKS.map(({ to, label, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                activeProps={{ className: "text-foreground" }}
-              >
-                <Icon className="size-4" />
-                {label}
-              </Link>
-            ))}
-          </div>
-
-          {/* Out of the sidebar: places you go now and then, not every visit. */}
-          {isOwner && (
+          {/* Where you go: Sins (Diary and the tier list are its tabs) and the Vault. */}
+          <div className="py-1">
             <Link
-              to="/folders"
+              to="/sins"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              activeProps={{ className: "text-foreground" }}
+            >
+              <Flame className="size-4" />
+              Sins
+            </Link>
+            <Link
+              to="/vault"
               role="menuitem"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              <FolderTree className="size-4" />
-              Folders on disk
+              <Lock className="size-4" />
+              Vault
             </Link>
-          )}
-          <Link
-            to="/vault"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Lock className="size-4" />
-            Vault
-          </Link>
-          <Link
-            to="/settings"
-            role="menuitem"
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Settings className="size-4" />
-            Settings
-          </Link>
+          </div>
 
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={privateViewing}
-            onClick={() => togglePrivate.mutate()}
-            disabled={togglePrivate.isPending}
-            className="flex w-full items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-          >
-            <EyeOff className={privateViewing ? "size-4 text-sky-400" : "size-4"} />
-            Private viewing
-            {privateViewing && <Check className="ml-auto size-4 text-sky-400" />}
-          </button>
+          {/* Switches, side by side rather than a line each. */}
+          <div className="grid grid-cols-3 gap-1.5 border-y border-border px-2 py-2">
+            <MenuSwitch
+              label="Discreet"
+              title={`Discreet mode (${DISCREET_SHORTCUT})`}
+              on={discreet}
+              onClick={toggleDiscreet}
+              icon={EyeOff}
+            />
+            <MenuSwitch
+              label="Private"
+              title="Private viewing: nothing you watch is recorded"
+              on={privateViewing}
+              onClick={() => togglePrivate.mutate()}
+              disabled={togglePrivate.isPending}
+              icon={VenetianMask}
+            />
+            <MenuSwitch
+              label={light ? "Light" : "Dark"}
+              title={light ? "Switch to dark" : "Switch to light"}
+              on={false}
+              onClick={() => setAppearance({ theme: light ? "dark" : "light" })}
+              icon={Contrast}
+            />
+          </div>
 
+          <div className="py-1">
+            <Link
+              to="/settings"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <Settings className="size-4" />
+              Settings
+            </Link>
+            {/* Now and then, not every visit. */}
+            {isOwner && (
+              <Link
+                to="/folders"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <FolderTree className="size-4" />
+                Folders on disk
+              </Link>
+            )}
+          </div>
+
+          <div className="border-t border-border py-1">
           {profile && (
             <button
               type="button"
@@ -243,8 +256,45 @@ export function UserMenu() {
             <LogOut className="size-4" />
             Sign out
           </button>
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** One of the menu's switches: an icon over a word, lit while it's on. */
+function MenuSwitch({
+  label,
+  title,
+  on,
+  onClick,
+  disabled = false,
+  icon: Icon,
+}: {
+  label: string;
+  title: string;
+  on: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  icon: LucideIcon;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={on}
+      aria-label={title}
+      title={title}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "flex flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors disabled:opacity-50",
+        on ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+      )}
+    >
+      <Icon className="size-4" />
+      {label}
+    </button>
   );
 }

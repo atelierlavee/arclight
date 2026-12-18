@@ -39,7 +39,7 @@ export function useVideoPlayback({
   resume: boolean;
   /** The item the modal was asked to show, which autoPlay and resume apply to. */
   itemId: number;
-  /** Lets lean-back mode move an autoplay's start to the clip it plays. */
+  /** Lets a best-bits session move an autoplay's start to the clip it plays. */
   resolveStart?: (item: MediaItemDetail, requested: number) => number;
 }) {
   const [currentTime, setCurrentTime] = useState(0);

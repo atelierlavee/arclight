@@ -82,7 +82,13 @@ describe("GET /api/progress", () => {
     expect(body).toMatchObject({ hidden: false, sin: 0, rank: { name: "Curious", next: { name: "Tempted", min: 500 } } });
     expect(body.season.level).toBe(1);
     expect(body.announcements.reveal).toEqual({ rank: "Curious" });
-    expect(body.challenges).toHaveLength(8);
+    expect(body.challenges.map((c: { id: string }) => c.id)).toEqual([
+      "fresh-arrivals",
+      "one-obsession",
+      "encore",
+      "decades",
+      "fire-starter",
+    ]);
 
     await post("/api/progress/ack");
     expect((await get("/api/progress")).json().announcements).toEqual({ reveal: null, rankUp: null, levelUp: null, unlocks: [] });
@@ -169,6 +175,42 @@ describe("GET /api/progress", () => {
     const decoy = await sessionCookie(userId, await syncDecoyProfile(userId));
     expect((await get("/api/progress", decoy)).json()).toEqual({ hidden: true });
     expect((await post("/api/progress/ack", undefined, decoy)).statusCode).toBe(404);
+  });
+});
+
+describe("season trials", () => {
+  const trial = async (id: string) =>
+    ((await get("/api/progress")).json().challenges as { id: string; progress: number }[]).find((c) => c.id === id)
+      ?.progress;
+  const longAgo = () => new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
+
+  it("counts fresh arrivals only among videos added this season", async () => {
+    const fresh = await makeItem(libraryId);
+    const old = await makeItem(libraryId, { createdAt: longAgo() });
+    await watched(fresh, 10 * 60);
+    await watched(old, 10 * 60);
+    expect(await trial("fresh-arrivals")).toBe(1);
+  });
+
+  it("counts one obsession as the most finishes with a single performer", async () => {
+    const profileId = await ownerProfileId();
+    const jane = await makePerformer("Jane Doe");
+    const other = await makePerformer("Someone Else");
+    for (const performer of [jane, jane, jane, other]) {
+      const item = await makeItem(libraryId);
+      await linkPerformer(item, performer);
+      await db.insert(playbackStates).values({ profileId, mediaItemId: item, completedAt: new Date(), playCount: 1 });
+    }
+    expect(await trial("one-obsession")).toBe(3);
+  });
+
+  it("counts an encore only for a video watched before the season", async () => {
+    const again = await makeItem(libraryId);
+    const firstTime = await makeItem(libraryId);
+    await watched(again, 10 * 60, longAgo());
+    await watched(again, 10 * 60);
+    await watched(firstTime, 10 * 60);
+    expect(await trial("encore")).toBe(1);
   });
 });
 

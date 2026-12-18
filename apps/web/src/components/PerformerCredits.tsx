@@ -29,7 +29,7 @@ const TIER_CLASS = [
 /**
  * Performers as an end-credits roll: names centred and flowing, each sized
  * by how much of the library they're in, in the order given. The performers
- * page's list view, and the cast on Home.
+ * page's list view.
  *
  * Hovering one lights it and dims the rest, and their photo opens out beside
  * the name — the picture comes to the name rather than sitting in a frame

@@ -411,7 +411,7 @@ function TileView({
         {folder && folder.duplicates > 0 && (
           <span
             className="flex items-center gap-1 rounded-full bg-amber-500/85 px-2 py-0.5 font-medium text-black"
-            title="Videos here share a file name with videos elsewhere"
+            title="Videos here are copies of videos elsewhere"
           >
             <Copy className="size-2.5" /> {folder.duplicates}
           </span>

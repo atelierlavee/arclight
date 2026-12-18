@@ -27,7 +27,7 @@ export type DiskFolder = {
   newFiles: number;
   /** When its newest video was added, or null. */
   addedAt: string | null;
-  /** Videos under it whose file name a video somewhere else also has. */
+  /** Videos under it whose contents match a video somewhere else. */
   duplicates: number;
   folders: DiskFolder[];
 };

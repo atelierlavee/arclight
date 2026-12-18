@@ -6,22 +6,23 @@ import { PerformerCard } from "./PerformerCard";
 import type { CoPerformer } from "@/lib/performerApi";
 
 /**
- * Everyone credited on a video this performer is also on.
+ * A row of performer posters: on a studio page, everyone in its videos. (A
+ * performer's own "Often with" row is drawn by PerformerPage, in that page's
+ * style.)
  *
  * Uses the same poster tile as the Performers page rather than a third
  * portrait style — the app already has circles in the video modal and posters
  * for browsing, and a co-performer is something you browse to.
  *
- * Renders nothing at all when there are none: an empty "Appears with" heading
+ * Renders nothing at all when there are none: an empty heading
  * is worse than no heading, and most performers have none until files are
  * renamed to the convention that names a full cast.
  */
 export function PerformerCoPerformers({
   performers,
-  title = "In bed with",
+  title = "Featuring",
 }: {
   performers: CoPerformer[];
-  /** A studio page says "Featuring" — same tiles, different relationship. */
   title?: string;
 }) {
   const navigate = useNavigate();

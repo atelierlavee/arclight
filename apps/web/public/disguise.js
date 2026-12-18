@@ -14,7 +14,7 @@
       icon.setAttribute("href", saved.icon);
       icon.setAttribute("type", "image/svg+xml");
     }
-  } catch (e) {
+  } catch {
     // No storage, or something odd stored: the real name it is.
   }
 })();

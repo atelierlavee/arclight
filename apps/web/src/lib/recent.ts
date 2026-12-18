@@ -148,17 +148,6 @@ export function forgetRecent(id: number): void {
   }
 }
 
-/** Every kind's history, for signing out. */
-export function clearAllRecent(): void {
-  for (const kind of ["browsed", "played", "edited", "favourited"] as const) {
-    clearRecent(kind);
-  }
-}
-
-export function recentChangedEvent(): string {
-  return CHANGE_EVENT;
-}
-
 /**
  * Everything you have touched, newest first, however you touched it (§3's
  * "Recently Interacted").
@@ -183,17 +172,3 @@ export function readRecentlyInteracted(): RecentEntry[] {
     .slice(0, MAX_PER_KIND);
 }
 
-export type ActivityEntry = RecentEntry & { kind: RecentKind };
-
-/**
- * Every kind's history as one timeline, newest first, for Your activity.
- *
- * Unlike the merged row above, an item you opened and then favourited shows
- * twice: this answers "what did I do", and those were two things.
- */
-export function readActivity(): ActivityEntry[] {
-  const kinds: RecentKind[] = ["browsed", "played", "edited", "favourited"];
-  return kinds
-    .flatMap((kind) => readRecent(kind).map((entry) => ({ ...entry, kind })))
-    .sort((a, b) => b.at.localeCompare(a.at));
-}

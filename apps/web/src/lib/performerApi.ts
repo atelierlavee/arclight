@@ -95,8 +95,6 @@ export type PerformerFacts = {
 export type PerformerDetail = PerformerSummary & PerformerFacts & {
   /** The StashDB performer this one is linked to, or null. */
   stashdbId?: string | null;
-  /** The current profile's private note, or null. */
-  note: string | null;
   /** When the current profile followed them, or null. */
   followedAt: string | null;
   studios: StudioGroup[];
@@ -456,14 +454,6 @@ export async function savePerformerFacts(id: number, patch: Partial<PerformerFac
   }
 }
 
-/** Whole years from a `YYYY-MM-DD` birthdate to today, in local time. */
-export function ageToday(birthdate: string, now = new Date()): number {
-  const [y, m, d] = birthdate.split("-").map(Number);
-  const hadBirthday =
-    now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
-  return now.getFullYear() - y - (hadBirthday ? 0 : 1);
-}
-
 export async function savePortraitFraming(
   id: number,
   framing: { imagePositionX: number; imagePositionY: number; imageScale: number }
@@ -483,16 +473,6 @@ export async function setPerformerFollowed(id: number, follow: boolean): Promise
     body: JSON.stringify({ follow }),
   });
   if (!res.ok) throw new Error(`Failed to update following: ${res.status}`);
-}
-
-/** Sets the current profile's private note on a performer; null clears it. */
-export async function setPerformerNote(id: number, note: string | null): Promise<void> {
-  const res = await fetch(`/api/performers/${id}/note`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ note }),
-  });
-  if (!res.ok) throw new Error(`Failed to save the note: ${res.status}`);
 }
 
 export async function setPerformerFavorite(id: number, isFavorite: boolean): Promise<void> {

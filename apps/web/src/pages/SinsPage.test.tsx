@@ -5,13 +5,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Progress } from "@/lib/progressApi";
-import { SeasonPage } from "./SeasonPage";
+import { SinsPage } from "./SinsPage";
 
 vi.mock("@/components/AppShell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock("@/components/YouTabs", () => ({ YouTabs: () => null }));
-
+// Each draws from its own query; this file is about the game half.
+vi.mock("./sins/History", () => ({ History: () => null }));
+// No router in this test: the page only reads the hash from it.
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useRouterState: () => "",
+}));
+vi.mock("@/lib/questsApi", async (original) => ({
+  ...(await original<typeof import("@/lib/questsApi")>()),
+  useQuests: () => ({ data: undefined }),
+}));
 const appearance = vi.hoisted(() => ({ discreet: false }));
 vi.mock("@/lib/appearance", () => ({ useAppearance: () => appearance }));
 
@@ -38,8 +48,8 @@ const progress: Progress = {
     maxLevel: 30,
   },
   challenges: [
-    { id: "new-blood", title: "New blood", description: "Watch 10 performers you'd never seen before.", goal: 10, progress: 4, unit: "count", done: false },
-    { id: "marathon", title: "All night long", description: "Watch for three hours in a single day.", goal: 180, progress: 180, unit: "minutes", done: true },
+    { id: "fresh-arrivals", title: "Fresh arrivals", description: "Watch 15 videos added to your library this season.", goal: 15, progress: 4, done: false },
+    { id: "encore", title: "Encore", description: "Go back to 5 videos you'd already watched before the season began.", goal: 5, progress: 5, done: true },
   ],
   rewards: [
     { id: "finish-oxblood", kind: "finish", name: "Oxblood", level: 3, description: "A deep, dried-blood red accent.", unlockedAt: "2026-12-01T00:00:00Z" },
@@ -56,30 +66,30 @@ function renderPage(body: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <SeasonPage />
+      <SinsPage />
     </QueryClientProvider>,
   );
 }
 
-describe("SeasonPage", () => {
-  it("shows the level, rank, trials and rewards", async () => {
+describe("SinsPage", () => {
+  it("shows the rank, the season's track, trials and rewards", async () => {
     renderPage(progress);
-    expect(await screen.findByRole("heading", { name: "Level 5" })).toBeInTheDocument();
-    expect(screen.getByText("Season 1: Velvet")).toBeInTheDocument();
-    expect(screen.getByText("Devoted")).toBeInTheDocument();
-    expect(screen.getByText("3,800 more sin to become Obsessed.")).toBeInTheDocument();
-    expect(screen.getByText("New blood")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Devoted." })).toBeInTheDocument();
+    expect(screen.getByText(/^Season 1: Velvet/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Level 5 of 30" })).toBeInTheDocument();
+    expect(screen.getByText("Obsessed")).toBeInTheDocument();
+    expect(screen.getByText("Fresh arrivals")).toBeInTheDocument();
     expect(screen.getByText("1 of 2 conquered")).toBeInTheDocument();
-    expect(screen.getByText("Level 10 · 5 to go")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Neon rose: opens at season level 10/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Oxblood: .*Click to wear it/ })).toBeEnabled();
   });
 
   it("never names the rank in discreet mode", async () => {
     appearance.discreet = true;
     renderPage(progress);
-    await screen.findByRole("heading", { name: "Level 5" });
-    expect(screen.queryByText("Devoted")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rank 4." })).toBeInTheDocument();
+    expect(screen.queryByText(/Devoted/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Obsessed/)).not.toBeInTheDocument();
-    expect(screen.getByText("Rank 4")).toBeInTheDocument();
   });
 
   it("shows a decoy session nothing", async () => {

@@ -34,7 +34,6 @@ import { channelLink } from "@/lib/channelsApi";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
 import { SizzleReel } from "@/components/SizzleReel";
-import { AlbumRow } from "@/components/AlbumRow";
 import { PerformerPhotos } from "@/components/PerformerPhotos";
 import { PerformerCareer } from "@/components/PerformerCareer";
 import { PerformerSeries } from "@/components/PerformerSeries";
@@ -1365,8 +1364,6 @@ export function PerformerPage() {
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
-
-            <AlbumRow performer={performer.name} />
 
             <PerformerPhotos performerId={performer.id} name={performer.name} />
           </div>

@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { registeredRoutes, resetDatabase, signIn, signInOtherProfile, testApp, testAccount } from "../test/harness.js";
 import { linkPerformer, linkTag, makeItem, makeLibraryAt, makePerformer, makeStudio, makeTag } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { activityEvents, profiles } from "../db/schema.js";
+import { activityEvents, categories, profiles } from "../db/schema.js";
 import { DECOY_EMPTY_RESPONSES, DECOY_ROUTES, routeKey } from "../auth/ownerRoutes.js";
 import { resetLoginAttempts } from "./auth.js";
 
@@ -42,8 +42,7 @@ beforeEach(async () => {
   await signInOtherProfile(`${SECRET} Housemate`);
   const created = await call(owner, "POST", "/api/collections", { name: `${SECRET} Collection`, type: "manual" });
   expect(created.statusCode).toBe(201);
-  const category = await call(owner, "POST", "/api/categories", { label: `${SECRET} Category` });
-  expect(category.statusCode).toBe(200);
+  await db.insert(categories).values({ slug: `${SECRET.toLowerCase()}-category`, label: `${SECRET} Category`, position: 99 });
 });
 
 function call(cookie: string | null, method: string, url: string, payload?: unknown) {

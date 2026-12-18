@@ -18,6 +18,7 @@ import {
 import { streamFile } from "../media/streamer.js";
 import { listSubtitleTracks, readSubtitleAsVtt } from "../media/subtitles.js";
 import { previewPathFor } from "../media/preview.js";
+import { hotPreviewPath } from "../media/hotPreview.js";
 import { ensureScrubSprite, spritePathFor } from "../media/scrubSprite.js";
 import { ensureChapterFrame } from "../media/chapterFrame.js";
 import { getOrCreatePhotoThumbnail, getPosterPath, getSizedThumbnail, thumbnailSizeFor } from "../media/thumbnails.js";
@@ -372,9 +373,17 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
       }
 
       if (file.hidden) reply.header("Cache-Control", "private, no-store");
+      // Cut from this profile's hottest moments when it has some
+      // (media/hotPreview.ts); otherwise the ordinary montage.
+      const hot = await hotPreviewPath(
+        viewerProfile(request),
+        id,
+        file.filePath,
+        file.contentHash,
+      ).catch(() => null);
       await streamFile(
         reply,
-        previewPathFor(id, file.contentHash),
+        hot ?? previewPathFor(id, file.contentHash),
         "video/mp4",
         request.headers.range,
         false

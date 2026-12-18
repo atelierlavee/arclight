@@ -34,3 +34,16 @@ export function seededRank(id: number, seed: number): number {
   hash = Math.imul(hash ^ (hash >>> 13), 3266489909);
   return (hash ^ (hash >>> 16)) >>> 0;
 }
+
+/**
+ * A fresh, truly random shuffled copy (Fisher–Yates; sorting by a random key
+ * is not a fair shuffle). For a play order chosen on a click, not in render.
+ */
+export function shuffled<T>(items: readonly T[], random = Math.random): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}

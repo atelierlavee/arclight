@@ -10,7 +10,6 @@ import { MediaGrid, type GridSource } from "@/components/MediaGrid";
 import { PageScope } from "@/lib/appearance";
 import { writeSortPreference } from "@/lib/sortPreference";
 import { FilterChips } from "@/components/FilterBar";
-import { SaveSearchButton } from "@/components/SaveSearchButton";
 import {
   filtersFromSearch,
   filtersToSearch,
@@ -303,13 +302,6 @@ export function BrowsePage() {
                     {activeFilter ?? "Collection"}
                     <X className="size-3.5" />
                   </button>
-                )}
-                {(hasActiveFilters(filters) || q) && (
-                  <SaveSearchButton
-                    filters={filters}
-                    query={q}
-                    search={window.location.search.replace(/^\?/, "")}
-                  />
                 )}
               </div>
 

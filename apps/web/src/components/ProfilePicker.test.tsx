@@ -6,10 +6,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthGate } from "./AuthGate";
-import { BulkActionBar } from "./BulkActionBar";
 import { UserMenu } from "./UserMenu";
 import { ToastProvider } from "@/lib/toast";
-import { ProfileContext } from "@/lib/profile";
 import { qk } from "@/lib/queryKeys";
 import { installFetchGuard } from "@/lib/fetchGuard";
 
@@ -181,43 +179,6 @@ describe("switching profile", () => {
 });
 
 describe("owner-only controls", () => {
-  function renderBar(isOwner: boolean) {
-    vi.stubGlobal("fetch", vi.fn(async () => json({ collections: [] })));
-    const client = makeClient();
-    render(
-      <QueryClientProvider client={client}>
-        <ToastProvider>
-          <ProfileContext.Provider
-            value={{
-              profile: { id: isOwner ? 1 : 2, name: "x", isOwner },
-              isOwner,
-              switchProfile: async () => {},
-            }}
-          >
-            <BulkActionBar selectedIds={[1, 2]} onDone={() => {}} />
-          </ProfileContext.Provider>
-        </ToastProvider>
-      </QueryClientProvider>,
-    );
-    return client;
-  }
-
-  it("hides bulk metadata editing from a non-owner but keeps personal actions", () => {
-    const client = renderBar(false);
-    expect(screen.queryByLabelText("Tag name")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Performer name")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Studio name")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Favourite/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Rate the selection")).toBeInTheDocument();
-    client.clear();
-  });
-
-  it("shows them to the owner", () => {
-    const client = renderBar(true);
-    expect(screen.getByLabelText("Tag name")).toBeInTheDocument();
-    client.clear();
-  });
-
   it("toasts a 403 owner_only from a write", async () => {
     const original = window.fetch;
     window.fetch = vi.fn(async () => json({ code: "owner_only" }, 403)) as typeof fetch;

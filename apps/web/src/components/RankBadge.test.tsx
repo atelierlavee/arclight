@@ -57,18 +57,18 @@ function renderBadge(response: unknown) {
 }
 
 describe("RankBadge", () => {
-  it("shows the level, names the rank, and wears the chosen finish", async () => {
+  it("names the rank, and wears the chosen finish", async () => {
     renderBadge(body());
     const link = await screen.findByRole("link", { name: /Hooked · Level 6/ });
-    expect(link).toHaveAttribute("href", "/season");
-    expect(link).toHaveTextContent("6");
+    expect(link).toHaveAttribute("href", "/sins");
+    expect(link).toHaveTextContent("Hooked");
     expect(document.documentElement.getAttribute("data-finish")).toBe("finish-oxblood");
   });
 
   it("hides the rank's name in discreet mode", async () => {
     appearance.discreet = true;
     renderBadge(body());
-    expect(await screen.findByRole("link", { name: "Level 6" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Level 6" })).toHaveTextContent("Level 6");
     expect(screen.queryByText(/Hooked/)).not.toBeInTheDocument();
   });
 

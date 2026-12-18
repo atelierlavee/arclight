@@ -75,33 +75,37 @@ function useReveal<T extends HTMLElement>() {
 }
 
 /**
- * One screen of the story: at least the height of the window, its content
- * centred, with either a picture filling it behind a dark wash or, without
- * one, the page's plain dark.
+ * A chapter of the page: a hairline across the top, its name in a gutter on
+ * the left (sticky, so it stays beside you while the chapter scrolls) and the
+ * chapter itself on the right. On a phone the name sits above instead.
+ * `full` makes it at least a screen tall, its content centred; a backdrop
+ * fills it behind a dark wash.
  */
 export function Scene({
   id,
+  kicker,
   backdrop,
   backdropStyle,
   full = true,
   children,
 }: {
   id?: string;
+  /** The chapter's name, in the gutter. */
+  kicker?: React.ReactNode;
   backdrop?: string | null;
   backdropStyle?: React.CSSProperties;
-  /** A whole screen; off for the denser sections at the end. */
+  /** A whole screen; off for the denser sections. */
   full?: boolean;
   children: React.ReactNode;
 }) {
   const { discreet } = useAppearance();
-  const [revealRef, revealClass] = useReveal<HTMLDivElement>();
   const pictured = Boolean(backdrop) && !discreet;
   return (
     <section
       id={id}
       className={cn(
-        "relative isolate flex scroll-mt-16 items-center overflow-hidden",
-        full ? "min-h-[calc(100svh-60px)] py-20" : "py-20 md:py-28",
+        "relative isolate flex scroll-mt-16 items-center overflow-hidden border-t border-foreground/[0.07]",
+        full ? "min-h-[calc(100svh-60px)] py-24" : "py-20 md:py-28",
       )}
     >
       {pictured && (
@@ -117,43 +121,52 @@ export function Scene({
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-transparent to-background/60" />
         </>
       )}
-      <div
-        ref={revealRef}
-        className={cn(
-          "mx-auto w-full max-w-[1320px] px-4 md:px-8",
-          revealClass,
-        )}
-      >
-        {children}
-      </div>
+      <Chapter kicker={kicker}>{children}</Chapter>
     </section>
   );
 }
 
-/** The small line above each scene's headline. */
+/** The gutter-and-body grid every chapter shares, its body fading up into view. */
+export function Chapter({
+  kicker,
+  children,
+}: {
+  kicker?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const [revealRef, revealClass] = useReveal<HTMLDivElement>();
+  return (
+    <div className="mx-auto grid w-full max-w-[1440px] px-4 md:px-8 lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-14">
+      <div className="mb-8 lg:mb-0">
+        {kicker && (
+          <div className="lg:sticky lg:top-24 lg:pt-3">
+            <Kicker>{kicker}</Kicker>
+          </div>
+        )}
+      </div>
+      <div ref={revealRef} className={cn("min-w-0", revealClass)}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A chapter's name: a short brand-coloured rule, then the words in small caps. */
 export function Kicker({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground md:text-sm">
-      {children}
+    <p className="flex items-start gap-3 text-[11px] font-semibold uppercase leading-relaxed tracking-[0.3em] text-muted-foreground">
+      <span aria-hidden className="mt-[0.6em] h-px w-6 shrink-0 bg-gradient-to-r from-[#ff2d95] to-[#b026ff]" />
+      <span>{children}</span>
     </p>
   );
 }
 
-/** A scene's title for the denser sections, in the same voice as the big ones. */
-export function SceneTitle({
-  kicker,
-  children,
-}: {
-  kicker: string;
-  children: React.ReactNode;
-}) {
+/** A chapter's headline, for the denser chapters, in the same voice as the big ones. */
+export function SceneTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-12">
-      <Kicker>{kicker}</Kicker>
-      <h2 className="mt-3 text-5xl font-black leading-[0.95] tracking-tighter md:text-7xl">
-        {children}
-      </h2>
-    </div>
+    <h2 className="mb-14 text-5xl font-black leading-[0.95] tracking-tighter md:text-7xl">
+      {children}
+    </h2>
   );
 }
 
@@ -180,18 +193,22 @@ export function HoursScene({
   const shown = useCountUp(total);
   const { big, unit } = openingFigure(total, shown);
   return (
-    <Scene>
-      <Kicker>
-        {greeting()}
-        {name && (
-          <span className="sensitive normal-case tracking-normal">
-            , {name}
-          </span>
-        )}
-      </Kicker>
+    <Scene
+      id="story"
+      kicker={
+        <>
+          {greeting()}
+          {name && (
+            <span className="sensitive normal-case tracking-normal">
+              , {name}
+            </span>
+          )}
+        </>
+      }
+    >
       {hasHistory ? (
         <>
-          <h1 className="mt-6 font-black leading-[0.8] tracking-tighter">
+          <h1 className="font-black leading-[0.8] tracking-tighter">
             <span className="block text-[32vw] tabular-nums sm:text-[13rem] lg:text-[17rem]">
               {big}
             </span>
@@ -219,7 +236,7 @@ export function HoursScene({
         </>
       ) : (
         <>
-          <h1 className="mt-6 max-w-4xl text-6xl font-black leading-[0.9] tracking-tighter sm:text-8xl">
+          <h1 className="max-w-4xl text-6xl font-black leading-[0.9] tracking-tighter sm:text-8xl">
             Your sins <span className={GRADIENT}>start here.</span>
           </h1>
           <p className="mt-8 max-w-xl text-xl text-muted-foreground">
@@ -315,7 +332,7 @@ export function PerformerScene({
   ].filter(Boolean);
 
   return (
-    <section className="relative isolate flex min-h-[calc(100svh-60px)] items-end overflow-hidden">
+    <section className="relative isolate flex min-h-[calc(100svh-60px)] items-end overflow-hidden border-t border-foreground/[0.07]">
       {/* Every picture laid in at once and crossfaded, so a hover swaps instantly. */}
       {!discreet &&
         cast.map((p) => {
@@ -340,16 +357,14 @@ export function PerformerScene({
       <div className="absolute inset-0 -z-10 bg-black/30" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/65 to-background/10" />
 
-      <div className="mx-auto w-full max-w-[1320px] px-4 pb-16 pt-40 md:px-8 md:pb-20">
-        <Kicker>
-          {rank === 0 ? "Your #1 obsession" : `Your #${rank + 1}`}
-        </Kicker>
+      <div className="w-full pb-16 pt-40 md:pb-20">
+        <Chapter kicker={rank === 0 ? "Your #1 obsession" : `Your #${rank + 1}`}>
         {/* Keyed on the performer so the name and figures fade in afresh on each swap. */}
         <div key={performer.id} className="animate-fade-up">
           <button
             type="button"
             onClick={() => go(performer.id)}
-            className="group mt-4 block text-left"
+            className="group block text-left"
           >
             <h2 className="sensitive break-words text-7xl font-black leading-[0.82] tracking-tighter transition-opacity group-hover:opacity-80 sm:text-9xl lg:text-[11rem]">
               <FirstNameGradient name={performer.name} />
@@ -436,6 +451,7 @@ export function PerformerScene({
             </ol>
           </div>
         )}
+        </Chapter>
       </div>
     </section>
   );
@@ -484,11 +500,8 @@ export function VideoScene({
   ].filter(Boolean);
 
   return (
-    <Scene>
-      <Kicker>
-        {isPinned ? "The one you crowned" : "The one you kept coming back to"}
-      </Kicker>
-      <div className="mt-6 grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <Scene kicker={isPinned ? "The one you crowned" : "The one you kept coming back to"}>
+      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         {/* The count, as big as the page will take. */}
         <div>
           {plays > 0 ? (
@@ -612,9 +625,8 @@ export function RepeatScene({
   const rated = hall.videosByRating.slice(0, 5);
   if (played.length === 0 && rated.length === 0) return null;
   return (
-    <Scene>
-      <Kicker>On repeat</Kicker>
-      <h2 className="mt-3 text-5xl font-black leading-[0.95] tracking-tighter md:text-7xl">
+    <Scene kicker="On repeat">
+      <h2 className="text-5xl font-black leading-[0.95] tracking-tighter md:text-7xl">
         You couldn't <span className={GRADIENT}>stop.</span>
       </h2>
       <div className="mt-14 grid gap-14 lg:grid-cols-2">
@@ -707,9 +719,8 @@ export function ClockScene({
   const time = (v: number) => (v > 0 ? formatWatchTime(v) : "nothing");
 
   return (
-    <Scene>
-      <Kicker>When the urge hits</Kicker>
-      <h2 className="mt-3 text-4xl font-black tracking-tighter md:text-6xl">
+    <Scene kicker="When the urge hits">
+      <h2 className="text-4xl font-black tracking-tighter md:text-6xl">
         You come alive at
       </h2>
       <p className="mt-2 font-black leading-[0.8] tracking-tighter">
@@ -777,9 +788,8 @@ export function StreakScene({
     },
   ];
   return (
-    <Scene>
-      <Kicker>Devotion</Kicker>
-      <p className="mt-4 font-black leading-[0.8] tracking-tighter">
+    <Scene kicker="Devotion">
+      <p className="font-black leading-[0.8] tracking-tighter">
         <span className="text-[34vw] tabular-nums sm:text-[13rem] lg:text-[17rem]">
           {current}
         </span>
