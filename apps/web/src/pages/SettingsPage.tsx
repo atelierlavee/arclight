@@ -39,6 +39,7 @@ import { AccentColorSection } from "@/components/AccentColorSection";
 import { RewardFinishesSection } from "@/components/RewardFinishesSection";
 import { ThemeSection } from "@/components/ThemeSection";
 import { NightShiftSection } from "@/components/NightShiftSection";
+import { ScreensaverSection } from "@/components/ScreensaverSection";
 import { DisguiseSection } from "@/components/DisguiseSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { HomeOpeningSection } from "@/components/HomeOpeningSection";
@@ -588,6 +589,7 @@ function Chapter({
         <SettingsGroup>
           <ThemeSection />
           <NightShiftSection />
+          <ScreensaverSection />
           <AccentColorSection />
           <RewardFinishesSection />
         </SettingsGroup>

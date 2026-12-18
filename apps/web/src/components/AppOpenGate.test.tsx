@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchPrivacyStatus, lockPrivacy } from "@/lib/privacyApi";
 import { logout } from "@/lib/authApi";
-import { saveAutoLockPrefs } from "@/lib/autoLock";
+import { announceScreensaverLocking, readAutoLockPrefs, requestLockNow, saveAutoLockPrefs } from "@/lib/autoLock";
 import { fetchPasskeys } from "@/lib/webauthnApi";
 import { AppOpenGate } from "./AppOpenGate";
 
@@ -130,7 +130,7 @@ describe("panic key and auto-lock", () => {
 
   it("locks after the chosen time without activity", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    saveAutoLockPrefs({ idleMinutes: 1, lockWhenHidden: false });
+    saveAutoLockPrefs({ idleMinutes: 1, lockWhenHidden: false, lockOnScreensaver: false });
     await unlockedGate();
     await act(async () => {
       vi.advanceTimersByTime(30_000);
@@ -140,6 +140,36 @@ describe("panic key and auto-lock", () => {
       vi.advanceTimersByTime(40_000);
     });
     expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+  });
+
+  it("drops the unlock when a locking screensaver starts, and locks when it is woken", async () => {
+    await unlockedGate();
+    act(() => announceScreensaverLocking());
+    // Still showing under the screensaver, but a reload would ask again.
+    expect(screen.getByText("Private library")).toBeInTheDocument();
+    expect(sessionStorage.length).toBe(0);
+    expect(lockPrivacy).toHaveBeenCalled();
+    act(() => requestLockNow());
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+  });
+
+  it("ignores the screensaver's lock when there is nothing to lock behind", async () => {
+    vi.mocked(fetchPrivacyStatus).mockResolvedValue({ hasPassword: false });
+    vi.mocked(fetchPasskeys).mockResolvedValue([]);
+    renderGate();
+    await screen.findByText("Private library");
+    act(() => {
+      announceScreensaverLocking();
+      requestLockNow();
+    });
+    expect(screen.getByText("Private library")).toBeInTheDocument();
+    expect(lockPrivacy).not.toHaveBeenCalled();
+  });
+
+  it("remembers lock-on-screensaver, off by default", () => {
+    expect(readAutoLockPrefs().lockOnScreensaver).toBe(false);
+    saveAutoLockPrefs({ idleMinutes: 0, lockWhenHidden: false, lockOnScreensaver: true });
+    expect(readAutoLockPrefs().lockOnScreensaver).toBe(true);
   });
 
   it("stays unlocked while auto-lock is off", async () => {

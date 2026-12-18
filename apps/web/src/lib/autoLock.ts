@@ -18,10 +18,15 @@ import { applyToTab, readDisguise } from "./disguise";
 
 export const IDLE_CHOICES = [0, 1, 5, 15, 30] as const;
 export type IdleMinutes = (typeof IDLE_CHOICES)[number];
-export type AutoLockPrefs = { idleMinutes: IdleMinutes; lockWhenHidden: boolean };
+export type AutoLockPrefs = {
+  idleMinutes: IdleMinutes;
+  lockWhenHidden: boolean;
+  /** Lock when the screensaver starts, so waking it asks for the password. */
+  lockOnScreensaver: boolean;
+};
 
 const PREFS_KEY = "media-server:auto-lock";
-const DEFAULTS: AutoLockPrefs = { idleMinutes: 0, lockWhenHidden: false };
+const DEFAULTS: AutoLockPrefs = { idleMinutes: 0, lockWhenHidden: false, lockOnScreensaver: false };
 const PREFS_EVENT = "arc:auto-lock-prefs";
 
 /** Two presses of Escape this close together are the panic key. */
@@ -32,7 +37,11 @@ export function readAutoLockPrefs(): AutoLockPrefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(pkey(PREFS_KEY)) ?? "null") as Partial<AutoLockPrefs> | null;
     const idle = IDLE_CHOICES.includes(raw?.idleMinutes as IdleMinutes) ? (raw!.idleMinutes as IdleMinutes) : 0;
-    return { idleMinutes: idle, lockWhenHidden: raw?.lockWhenHidden === true };
+    return {
+      idleMinutes: idle,
+      lockWhenHidden: raw?.lockWhenHidden === true,
+      lockOnScreensaver: raw?.lockOnScreensaver === true,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -45,6 +54,30 @@ export function saveAutoLockPrefs(prefs: AutoLockPrefs): void {
     // Storage blocked: the setting lasts until the page is reloaded.
   }
   window.dispatchEvent(new Event(PREFS_EVENT));
+}
+
+/**
+ * The screensaver's half of "lock when the screensaver starts". It cannot
+ * lock by itself — the lock lives in components/AppOpenGate.tsx — so it asks
+ * with these two events, and the gate ignores them when there is no password
+ * or passkey to lock behind.
+ *
+ * Locking happens in two steps so the screensaver can keep showing: when it
+ * starts, the unlock is dropped here and on the server (a reload, or another
+ * request, already finds the app locked); when it is woken, the lock screen
+ * goes up instead of the library.
+ */
+export const SCREENSAVER_LOCKING_EVENT = "arc:screensaver-locking";
+export const LOCK_NOW_EVENT = "arc:lock-now";
+
+/** Sent by the screensaver as it starts, when it is set to lock. */
+export function announceScreensaverLocking(): void {
+  window.dispatchEvent(new Event(SCREENSAVER_LOCKING_EVENT));
+}
+
+/** Puts the lock screen up now (not the cover app: this is not a panic). */
+export function requestLockNow(): void {
+  window.dispatchEvent(new Event(LOCK_NOW_EVENT));
 }
 
 /** Whether anything is playing: watching a scene is not being away. */

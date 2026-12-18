@@ -3,14 +3,20 @@
 
 import { pkey } from "@/lib/profileStorage";
 import { BrandLogo } from "@/components/BrandLogo";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Lock } from "lucide-react";
 import { AuthBackdrop } from "./AuthBackdrop";
 import { useOwnPasskeys } from "@/lib/profile";
 import { fetchPrivacyStatus, lockPrivacy } from "@/lib/privacyApi";
 import { logout } from "@/lib/authApi";
-import { pauseEverything, useLockTriggers, useNeutralTab } from "@/lib/autoLock";
+import {
+  LOCK_NOW_EVENT,
+  SCREENSAVER_LOCKING_EVENT,
+  pauseEverything,
+  useLockTriggers,
+  useNeutralTab,
+} from "@/lib/autoLock";
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
 import { DEFAULT_COVER, useDisguise } from "@/lib/disguise";
@@ -98,6 +104,27 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     onPanic: () => lockNow(true),
     onIdle: () => lockNow(false),
   });
+  // The screensaver, set to lock (lib/autoLock.ts): drop the unlock as it
+  // starts, so a reload or the server already counts as locked, then put
+  // the lock screen up when it is woken. Nothing to do without a password.
+  useEffect(() => {
+    if (!guarded) return;
+    const onLocking = () => {
+      clearAppOpenUnlock();
+      void lockPrivacy();
+    };
+    const onLockNow = () => {
+      pauseEverything();
+      clearAppOpenUnlock();
+      setUnlocked(false);
+    };
+    window.addEventListener(SCREENSAVER_LOCKING_EVENT, onLocking);
+    window.addEventListener(LOCK_NOW_EVENT, onLockNow);
+    return () => {
+      window.removeEventListener(SCREENSAVER_LOCKING_EVENT, onLocking);
+      window.removeEventListener(LOCK_NOW_EVENT, onLockNow);
+    };
+  }, [guarded]);
   // The tab says nothing about what is behind the lock screen.
   useNeutralTab(guarded && !unlocked);
 

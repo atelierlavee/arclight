@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { SCREENSAVER_SOURCES, type ScreensaverSource } from "./screensaver";
+import { readScreensaverSource, type ScreensaverSource } from "./screensaver";
 import { fetchAppearance, saveAppearance } from "./appearanceApi";
 import { useMediaQuery } from "./useMediaQuery";
 import {
@@ -503,9 +503,7 @@ function parseStored(raw: string | null): Appearance {
           : DEFAULTS.screensaver,
       screensaverMinutes: clampRange(parsed.screensaverMinutes, 1, 60, DEFAULTS.screensaverMinutes),
       screensaverSeconds: clampRange(parsed.screensaverSeconds, 3, 60, DEFAULTS.screensaverSeconds),
-      screensaverSource: SCREENSAVER_SOURCES.some((o) => o.value === parsed.screensaverSource)
-        ? (parsed.screensaverSource as ScreensaverSource)
-        : DEFAULTS.screensaverSource,
+      screensaverSource: readScreensaverSource(parsed.screensaverSource) ?? DEFAULTS.screensaverSource,
       screensaverClock:
         typeof parsed.screensaverClock === "boolean"
           ? parsed.screensaverClock

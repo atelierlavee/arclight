@@ -84,6 +84,11 @@ describe("appearance settings", () => {
     expect(await load()).toMatchObject({ hallOfFamePin: 0 });
   });
 
+  it("saves the old Top rated screensaver choice as Favourites", async () => {
+    await save({ screensaverSource: "topRated" });
+    expect(await load()).toMatchObject({ screensaverSource: "favourites" });
+  });
+
   it("stores the screensaver's settings, keeping them in range", async () => {
     await save({
       screensaverMinutes: 500,

@@ -72,6 +72,16 @@ export function AppLockSettingsSection() {
         />
         Lock as soon as I switch to another tab or app
       </label>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={prefs.lockOnScreensaver}
+          disabled={!guarded}
+          onChange={(event) => update({ ...prefs, lockOnScreensaver: event.target.checked })}
+        />
+        Lock when the screensaver starts
+      </label>
     </SettingsSection>
   );
 }

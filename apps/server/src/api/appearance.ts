@@ -76,7 +76,7 @@ const ENUM_KEYS: Record<string, string[]> = {
   theme: ["dark", "light", "system"],
   homeOpeningLight: ["tiles", "banner"],
   homeOpeningDark: ["tiles", "banner"],
-  screensaverSource: ["all", "favourites", "unwatched", "topRated"],
+  screensaverSource: ["all", "favourites", "unwatched"],
 };
 
 /** The layout settings a single page may pin for itself. */
@@ -116,6 +116,10 @@ function clean(input: unknown): Record<string, unknown> {
     const value = body[key];
     if (typeof value === "string" && allowed.includes(value)) out[key] = value;
   }
+  // The screensaver's "Top rated" was folded into Favourites (4★ and up)
+  // once a heart on a video meant five stars. A client still holding the
+  // old choice saves it as the one that replaced it.
+  if (body.screensaverSource === "topRated") out.screensaverSource = "favourites";
 
   // Per-page layout overrides: a map of scope name to a partial layout.
   //
