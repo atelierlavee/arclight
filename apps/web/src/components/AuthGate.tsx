@@ -53,7 +53,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (status) syncDisguise(fromTabLook(tab));
     // Compared by value: the status object is new on every refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(status), tab?.kind, tab?.name]);
+  }, [Boolean(status), tab?.kind]);
 
   useEffect(() => {
     if (status && !status.user) clearAppOpenUnlock();
@@ -87,19 +87,20 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // Signed in but nobody picked yet. `undefined` (no field at all) is a
     // server without profiles, which carries on single-user.
     if (status.profile === null) return <ProfilePicker />;
-    // The decoy: the working app the disguise claims to be (a notebook when
-    // there is none), instead of an empty library (components/cover).
+    // The decoy: the focus timer the disguise claims to be, instead of an
+    // empty library (components/cover).
     if (status.cover) {
       return (
         <CoverApp
-          // With no disguise chosen, a notebook: an empty Arc Light would
-          // say what this is.
+          // The timer with the disguise off too: an empty Arc Light would say
+          // what this is.
           disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
-          person={{ name: status.profile?.name ?? status.user.username, color: status.profile?.color ?? "#71717a" }}
-          onSignOut={() => {
+          // Escape twice signs out, back to the login screen, where only the
+          // real password opens the library.
+          onExit={() => {
             void logout()
               .then(async () => {
-                // As the account menu does (UserMenu.tsx): drop everything
+                // As the real account menu does (UserMenu.tsx): drop everything
                 // but the auth status, then mark it signed out. Clearing the
                 // whole cache detached this gate from the auth status, so it
                 // never saw the sign-out and the cover stayed up.

@@ -188,6 +188,15 @@ export const mediaFiles = pgTable("media_files", {
   // removed. Replaces matching on a path prefix, which needed a LIKE pattern
   // built from a user-chosen path — unsafe when a folder name contains _ or %.
   rootId: integer("root_id").references((): AnyPgColumn => libraryRoots.id),
+  // A base name chosen by hand (typed in the Inbox, or kept in Sync's
+  // review), and the suggested name it was chosen over. While the suggestion
+  // still equals nameBasis the hand-picked name stands; once the video's
+  // title, studio, date or cast change, the suggestion moves and Sync offers
+  // the new one instead. See library/syncNames.ts.
+  customName: text("custom_name"),
+  nameBasis: text("name_basis"),
+  // Why the last rename during a Sync failed (name taken, read-only drive).
+  renameError: text("rename_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   // The scanner looks up every new file by content hash to tell a move from
@@ -221,6 +230,9 @@ export const scanJobs = pgTable("scan_jobs", {
   // stat, unreadable, or a probe/DB error. Counted rather than failing the
   // scan: one bad file used to abort (and, worse, crash) the whole run.
   itemsFailed: integer("items_failed").notNull().default(0),
+  // Files renamed to match the app before the walk, when the scan was a Sync.
+  itemsRenamed: integer("items_renamed").notNull().default(0),
+  renamesFailed: integer("renames_failed").notNull().default(0),
   startedAt: timestamp("started_at").defaultNow().notNull(),
   finishedAt: timestamp("finished_at"),
   error: text("error"),

@@ -3,17 +3,17 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, KeyRound, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { fetchDecoyPassword, removeDecoyPassword, setDecoyPassword } from "@/lib/authApi";
 import { qk } from "@/lib/queryKeys";
-import { SettingsSection, settingsInputClass } from "./SettingsSection";
+import { SettingRow, SettingsSection, settingsInputClass } from "./SettingsSection";
 
 type Step = "idle" | "set" | "remove";
 
 const primary =
   "inline-flex items-center gap-2 rounded-md bg-primary px-3.5 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50";
 const quiet =
-  "inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-accent disabled:opacity-50";
+  "inline-flex items-center gap-2 rounded-md bg-foreground/10 px-3 py-1.5 text-sm transition-colors hover:bg-foreground/15 disabled:opacity-50";
 
 const MIN_LENGTH = 8;
 
@@ -52,42 +52,41 @@ export function DecoyPasswordSettingsSection() {
   return (
     <SettingsSection
       title="Decoy password"
-      description="A second password for when someone makes you open Arc Light. It opens the disguise's working app (a notebook when the disguise is off), with your name on its account menu, and nothing of the library."
+      description="A second password to give anyone who makes you open Arc Light."
     >
-      <p
-        className={
+      <SettingRow
+        label={
+          <span className="flex items-center gap-2">
+            <span
+              aria-hidden
+              className={enabled ? "size-2 rounded-full bg-emerald-400" : "size-2 rounded-full bg-foreground/25"}
+            />
+            {enabled ? "On" : "Not set"}
+          </span>
+        }
+        hint={
           enabled
-            ? "flex items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-[13px] text-emerald-300/90"
-            : "flex items-center gap-2 rounded-lg border border-border bg-secondary/30 px-3 py-2.5 text-[13px] text-muted-foreground"
+            ? "Opens only the Focus timer, never your library. Esc twice signs out. Marked in Activity."
+            : "Opens only the Focus timer, never your library."
         }
       >
-        {enabled ? <EyeOff className="size-4 shrink-0" /> : <KeyRound className="size-4 shrink-0" />}
-        {enabled
-          ? "On. Signing in with the decoy opens the disguise's app; no videos, people, folders or other profiles can be reached from it. Decoy sign-ins are marked in Activity."
-          : "Not set. Your password is the only way in."}
-      </p>
-
-      {step === "idle" && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setStep("set")} className={enabled ? quiet : primary}>
-            <KeyRound className="size-4" />
-            {enabled ? "Change decoy password" : "Set a decoy password"}
-          </button>
-          {enabled && (
-            <button
-              type="button"
-              onClick={() => setStep("remove")}
-              className={`${quiet} hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive`}
-            >
-              Remove
+        {step === "idle" && (
+          <>
+            {enabled && (
+              <button type="button" onClick={() => setStep("remove")} className={`${quiet} hover:text-destructive`}>
+                Remove
+              </button>
+            )}
+            <button type="button" onClick={() => setStep("set")} className={enabled ? quiet : primary}>
+              {enabled ? "Change" : "Set up"}
             </button>
-          )}
-        </div>
-      )}
+          </>
+        )}
+      </SettingRow>
 
       {step !== "idle" && (
         <form
-          className="space-y-3 rounded-lg border border-border bg-card/30 p-3"
+          className="max-w-sm space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
             if (!ready) return;
@@ -123,7 +122,7 @@ export function DecoyPasswordSettingsSection() {
             />
           </label>
           {error && <p className="text-xs text-destructive">{error.message}</p>}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="submit"
               disabled={!ready || pending}

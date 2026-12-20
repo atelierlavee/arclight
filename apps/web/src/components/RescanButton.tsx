@@ -3,14 +3,16 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Info, Loader2, RefreshCw, XCircle } from "lucide-react";
 import {
   fetchLatestScanJob,
   fetchScanJob,
   invalidateAfterScan,
-  startScan,
 } from "@/lib/scanApi";
+import { beginSync, fetchSyncPlan } from "@/lib/syncApi";
 import { qk } from "@/lib/queryKeys";
+import { cn } from "@/lib/utils";
+import { RenameListSheet } from "./SyncReview";
 
 export function RescanButton() {
   const [jobId, setJobId] = useState<number | null>(null);
@@ -18,14 +20,19 @@ export function RescanButton() {
   const [background, setBackground] = useState(false);
   const queryClient = useQueryClient();
 
+  // Sync: renames waiting for review first (the shell's review sheet asks),
+  // then the scan. Null when the review was cancelled.
   const startMutation = useMutation({
-    mutationFn: startScan,
+    mutationFn: beginSync,
     onSuccess: (data) => {
+      if (!data) return;
       setLastError(null);
       setJobId(data.id);
       setBackground(false);
     },
+    onError: (error) => setLastError(error instanceof Error ? error.message : String(error)),
   });
+
 
   // Re-attaches to a scan this component did not start, or lost track of when
   // it remounted — otherwise hiding the progress and leaving the page left no
@@ -72,7 +79,7 @@ export function RescanButton() {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        Import running in background
+        Sync running in background
         <button
           type="button"
           onClick={() => setBackground(false)}
@@ -136,7 +143,7 @@ export function RescanButton() {
   if (job?.status === "completed") {
     return (
       <div className="flex items-center gap-2 text-sm text-emerald-500">
-        <CheckCircle2 className="size-4" /> Library scan complete{" "}
+        <CheckCircle2 className="size-4" /> Library sync complete{" "}
         <button
           type="button"
           onClick={() => setJobId(null)}
@@ -151,7 +158,7 @@ export function RescanButton() {
   if (job?.status === "failed" || lastError) {
     return (
       <div className="flex items-center gap-2 text-sm text-destructive">
-        <XCircle className="size-4" /> Scan failed: {lastError ?? job?.error}{" "}
+        <XCircle className="size-4" /> Sync failed: {lastError ?? job?.error}{" "}
         <button
           type="button"
           onClick={() => {
@@ -171,14 +178,61 @@ export function RescanButton() {
       type="button"
       onClick={() => startMutation.mutate()}
       disabled={startMutation.isPending}
-      className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent disabled:opacity-50"
+      className="flex items-center gap-2 rounded-full bg-foreground/10 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/15 disabled:opacity-50"
     >
       {startMutation.isPending ? (
         <Loader2 className="size-4 animate-spin" />
       ) : (
         <RefreshCw className="size-4" />
       )}
-      Import library
+      Sync library
     </button>
+  );
+}
+
+/**
+ * One quiet line for the library's status: whether the drive is connected,
+ * and how many file names the next Sync changes. The (i) lists them, old
+ * name to new. Nothing when there is nothing to say.
+ */
+export function SyncStatus({ className }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  const { data: plan } = useQuery({
+    queryKey: qk.syncPlan,
+    queryFn: fetchSyncPlan,
+    staleTime: 30_000,
+  });
+  if (!plan) return null;
+  const ready = plan.renames.length;
+  const offline = plan.offline;
+  const total = ready + offline;
+  if (total === 0) return null;
+
+  const text =
+    offline > 0
+      ? `Drive offline · ${total.toLocaleString()} ${total === 1 ? "rename waits" : "renames wait"} for it`
+      : `${ready.toLocaleString()} ${ready === 1 ? "file name" : "file names"} to update on sync`;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          "group inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground",
+          className,
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn("size-1.5 shrink-0 rounded-full", offline > 0 ? "bg-amber-400" : "bg-foreground/70")}
+        />
+        {text}
+        <Info aria-label="Show the files Sync will rename" className="size-3.5 opacity-60 group-hover:opacity-100" />
+      </button>
+      {open && (
+        <RenameListSheet renames={plan.renames} waiting={plan.waiting ?? []} onClose={() => setOpen(false)} />
+      )}
+    </>
   );
 }

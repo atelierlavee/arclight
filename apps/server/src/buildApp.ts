@@ -54,6 +54,7 @@ import { progressRoutes } from "./api/progress.js";
 import { museRoutes } from "./api/muse.js";
 import { feedMomentRoutes } from "./api/feedMoments.js";
 import { channelRoutes } from "./api/channels.js";
+import { momentRoutes } from "./api/moments.js";
 import { diskRoutes } from "./api/disk.js";
 import { profileRoutes } from "./api/profiles.js";
 import { registerAuthGuard } from "./auth/guard.js";
@@ -268,6 +269,7 @@ export async function buildApp({
   await app.register(museRoutes);
   await app.register(feedMomentRoutes);
   await app.register(channelRoutes);
+  await app.register(momentRoutes);
   await app.register(diskRoutes);
 
   // In the production Docker image the built frontend is copied to ../web-dist

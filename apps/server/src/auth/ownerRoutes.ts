@@ -46,6 +46,9 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/library/cache",
   "POST /api/library/cache/clear",
   "POST /api/scan",
+  // Sync renames files on disk; its plan lists every approved video's name.
+  "GET /api/sync/plan",
+  "POST /api/sync",
   "GET /api/missing",
   // The folder layout on disk, as the scanner found it.
   "GET /api/disk/tree",
@@ -75,7 +78,6 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/stashdb/performers/:stashdbId/follow",
   "GET /api/stashdb/studios",
   "POST /api/studios/:id/stashdb",
-  "PUT /api/disguise",
 
   // Metadata and artwork.
   "PUT /api/media-items/:id/performers",
@@ -247,6 +249,7 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/following/tags",
   "GET /api/following/upcoming",
   "GET /api/best-bits",
+  "GET /api/moments",
   "GET /api/stashdb/releases",
   "GET /api/stashdb/missing",
   "GET /api/stashdb/missing/summary",
@@ -265,6 +268,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
 export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // A decoy has no favourites and no history; an empty reel, not a 404.
   "GET /api/best-bits": { clips: [] },
+  // Channels' Moments view: an empty feed, for the same reason.
+  "GET /api/moments": { moments: [] },
   // A decoy has no history to set quests from, and the channel names would be
   // the owner's categories and follows.
   "GET /api/quests": { week: null, start: null, ends: null, quests: [], fresh: [], weeksCleared: 0 },

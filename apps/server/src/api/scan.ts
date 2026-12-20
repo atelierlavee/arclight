@@ -8,6 +8,17 @@ import { scanJobs } from "../db/schema.js";
 import { isScanRunning, startScan } from "../scanner/pipeline.js";
 import { logActivity } from "../activity/log.js";
 import { artworkPending } from "../scanner/artworkQueue.js";
+import { keepNames, planRenames } from "../library/syncNames.js";
+import { isId } from "./mediaItemQueries.js";
+
+/** Most files one Sync request renames or keeps. */
+const MAX_SYNC_FILES = 20_000;
+
+function fileIds(value: unknown): number[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every(isId)) return null;
+  return [...new Set(value as number[])].slice(0, MAX_SYNC_FILES);
+}
 
 export async function scanRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/scan", async (_request, reply) => {
@@ -29,6 +40,51 @@ export async function scanRoutes(app: FastifyInstance): Promise<void> {
       throw err;
     }
     await logActivity("scan", "Library scan started", { jobId: id });
+    reply.code(202);
+    return { id };
+  });
+
+  /**
+   * What Sync would rename: every approved video whose file name on disk
+   * differs from the one the app gives it, for the review shown before
+   * anything changes. `offline` counts renames waiting for a drive that
+   * isn't plugged in.
+   */
+  app.get("/api/sync/plan", async () => planRenames());
+
+  /**
+   * Sync: keeps the names in `keepIds` as they are, renames `renameIds`, then
+   * scans as POST /api/scan does. Progress is polled through /api/scan/:id.
+   */
+  app.post<{ Body: { renameIds?: number[]; keepIds?: number[] } }>("/api/sync", async (request, reply) => {
+    const body = (request.body ?? {}) as { renameIds?: unknown; keepIds?: unknown };
+    const renameIds = fileIds(body.renameIds);
+    const keepIds = fileIds(body.keepIds);
+    if (renameIds === null || keepIds === null) {
+      reply.code(400);
+      return { error: "renameIds and keepIds must be lists of file ids" };
+    }
+    if (isScanRunning()) {
+      reply.code(409);
+      return { error: "A scan is already running" };
+    }
+
+    await keepNames(keepIds);
+    let id: number;
+    try {
+      id = await startScan({ renameFileIds: renameIds });
+    } catch (err) {
+      if (isScanRunning()) {
+        reply.code(409);
+        return { error: "A scan is already running" };
+      }
+      throw err;
+    }
+    await logActivity("scan", "Library sync started", {
+      jobId: id,
+      renames: renameIds.length,
+      kept: keepIds.length,
+    });
     reply.code(202);
     return { id };
   });

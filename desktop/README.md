@@ -14,6 +14,41 @@ Everything the app keeps is in `~/Library/Application Support/Arc Light/`:
 | `logs/`         | `server.log`, `postgres.log`                          |
 | `settings.json` | library folder, API keys, port, generated secrets     |
 
+## The menu bar
+
+**Click** the menu bar icon (or press ⌃⌥⌘K from any app, which opens it at the search box) for
+a panel:
+
+- **Now playing:** what's playing in the main window, with play/pause, 10 seconds back and
+  on, next in queue, a fire mark and volume. Click the title to bring the window forward.
+- **Search:** performers, studios and videos as you type. Enter searches the library.
+- **Muse of the week**, and your **pinned performers** as a list.
+- **Resume:** your three most recent unfinished videos. **New drops:** this week's unwatched
+  videos from who you follow that you haven't started.
+- **You:** your rank and season level, this week's quests, and for the owner the Inbox count,
+  any scan in progress and a **Scan now** button.
+- Footer: open the app, switch **discreet mode** and **private viewing**, and **Panic**.
+
+Hover or focus a video for its silent preview (not in discreet mode). Right-click one to
+resume it, play it from the start, add it to the queue, save it for later or mark it
+watched. The arrow keys move through everything and Enter picks; Escape closes the panel.
+
+**Right-click** the icon for the settings menu: the panic and search shortcuts, the
+new-drops count beside the icon, notifications about new drops (both off by default), Open
+at Login, network access, the backup folder, and Quit.
+
+**Panic** (⌃⌥⌘H by default, from any app, or from the panel or menu) pauses playback, locks
+Arc Light behind its cover (or signs out when no privacy password or Touch ID is set) and
+hides every window.
+
+**New-drop notifications** say only how many new videos there are, never what or who, and
+never appear under a disguise or while the app is locked.
+
+The panel shows nothing while the app is locked, signed out, picking a profile or showing
+the decoy: only a button to open it. In discreet mode it blurs pictures (and names too when
+the main window does), plays no previews and shows your level without the rank's name.
+Under a disguise the icon is a plain page and the tooltip and menu use the disguise's name.
+
 ## Build the app
 
 On the Mac, from this folder:
@@ -68,8 +103,17 @@ Posters and previews rebuild in the background.
   - starts Postgres (`src/postgres.ts`) on a free port, listening on 127.0.0.1 only
   - starts the server (`src/server.ts`) with Electron's own Node and a fixed environment
   - waits for `/api/health`, then opens the window
+- **The menu bar companion** (`src/companion.ts` and the menu bar section of `src/main.ts`):
+  - The panel is a hidden, non-activating window that loads `/companion`
+    (`apps/web/src/pages/CompanionPage.tsx`) in the main window's session.
+  - The main window reports whether its library is on screen, and its discreet settings
+    (`apps/web/src/lib/desktopShell.ts`). It counts as open only after it says so: a
+    reload, a crash or a lock puts the panel back to showing nothing.
+  - IPC is checked by window and origin: only the main window may report, and only the
+    panel may read the report, open pages or panic.
 - **Quitting** (⌘Q or the menu bar) stops the server and then Postgres. Closing the window
-  only hides it.
+  closes it, as in any Mac app, full screen included; the server, the menu bar and the
+  shortcuts keep running, and the Dock icon or Open brings a new window.
 - **Discreet mode and passkey sign-in** use native Touch ID (`systemPreferences.promptTouchID`):
   - An unsigned app can't use WebAuthn passkeys.
   - The page gets a challenge from the server. The main process asks for a fingerprint and

@@ -15,57 +15,85 @@ import { ToastProvider } from "@/lib/toast";
 import "./index.css";
 import { router } from "./router";
 import { installTabDisguise } from "./lib/disguise";
+import { CompanionPage } from "./pages/CompanionPage";
+import { installDesktopLook } from "./lib/desktopShell";
 
 const queryClient = new QueryClient();
 
-// Shows the profile picker on a 409 profile_required from any request, and a
-// toast on a 403 owner_only — see lib/fetchGuard.ts.
-installFetchGuard(queryClient);
-// Copies pins, searches and recents to the server as they change, so they
-// are backed up — see lib/browserState.ts.
-installBrowserStateSync();
-// Another tab changing the disguise changes this one's too.
-installTabDisguise();
-
 /**
- * Tears down the old service worker.
- *
- * The app used to register one to be installable; that's been removed. But a
- * worker already registered in a browser keeps serving its cached shell long
- * after the code that registered it is gone — which is why a stopped server
- * still "opened" in the browser. This unregisters any such worker and clears
- * its caches so the browser goes straight to the network again.
+ * The Mac app's menu bar panel (pages/CompanionPage.tsx): a page of its own,
+ * without the app around it. None of the installers below either: it must
+ * never put up a profile picker or a sign-in form, only a way to the main
+ * window.
  */
-if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker.getRegistrations().then((registrations) => {
-    for (const registration of registrations) void registration.unregister();
-  });
-  if ("caches" in window) {
-    void caches.keys().then((keys) => {
-      for (const key of keys) void caches.delete(key);
-    });
-  }
+const companion = window.location.pathname === "/companion";
+
+if (companion) {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <ErrorBoundary fallback={(props) => <ErrorFallback {...props} />}>
+        <QueryClientProvider client={queryClient}>
+          <CompanionPage />
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+} else {
+  startApp();
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    {/* The last resort. The router has its own error component, which keeps
-        the shell alive and is what a broken page hits; this one catches what
-        it cannot — a provider or the shell itself failing — and so must not
-        depend on any of them. */}
-    <ErrorBoundary fallback={(props) => <ErrorFallback {...props} />}>
-      <QueryClientProvider client={queryClient}>
-        {/* Outside AuthGate so a failed sign-in can report itself too. */}
-        <ToastProvider>
-          <AuthGate>
-            <AppearanceProvider>
-              <QueueProvider>
-                <RouterProvider router={router} />
-              </QueueProvider>
-            </AppearanceProvider>
-          </AuthGate>
-        </ToastProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+function startApp() {
+  // Shows the profile picker on a 409 profile_required from any request, and a
+  // toast on a 403 owner_only — see lib/fetchGuard.ts.
+  installFetchGuard(queryClient);
+  // Copies pins, searches and recents to the server as they change, so they
+  // are backed up — see lib/browserState.ts.
+  installBrowserStateSync();
+  // Another tab changing the disguise changes this one's too.
+  installTabDisguise();
+  // The Mac app's menu bar icon wears the disguise too (lib/desktopShell.ts).
+  installDesktopLook();
+
+  /**
+   * Tears down the old service worker.
+   *
+   * The app used to register one to be installable; that's been removed. But a
+   * worker already registered in a browser keeps serving its cached shell long
+   * after the code that registered it is gone — which is why a stopped server
+   * still "opened" in the browser. This unregisters any such worker and clears
+   * its caches so the browser goes straight to the network again.
+   */
+  if ("serviceWorker" in navigator) {
+    void navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const registration of registrations) void registration.unregister();
+    });
+    if ("caches" in window) {
+      void caches.keys().then((keys) => {
+        for (const key of keys) void caches.delete(key);
+      });
+    }
+  }
+
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      {/* The last resort. The router has its own error component, which keeps
+          the shell alive and is what a broken page hits; this one catches what
+          it cannot — a provider or the shell itself failing — and so must not
+          depend on any of them. */}
+      <ErrorBoundary fallback={(props) => <ErrorFallback {...props} />}>
+        <QueryClientProvider client={queryClient}>
+          {/* Outside AuthGate so a failed sign-in can report itself too. */}
+          <ToastProvider>
+            <AuthGate>
+              <AppearanceProvider>
+                <QueueProvider>
+                  <RouterProvider router={router} />
+                </QueueProvider>
+              </AppearanceProvider>
+            </AuthGate>
+          </ToastProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+}

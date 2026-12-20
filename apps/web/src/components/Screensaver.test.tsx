@@ -11,7 +11,10 @@ const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 
 const disguise = { id: "none" as string };
-vi.mock("@/lib/disguise", () => ({ useDisguise: () => ({ id: disguise.id, name: "Notes", icon: "" }) }));
+vi.mock("@/lib/disguise", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/disguise")>()),
+  useDisguise: () => ({ id: disguise.id, name: "Focus", icon: "" }),
+}));
 
 const poster = {
   id: 42,
@@ -73,7 +76,7 @@ describe("screensaver", () => {
   });
 
   it("shows only the clock under a disguise, and never opens a video", async () => {
-    disguise.id = "notes";
+    disguise.id = "focus";
     await startAndSettle();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByText("Golden Hour")).not.toBeInTheDocument();

@@ -151,6 +151,17 @@ export function ShortcutList() {
           <Row keys={["Esc"]}>Switch off.</Row>
         </Group>
 
+        <Group title="Swiping through Moments">
+          <Row keys={["↓", "J"]}>
+            Next moment. Scrolling or swiping up does the same; each one moves on by itself when it ends.
+          </Row>
+          <Row keys={["↑", "K"]}>Back to the one before.</Row>
+          <Row keys={["Space"]}>Pause or play.</Row>
+          <Row keys={["Enter"]}>Watch the whole video, from the moment on screen.</Row>
+          <Row keys={["M"]}>Mute or unmute.</Row>
+          <Row keys={["Esc"]}>Leave.</Row>
+        </Group>
+
         <Group title="In the feed">
           <Row keys={["J", "K"]}>Next or previous post.</Row>
           <Row keys={["L"]}>Favourite the post you're on. Double-clicking its video does the same.</Row>

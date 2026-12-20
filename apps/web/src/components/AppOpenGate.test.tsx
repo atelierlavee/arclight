@@ -47,7 +47,7 @@ describe("app-open privacy gate", () => {
     vi.mocked(fetchPasskeys).mockResolvedValue([]);
 
     const first = renderGate();
-    await screen.findByRole("heading", { name: "Unlock Arc Light" });
+    await screen.findByRole("heading", { name: "Unlock Focus" });
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Unlock" }));
@@ -56,7 +56,7 @@ describe("app-open privacy gate", () => {
 
     const second = renderGate();
     expect(await screen.findByText("Private library")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Unlock Arc Light" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Unlock Focus" })).not.toBeInTheDocument();
     second.client.clear();
   });
 
@@ -73,7 +73,7 @@ describe("app-open privacy gate", () => {
     vi.mocked(fetchPasskeys).mockResolvedValue([]);
 
     renderGate();
-    await screen.findByRole("heading", { name: "Unlock Arc Light" });
+    await screen.findByRole("heading", { name: "Unlock Focus" });
   });
 });
 
@@ -87,33 +87,32 @@ describe("panic key and auto-lock", () => {
   }
   const esc = () => fireEvent.keyDown(window, { key: "Escape" });
 
-  it("covers the app on Escape twice, with the server told, until its icon is held down", async () => {
+  it("covers the app on Escape twice, with the server told, until Escape twice again", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notes: null, city: null }) }));
     await unlockedGate();
     esc();
     expect(screen.getByText("Private library")).toBeInTheDocument();
     esc();
-    // The cover app (a notebook, with no disguise chosen), not a lock screen.
-    expect(await screen.findByText("Groceries")).toBeInTheDocument();
+    // The cover app (the focus timer, even with the disguise off), not a lock screen.
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
-    expect(document.title).toBe("Notes");
+    expect(document.title).toBe("Focus");
     expect(lockPrivacy).toHaveBeenCalled();
 
-    // A tap on the icon does nothing; holding it for three seconds reveals.
-    const icon = document.querySelector("header img")!;
-    fireEvent.pointerDown(icon);
-    fireEvent.pointerUp(icon);
+    // A tap on the icon, or one Escape, does nothing; Escape twice reveals.
+    fireEvent.click(document.querySelector("header img")!);
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    fireEvent.pointerDown(icon);
-    act(() => vi.advanceTimersByTime(2900));
+    esc();
+    act(() => vi.advanceTimersByTime(1000));
+    esc();
     expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(200));
+    esc();
     vi.useRealTimers();
-    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
     await screen.findByText("Private library");
-    expect(document.title).toBe("Arc Light");
+    expect(document.title).toBe("Focus");
     vi.unstubAllGlobals();
   });
 
@@ -139,7 +138,7 @@ describe("panic key and auto-lock", () => {
     await act(async () => {
       vi.advanceTimersByTime(40_000);
     });
-    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
   });
 
   it("drops the unlock when a locking screensaver starts, and locks when it is woken", async () => {
@@ -150,7 +149,7 @@ describe("panic key and auto-lock", () => {
     expect(sessionStorage.length).toBe(0);
     expect(lockPrivacy).toHaveBeenCalled();
     act(() => requestLockNow());
-    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
   });
 
   it("ignores the screensaver's lock when there is nothing to lock behind", async () => {

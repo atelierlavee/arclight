@@ -19,8 +19,8 @@ import {
 } from "@/lib/autoLock";
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
+import { onDesktopPanic } from "@/lib/desktopBridge";
 import { DEFAULT_COVER, useDisguise } from "@/lib/disguise";
-import { useProfile } from "@/lib/profile";
 import { CoverApp } from "./cover/CoverApp";
 
 const UNLOCK_KEY = "media-server:app-open-unlocked";
@@ -63,7 +63,6 @@ export function clearAppOpenUnlock(): void {
 export function AppOpenGate({ children }: { children: React.ReactNode }) {
   const [unlocked, setUnlocked] = useState(readUnlocked);
   const [covered, setCovered] = useState(readCovered);
-  const { profile } = useProfile();
   // With a disguise set, the lock screen wears it: its name and icon, no logo.
   const disguise = useDisguise();
   const disguised = disguise.id !== "none";
@@ -104,6 +103,17 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     onPanic: () => lockNow(true),
     onIdle: () => lockNow(false),
   });
+  // The Mac app's panic shortcut and its menu bar Panic button (desktop/
+  // src/main.ts): the same as the panic key, from anywhere. The app hides
+  // its windows itself. Already locked, it still stops playback.
+  const settled = privacy.isSuccess && passkeys.isSuccess;
+  useEffect(() => {
+    if (!settled) return;
+    return onDesktopPanic(() => {
+      if (showing) lockNow(true);
+      else pauseEverything();
+    });
+  }, [settled, showing, lockNow]);
   // The screensaver, set to lock (lib/autoLock.ts): drop the unlock as it
   // starts, so a reload or the server already counts as locked, then put
   // the lock screen up when it is woken. Nothing to do without a password.
@@ -165,16 +175,10 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     return (
       <CoverApp
         disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
-        person={{ name: profile?.name ?? "", color: profile?.color ?? "#71717a" }}
-        onReveal={() => {
+        // Escape twice again: the password lock, never the library.
+        onExit={() => {
           writeCovered(false);
           setCovered(false);
-        }}
-        onSignOut={() => {
-          writeCovered(false);
-          void logout()
-            .catch(() => {})
-            .finally(() => window.location.assign("/"));
         }}
       />
     );

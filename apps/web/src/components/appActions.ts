@@ -6,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAppearance } from "@/lib/appearance";
 import { requestDiscreetOff, toggleFocusMode } from "@/lib/appEvents";
 import { qk } from "@/lib/queryKeys";
-import { followScan, startScan } from "@/lib/scanApi";
+import { followScan } from "@/lib/scanApi";
+import { beginSync } from "@/lib/syncApi";
 import { useToast } from "@/lib/toast";
 
 /**
@@ -24,17 +25,21 @@ export function useAppActions() {
 
     // Reported either way: whatever started it closes as soon as this runs,
     // so a scan that failed to start would otherwise just never happen.
+    //
+    // A Sync: when files need renaming, the shell's review sheet asks first,
+    // the same as the settings button, so this never renames unseen.
     scan() {
-      void startScan()
-        .then(({ id }) => {
-          toast({ title: "Scan started", variant: "info" });
+      void beginSync()
+        .then((started) => {
+          if (!started) return null;
+          toast({ title: "Sync started", variant: "info" });
           void queryClient.invalidateQueries({ queryKey: qk.scanLatest });
-          return followScan(queryClient, id);
+          return followScan(queryClient, started.id);
         })
         .then((job) => {
           if (job?.status === "failed") {
             toast({
-              title: "Scan failed",
+              title: "Sync failed",
               description: job.error ?? undefined,
               variant: "error",
             });
@@ -42,7 +47,7 @@ export function useAppActions() {
         })
         .catch((error: unknown) =>
           toast({
-            title: "Couldn’t start a scan",
+            title: "Couldn’t start a sync",
             description: error instanceof Error ? error.message : undefined,
             variant: "error",
           }),

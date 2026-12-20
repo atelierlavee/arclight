@@ -7,7 +7,7 @@ import { backupAgeDays, isBackupStale } from "@/lib/backupApi";
 import { settingsAnchor } from "@/lib/settingsAnchor";
 import { formatBytes, useLibraryStats } from "@/lib/statsApi";
 import { cn } from "@/lib/utils";
-import { RescanButton } from "./RescanButton";
+import { RescanButton, SyncStatus } from "./RescanButton";
 import { ScanSummary } from "./ScanSummary";
 import { settingsCardClass } from "./SettingsSection";
 
@@ -102,6 +102,7 @@ export function LibraryOverview({ onJump }: { onJump: (target: Jump) => void }) 
             {available.toLocaleString()} of {data.videoTotal.toLocaleString()} videos ·{" "}
             {formatBytes(data.videoBytes)} · last scanned {scanLabel(scannedAt)}
           </p>
+          <SyncStatus className="mt-2" />
         </div>
         <div className="shrink-0">
           <RescanButton />
@@ -163,21 +164,24 @@ function HealthRing({ percent, healthy }: { percent: number; healthy: boolean })
   return (
     <div className="relative size-20 shrink-0" role="img" aria-label={`${percent}% of the library available`}>
       <svg viewBox="0 0 72 72" className="size-full -rotate-90">
-        <circle cx="36" cy="36" r={radius} fill="none" strokeWidth="6" className="stroke-secondary" />
+        <circle cx="36" cy="36" r={radius} fill="none" strokeWidth="4" className="stroke-secondary" />
         <circle
           cx="36"
           cy="36"
           r={radius}
           fill="none"
-          strokeWidth="6"
+          strokeWidth="4"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - percent / 100)}
           className={cn("transition-[stroke-dashoffset] duration-700", healthy ? "stroke-emerald-500" : "stroke-amber-500")}
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-lg font-semibold tabular-nums">
-        {percent}%
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="flex items-baseline text-base font-semibold tabular-nums">
+          {percent}
+          <span className="ml-px text-[0.65rem] font-medium text-muted-foreground">%</span>
+        </span>
       </span>
     </div>
   );

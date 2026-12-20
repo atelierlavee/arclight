@@ -3,19 +3,25 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Lock } from "lucide-react";
 import { fetchPrivacyStatus } from "@/lib/privacyApi";
 import { useOwnPasskeys } from "@/lib/profile";
 import { qk } from "@/lib/queryKeys";
 import {
   IDLE_CHOICES,
-  PANIC_SHORTCUT,
   readAutoLockPrefs,
   saveAutoLockPrefs,
   type AutoLockPrefs,
   type IdleMinutes,
 } from "@/lib/autoLock";
-import { SettingsSection, settingsInputClass } from "./SettingsSection";
+import { SettingRow, SettingsSection, Switch } from "./SettingsSection";
+
+function Keycap({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="rounded-md bg-foreground/10 px-2 py-0.5 font-sans text-xs font-medium text-foreground/80">
+      {children}
+    </kbd>
+  );
+}
 
 /**
  * The panic key and auto-lock. Both lock behind the privacy password or
@@ -34,54 +40,52 @@ export function AppLockSettingsSection() {
   };
 
   return (
-    <SettingsSection
-      title="App lock"
-      description={`Press ${PANIC_SHORTCUT} from any page to hide Arc Light at once: playback stops and the disguise's app takes over the screen (a notebook when the disguise is off). Hold its icon, top left, for three seconds to get to the lock screen. Idle and tab-switch locks go straight to the lock screen.`}
-    >
-      {!guarded && (
-        <p className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-[13px] text-amber-300/90">
-          <Lock className="mt-0.5 size-4 shrink-0" />
-          Set a privacy password or Touch ID (Personal, under Privacy) to lock behind. Until then, {PANIC_SHORTCUT} signs
-          you out instead, and auto-lock is off.
-        </p>
-      )}
+    <SettingsSection title="App lock" description="Hide everything in a hurry, or lock when you walk away.">
+      <SettingRow
+        label="Panic key"
+        hint={
+          guarded
+            ? "Stops playback and shows the Focus timer. Press it again for the lock screen."
+            : "Signs you out until you set a privacy password or Touch ID (Personal › Privacy)."
+        }
+      >
+        <Keycap>Esc</Keycap>
+        <Keycap>Esc</Keycap>
+      </SettingRow>
 
-      <label className="block space-y-1.5">
-        <span className="text-xs font-medium">Lock after no activity</span>
+      <SettingRow htmlFor="lock-idle" label="Lock when idle" hint="A playing video counts as activity.">
         <select
+          id="lock-idle"
           value={prefs.idleMinutes}
           disabled={!guarded}
           onChange={(event) => update({ ...prefs, idleMinutes: Number(event.target.value) as IdleMinutes })}
-          className={`${settingsInputClass} max-w-56`}
+          className="w-44 rounded-md bg-foreground/10 px-3 py-1.5 text-sm outline-none transition-colors hover:bg-foreground/15 focus:ring-1 focus:ring-ring/60 disabled:opacity-40"
         >
           {IDLE_CHOICES.map((minutes) => (
             <option key={minutes} value={minutes}>
-              {minutes === 0 ? "Never" : minutes === 1 ? "1 minute" : `${minutes} minutes`}
+              {minutes === 0 ? "Never" : minutes === 1 ? "After 1 minute" : `After ${minutes} minutes`}
             </option>
           ))}
         </select>
-        <span className="block text-xs text-muted-foreground">A video playing counts as activity.</span>
-      </label>
+      </SettingRow>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <SettingRow htmlFor="lock-hidden" label="Lock when I switch away" hint="To another tab or app.">
+        <Switch
+          id="lock-hidden"
           checked={prefs.lockWhenHidden}
           disabled={!guarded}
-          onChange={(event) => update({ ...prefs, lockWhenHidden: event.target.checked })}
+          onChange={(lockWhenHidden) => update({ ...prefs, lockWhenHidden })}
         />
-        Lock as soon as I switch to another tab or app
-      </label>
+      </SettingRow>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
+      <SettingRow htmlFor="lock-screensaver" label="Lock with the screensaver">
+        <Switch
+          id="lock-screensaver"
           checked={prefs.lockOnScreensaver}
           disabled={!guarded}
-          onChange={(event) => update({ ...prefs, lockOnScreensaver: event.target.checked })}
+          onChange={(lockOnScreensaver) => update({ ...prefs, lockOnScreensaver })}
         />
-        Lock when the screensaver starts
-      </label>
+      </SettingRow>
     </SettingsSection>
   );
 }

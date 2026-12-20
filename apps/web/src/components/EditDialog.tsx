@@ -15,10 +15,17 @@ export function EditDialog({
   title,
   onClose,
   children,
+  fixedHeight = false,
 }: {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
+  /**
+   * The same height whatever is inside, for a form that can run long (the
+   * StashDB sync): the panel doesn't scroll, so the form scrolls its own
+   * middle and keeps its head and its Save in place.
+   */
+  fixedHeight?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -48,10 +55,14 @@ export function EditDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className="max-h-full w-full max-w-lg space-y-4 overflow-y-auto rounded-lg bg-background p-5 text-foreground"
+          className={
+            fixedHeight
+              ? "flex h-[min(44rem,100%)] w-full max-w-lg flex-col gap-4 overflow-hidden rounded-lg bg-background p-5 text-foreground"
+              : "max-h-full w-full max-w-lg space-y-4 overflow-y-auto rounded-lg bg-background p-5 text-foreground"
+          }
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center justify-between gap-3">
             <h2 id={titleId} className="truncate text-sm font-semibold">
               {title}
             </h2>

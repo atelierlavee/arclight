@@ -7,7 +7,7 @@
   "author": "atelierlavee",
   "license": "Apache-2.0",
   "scripts": {
-    "build": "tsc -p tsconfig.json && cp src/*.html dist/ && cp build/icon.png dist/icon.png",
+    "build": "tsc -p tsconfig.json && cp src/*.html dist/ && cp build/icon.png dist/icon.png && cp build/focusDock.png dist/focusDock.png && cp build/trayTemplate*.png dist/",
     "fetch-binaries": "bash scripts/fetch-binaries.sh",
     "stage": "bash scripts/stage-server.sh",
     "dev": "npm run fetch-binaries && npm run build && ARC_LIGHT_DEV=1 electron .",

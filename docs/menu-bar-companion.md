@@ -1,6 +1,17 @@
 # Menu bar companion (Mac app)
 
-Status: **planned, not started.** To be built later, when the owner asks.
+Status: **built (2026-12-19).** What shipped differs from the plan below in a few places:
+
+- **New drops** lists from `GET /api/following/feed?order=added&unwatched=true`, filtered
+  to the summary's window, because `/api/following/summary` returns only a count.
+- **Lock state** comes from the main window, not the panel: it reports open only while its
+  library frame is mounted (`apps/web/src/lib/desktopShell.ts`). No report counts as locked.
+- **The vault section** no longer applies: the vault was removed (`abf1f42`).
+- **The panic shortcut** is chosen from presets in the right-click menu (⌃⌥⌘H, ⌃⌥⌘P,
+  ⌃⌥⌘L or Off), not recorded freely. Panic doesn't mute the system volume; it pauses playback.
+- **The icons** are drawn in code as template images (`desktop/src/companion.ts`).
+
+The user guide is in `desktop/README.md` → The menu bar.
 
 ## Context
 
@@ -28,8 +39,8 @@ menu bar icon.
 
 - **`desktop/src/main.ts`**
   - `buildTray()` builds the tray and its context menu.
-  - `mainWindow` closes to hidden, not quit (`close` handler), and `showMain()`
-    shows it again.
+  - Closing `mainWindow` closes it, as in any Mac app (the app keeps running
+    until Quit), and `showMain()` opens a new one.
   - IPC is already in use (`touch-id`, `setup:*`).
 - **`desktop/src/preload.ts`** exposes `window.arcDesktop` to the page,
   currently only `touchId()`.

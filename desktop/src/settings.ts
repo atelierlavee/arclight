@@ -23,7 +23,25 @@ export type Settings = {
   /** A backup in the backups folder to restore on the next start (first run only). */
   pendingImport?: string;
   windowBounds?: { x: number; y: number; width: number; height: number };
+  /**
+   * The global panic shortcut, as an Electron accelerator, or "" for none.
+   * Works from any app: locks Arc Light and hides it.
+   */
+  panicShortcut: string;
+  /** Show the count of new drops beside the menu bar icon. */
+  showDropCount: boolean;
+  /** A macOS notification when someone you follow gets a new video. */
+  notifyNewDrops: boolean;
+  /** The newest drop already notified (or seen at first), so each is told once. */
+  lastNotifiedDropAt?: string;
+  /** The global shortcut that opens the panel at its search box, or "" for none. */
+  searchShortcut: string;
 };
+
+/** ⌃⌥⌘H. Plain ⌘⇧H is Finder's "Home folder". */
+export const DEFAULT_PANIC_SHORTCUT = "Control+Alt+Command+H";
+/** ⌃⌥⌘K. Not ⌃⌥Space: macOS switches input sources with it. */
+export const DEFAULT_SEARCH_SHORTCUT = "Control+Alt+Command+K";
 
 const secret = () => randomBytes(32).toString("hex");
 
@@ -34,6 +52,10 @@ export function loadSettings(): Settings {
     port: 47300,
     dbPassword: secret(),
     desktopKey: secret(),
+    panicShortcut: DEFAULT_PANIC_SHORTCUT,
+    showDropCount: false,
+    notifyNewDrops: false,
+    searchShortcut: DEFAULT_SEARCH_SHORTCUT,
   };
   if (!existsSync(file)) return defaults;
   return { ...defaults, ...(JSON.parse(readFileSync(file, "utf8")) as Partial<Settings>) };

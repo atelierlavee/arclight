@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "@/lib/toast";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -118,7 +119,7 @@ function renderInbox({ hasMore = false, failTriage = false, stashDb = false, ren
   vi.stubGlobal("fetch", fetchMock);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   clients.push(client);
-  render(<QueryClientProvider client={client}><InboxPage /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ToastProvider><InboxPage /></ToastProvider></QueryClientProvider>);
   return fetchMock;
 }
 
@@ -214,7 +215,7 @@ describe("inbox review workspace", () => {
     await user.click(await screen.findByText(/Ann, Newbie/));
     expect(await screen.findByText("Newbie")).toBeInTheDocument();
     expect(screen.getByLabelText("Ann is already on this video")).toBeDisabled();
-    expect(screen.getByRole("heading", { name: "Cast" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Cast/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Studio" })).toBeInTheDocument();
     expect(screen.getByText("Solo")).toBeInTheDocument();
   });

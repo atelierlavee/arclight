@@ -3,8 +3,10 @@
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { resetDatabase, signIn, signInOtherProfile, testApp } from "../test/harness.js";
+import { resetDatabase, signIn, testApp } from "../test/harness.js";
 import { resetLoginAttempts } from "./auth.js";
+import { db } from "../db/client.js";
+import { appSettings } from "../db/schema.js";
 
 const REAL_PASSWORD = "test-password";
 const DECOY_PASSWORD = "decoy-password";
@@ -35,33 +37,21 @@ async function decoySession(): Promise<string> {
 const status = async (cookie: string | null) => (await call(cookie, "GET", "/api/auth/status")).json();
 
 describe("the disguise", () => {
-  it("is on the status for every device, before sign-in too", async () => {
-    expect(await status(null)).not.toHaveProperty("tab");
-    expect((await call(owner, "PUT", "/api/disguise", { kind: "calculator" })).statusCode).toBe(200);
-    expect((await status(null)).tab).toEqual({ kind: "calculator" });
-    expect((await status(owner)).tab).toEqual({ kind: "calculator" });
+  it("is always on, on the status for every device, before sign-in too", async () => {
+    expect((await status(null)).tab).toEqual({ kind: "focus" });
+    expect((await status(owner)).tab).toEqual({ kind: "focus" });
   });
 
-  it("carries a custom name, and needs one", async () => {
-    expect((await call(owner, "PUT", "/api/disguise", { kind: "custom", customName: "  " })).statusCode).toBe(400);
-    await call(owner, "PUT", "/api/disguise", { kind: "custom", customName: " Budget 2027 " });
-    expect((await status(null)).tab).toEqual({ kind: "custom", name: "Budget 2027" });
+  it("stays on whatever an older build saved, even off", async () => {
+    await db
+      .insert(appSettings)
+      .values({ key: "disguise", value: { kind: "none" } })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: { kind: "none" } } });
+    expect((await status(null)).tab).toEqual({ kind: "focus" });
   });
 
-  it("goes when turned off", async () => {
-    await call(owner, "PUT", "/api/disguise", { kind: "notes" });
-    await call(owner, "PUT", "/api/disguise", { kind: "none" });
-    expect(await status(null)).not.toHaveProperty("tab");
-  });
-
-  it("is the owner's to change", async () => {
-    const { cookie: guest } = await signInOtherProfile("guest");
-    expect((await call(guest, "PUT", "/api/disguise", { kind: "notes" })).statusCode).toBe(403);
-    expect((await call(null, "PUT", "/api/disguise", { kind: "notes" })).statusCode).toBe(401);
-  });
-
-  it("refuses something that isn't a disguise", async () => {
-    expect((await call(owner, "PUT", "/api/disguise", { kind: "netflix" })).statusCode).toBe(400);
+  it("can't be changed any more", async () => {
+    expect((await call(owner, "PUT", "/api/disguise", { kind: "none" })).statusCode).toBe(404);
   });
 });
 

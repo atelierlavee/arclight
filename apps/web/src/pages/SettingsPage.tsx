@@ -40,7 +40,6 @@ import { RewardFinishesSection } from "@/components/RewardFinishesSection";
 import { ThemeSection } from "@/components/ThemeSection";
 import { NightShiftSection } from "@/components/NightShiftSection";
 import { ScreensaverSection } from "@/components/ScreensaverSection";
-import { DisguiseSection } from "@/components/DisguiseSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { HomeOpeningSection } from "@/components/HomeOpeningSection";
 import { cn } from "@/lib/utils";
@@ -72,7 +71,7 @@ const TABS = [
     label: "Disguise",
     icon: VenetianMask,
     group: "you",
-    description: "Hiding what this app is: what the tab and the sign-in screen call it, the panic key, and the decoy password with the working app it opens.",
+    description: "Hiding what this app is: the panic key, auto-lock, and the decoy password with the focus timer it opens.",
   },
   {
     id: "look",
@@ -158,13 +157,6 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     title: "Authenticator app",
     anchor: settingsAnchor("Authenticator app"),
     words: "forgot password reset recover two factor 2fa totp google authy code phone",
-    ownerOnly: true,
-  },
-  {
-    tab: "disguise",
-    title: "Disguise",
-    anchor: settingsAnchor("Disguise"),
-    words: "disguise hide tab title name icon favicon notes calculator fake camouflage stealth privacy decoy panic cover",
     ownerOnly: true,
   },
   {
@@ -578,9 +570,8 @@ function Chapter({
       )}
       {id === "disguise" && (
         <SettingsGroup>
-          {/* In the order you'd set them up: what it's called, how to hide
-              it in a hurry, then what to give someone who makes you open it. */}
-          <DisguiseSection />
+          {/* How to hide it in a hurry, then what to give someone who makes
+              you open it. The disguise itself is always on. */}
           <AppLockSettingsSection />
           {isOwner && <DecoyPasswordSettingsSection />}
         </SettingsGroup>

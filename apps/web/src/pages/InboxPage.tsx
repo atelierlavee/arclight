@@ -22,6 +22,7 @@ import { TagEditor } from "@/components/TagEditor";
 import { thumbnailUrl, framingStyle } from "@/lib/mediaItemApi";
 import { formatDuration } from "@/lib/utils";
 import { qk } from "@/lib/queryKeys";
+import { useToast } from "@/lib/toast";
 import { useIsOwner } from "@/lib/profile";
 import { useAppearance } from "@/lib/appearance";
 import { fetchStashDbStatus } from "@/lib/stashdbApi";
@@ -68,7 +69,13 @@ type InboxResponse = {
 };
 
 /** Videos whose file couldn't be renamed: they stay in the Inbox. */
-type TriageResult = { ok: boolean; count: number; failed: { id: number; error: string }[] };
+type TriageResult = {
+  ok: boolean;
+  count: number;
+  failed: { id: number; error: string }[];
+  /** Approved with the drive unplugged: renamed at the next Sync library. */
+  queued?: number;
+};
 
 async function triageItems(ids: number[], names: Record<number, string> = {}): Promise<TriageResult> {
   const res = await fetch("/api/inbox/triage", {
@@ -338,13 +345,24 @@ function InboxPageContent() {
   const [renameErrors, setRenameErrors] = useState<Record<number, string>>({});
   const [bulkFailures, setBulkFailures] = useState(0);
 
+  const { toast } = useToast();
   const recordFailures = useCallback((result: TriageResult) => {
+    if (result.queued) {
+      toast({
+        title: "Drive not connected",
+        description:
+          result.queued === 1
+            ? "Approved. The file is renamed at the next Sync library."
+            : `${result.queued} approved. Their files are renamed at the next Sync library.`,
+        variant: "info",
+      });
+    }
     setRenameErrors((current) => {
       const next = { ...current };
       for (const failure of result.failed) next[failure.id] = failure.error;
       return next;
     });
-  }, []);
+  }, [toast]);
 
   const triageMutation = useMutation({
     mutationFn: ({ ids, names }: { ids: number[]; names: Record<number, string> }) => triageItems(ids, names),

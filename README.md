@@ -86,7 +86,15 @@ video's details, and you can edit it first. The file stays in its folder, and
 subtitles beside it are renamed with it. This needs the library folder to be
 writable (`LIBRARY_RW_SOURCE` and `LIBRARY_RW_TARGET`). Until it is, Mark done
 reports that the file can't be renamed and the video stays in the Inbox. A
-video with no studio keeps its name. Images in a folder become a photo album, and photos next to a video
+video with no studio keeps its name.
+
+With the drive unplugged, Mark done still approves the video and leaves the
+rename for later. **Sync library** (Settings → Library, or ⇧S) renames every
+approved video whose name on disk no longer matches its details, whether it
+was approved offline, edited since, or approved before renaming existed. It
+lists the renames first, old name over new, and you can keep any of them as
+they are; a kept name, like one typed in the Inbox, stands until that video's
+title, studio, date or cast change. Then it scans as before. Images in a folder become a photo album, and photos next to a video
 become its gallery.
 
 ## Formats

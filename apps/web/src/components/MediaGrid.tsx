@@ -121,6 +121,15 @@ async function fetchMediaItems(
  * point is to be right on the *next* mount. Not persisted — a reload has no
  * scroll position to restore either, so a fresh guess costs nothing.
  */
+/**
+ * The grid's minimum tile width, as a percent of the widest tile: 312px, so a
+ * laptop-width window (about 1,700px, the filter panel beside the grid) fits
+ * four columns. Fixed rather than read from the stored tile size: that slider
+ * is gone from Appearance, so a value saved by an older build would otherwise
+ * give one install three columns and another four at the same width.
+ */
+const GRID_TILE_PERCENT = 60;
+
 const columnsByTileWidth = new Map<number, number>();
 
 function rememberColumns(tileWidth: number, columns: number): void {
@@ -190,7 +199,7 @@ export function MediaGrid({
     loading: boolean;
   }) => React.ReactNode;
 }) {
-  const { tileSizePercent, tileInfo, viewMode, tileShape, density } = useAppearance();
+  const { tileInfo, viewMode, tileShape, density } = useAppearance();
   const isMobile = useIsMobile();
   const setTileShape = useTileShape();
   const isOwner = useIsOwner();
@@ -199,7 +208,7 @@ export function MediaGrid({
   // change the shape of the page without this component knowing what either
   // of them means.
   const layout = cardLayout(
-    tileWidthPx(tileSizePercent),
+    tileWidthPx(GRID_TILE_PERCENT),
     viewMode,
     density,
     tileInfo,

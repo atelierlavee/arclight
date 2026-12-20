@@ -17,6 +17,7 @@ import { SEARCH_SHORTCUT } from "@/lib/appearance";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { Screensaver } from "./Screensaver";
 import { DiscreetUnlockDialog } from "./DiscreetUnlockDialog";
+import { SyncReviewHost } from "./SyncReview";
 import { PrivacyUnlockPrompt } from "./PrivacyUnlockPrompt";
 import { SpotlightSearch, openSpotlight } from "./SpotlightSearch";
 import { AppFooter } from "./AppFooter";
@@ -36,6 +37,7 @@ import { useQuestWatcher } from "@/lib/useQuestWatcher";
 import { RankBadge } from "./RankBadge";
 import { useNightShiftRoot } from "@/lib/nightShift";
 import { useScrollLock } from "@/lib/scrollLock";
+import { useDesktopShell } from "@/lib/desktopShell";
 
 /**
  * The root route's component: the frame every page renders inside.
@@ -139,6 +141,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   useQuestWatcher();
   // After midnight the whole app turns oxblood (lib/nightShift.ts).
   useNightShiftRoot();
+  // The Mac app's menu bar panel: tell it the library is open, and follow
+  // its links (lib/desktopShell.ts).
+  useDesktopShell();
   const [drawerRequested, setDrawerRequested] = useState(false);
   // Derived rather than reset by an effect, so growing past `md` with the
   // drawer open can never leave a stale overlay over the desktop layout.
@@ -475,6 +480,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         <DiscreetUnlockDialog />
         <PrivacyUnlockPrompt />
         <SpotlightSearch />
+        <SyncReviewHost />
       </div>
     </ShellContext.Provider>
   );

@@ -119,3 +119,73 @@ export function SettingsFeedback({ error, saved }: { error: string | null; saved
   }
   return null;
 }
+
+/**
+ * One setting on a line: what it is (and a short hint) on the left, its
+ * control on the right. Rows stack with a hairline between them, so a block
+ * of several reads as a list rather than a form.
+ */
+export function SettingRow({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+  /** The control's id, so clicking the label works it. */
+  htmlFor?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-4 border-b border-border/50 py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={htmlFor} className="block text-sm font-medium">
+          {label}
+        </label>
+        {hint && <p className="mt-0.5 text-[13px] text-muted-foreground">{hint}</p>}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** An on/off switch. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  id,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  /** Its accessible name, when no label points at it. */
+  label?: string;
+  id?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      id={id}
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        checked ? "bg-primary" : "bg-foreground/15",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute left-0.5 top-0.5 size-5 rounded-full shadow-sm transition-transform",
+          checked ? "translate-x-5 bg-primary-foreground" : "bg-white",
+        )}
+      />
+    </button>
+  );
+}

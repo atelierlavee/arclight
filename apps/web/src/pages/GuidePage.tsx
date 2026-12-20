@@ -97,6 +97,7 @@ const SECTIONS: Section[] = [
             ["Artwork", "Each video gets a cover still, a hover preview, and the frame strip the seek bar uses. These are made once and kept, so browsing stays quick."],
             ["Photos", "Images in a folder of their own become a photo album. Photos sitting next to a video become that video's gallery."],
             ["Not yet in the library", <>New videos wait in the <To to="/inbox">Inbox</To>, not the library, until you've checked them. Nothing half-finished shows up while you browse.</>],
+            ["Sync library", "The Sync library button (⇧S) also brings file names on disk in line with the app. Change a video's title, studio, date or cast, even with the drive unplugged, and the next Sync with the drive connected lists every file whose name is out of date, old name over new. Rename them all, or keep any you'd rather leave; a kept name isn't offered again until that video's details change. Then the scan runs as usual."],
           ]}
         />
         <Tip>
@@ -121,8 +122,8 @@ const SECTIONS: Section[] = [
             ["Sync", "Matches the video to its scene on StashDB and brings in the title, release date, description, cover and tags; the performers, with their photos and profiles; the studio, with its network; and the scene's chapters from ThePornDB."],
             ["Check before saving", "The match is shown before anything is written, so a wrong scene can be skipped. You can also fill in or correct any detail by hand."],
             ["Remembered", "Once a video is matched, the match is kept, so syncing it again later to pick up new details is one click."],
-            ["Approve", "Marking a video done renames its file and moves it into the library. Done too early? Move it back to the Inbox from its menu."],
-            ["File names", "Details are never read from file names. The File name field in the Inbox shows the name the file gets when you mark it done, built from the synced details as [Studio] Performers - date - Title; edit it first if you like. The file stays in its folder, and subtitles beside it are renamed with it. A video with no studio keeps its name."],
+            ["Approve", "Marking a video done renames its file and moves it into the library. With the drive unplugged it still moves into the library, and the file is renamed at the next Sync library. Done too early? Move it back to the Inbox from its menu."],
+            ["File names", "Details are never read from file names. The File name field in the Inbox shows the name the file gets when you mark it done, built from the synced details as [Studio] Performers - date - Title; edit it first if you like, and a name you type is kept until the video's details change. The file stays in its folder, and subtitles beside it are renamed with it. A video with no studio keeps its name."],
           ]}
         />
         <Tip>
@@ -243,6 +244,7 @@ const SECTIONS: Section[] = [
             ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
             ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any performer, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],
+            ["Moments", <>Your library as a feed of short stretches, one at a time, full screen: your best bits, chapters, the middle of videos you've never opened and the later parts of ones you gave up on early. Swipe, scroll or press ↓ for the next; Enter watches the whole video from there. What you stay on and what you swipe past re-orders what comes next, for as long as the feed is open; nothing is saved and nothing goes into your history. It's the <strong>Moments</strong> switch at the top of <To to="/channels">Channels</To>.</>],
           ]}
         />
         <Tip>StashDB's catalogues are fetched in the background and refreshed weekly, so Wanted and Releases open instantly.</Tip>
@@ -286,7 +288,7 @@ const SECTIONS: Section[] = [
             ["Panic key", <>Press <Kbd>Esc</Kbd> twice to lock at once.</>],
             ["Discreet mode", <><Kbd>{DISCREET_SHORTCUT}</Kbd> blurs every image and preview instantly. Turning it off again can ask for your password.</>],
             ["Private viewing", "Watch without anything being recorded: no history, no stats, no saved position."],
-            ["Disguise", "Change what the browser tab and the sign-in screen call the app, and its icon, to something harmless."],
+            ["Disguise", "The browser tab, its icon and the sign-in screen always look like Focus, an ordinary focus timer. The decoy password and the panic key open a working timer."],
             ["Decoy", "An optional second password signs in to a working cover app, such as notes or a calculator, instead of your library."],
           ]}
         />

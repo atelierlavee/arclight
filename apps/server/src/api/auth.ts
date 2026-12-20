@@ -15,16 +15,10 @@ import { clearResetCode, consumeResetCode, issueResetCode } from "../auth/resetC
 import { generateTotpSecret, totpUri, verifyTotp } from "../auth/totp.js";
 import { getDisguise } from "../library/disguise.js";
 
-/** The disguise as the status carries it, or nothing at all when there is none. */
-async function tabLook(): Promise<{ tab?: { kind: string; name?: string } }> {
+/** The disguise as the status carries it: always Focus now. */
+async function tabLook(): Promise<{ tab: { kind: string } }> {
   const disguise = await getDisguise();
-  if (disguise.kind === "none") return {};
-  return {
-    tab: {
-      kind: disguise.kind,
-      ...(disguise.kind === "custom" ? { name: disguise.customName } : {}),
-    },
-  };
+  return { tab: { kind: disguise.kind } };
 }
 import {
   autoSelectProfile,

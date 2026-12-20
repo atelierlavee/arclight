@@ -205,9 +205,16 @@ const watchRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {
     autoplay?: boolean;
     resume?: boolean;
+    t?: number;
   } => ({
     autoplay: search.autoplay === true || search.autoplay === "true" || undefined,
     resume: search.resume === true || search.resume === "true" || undefined,
+    // Where to start, in seconds: Moments' "Watch full" opens a video at the
+    // moment it was showing. Only with autoplay; a bad value is dropped.
+    t:
+      search.t != null && Number.isFinite(Number(search.t)) && Number(search.t) > 0
+        ? Math.floor(Number(search.t))
+        : undefined,
   }),
   component: WatchPage,
 });
@@ -226,9 +233,9 @@ const peepRoute = createRoute({
 const channelsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/channels",
-  validateSearch: (search: Record<string, unknown>): { c?: string; view?: "wall" } => ({
+  validateSearch: (search: Record<string, unknown>): { c?: string; view?: "wall" | "moments" } => ({
     c: typeof search.c === "string" && search.c.length <= 100 ? search.c : undefined,
-    view: search.view === "wall" ? "wall" : undefined,
+    view: search.view === "wall" ? "wall" : search.view === "moments" ? "moments" : undefined,
   }),
   component: ChannelsPage,
 });

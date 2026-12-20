@@ -70,6 +70,7 @@ export function invalidateAfterScan(queryClient: QueryClient): void {
     qk.heroItems,
     qk.libraryRoots,
     qk.scanLatest,
+    qk.syncPlan,
     qk.disk.all,
   ]);
 }

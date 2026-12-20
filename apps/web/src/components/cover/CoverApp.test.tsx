@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { disguiseFor, syncDisguise, type DisguiseId } from "@/lib/disguise";
@@ -21,9 +21,9 @@ afterEach(() => {
 
 /** Signed in, on the decoy (`cover`) or not, on an account with this disguise. */
 function renderSignedIn(disguise: DisguiseId, cover: boolean) {
-  const fetchSpy = vi.fn(async (url: string, _init?: RequestInit) => ({
+  const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => ({
     ok: true,
-    json: async () => (url === "/api/cover" ? { notes: null, city: null } : {}),
+    json: async () => ({}),
   }));
   vi.stubGlobal("fetch", fetchSpy);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -49,49 +49,50 @@ function renderSignedIn(disguise: DisguiseId, cover: boolean) {
 }
 
 describe("the decoy's cover app", () => {
-  it("opens the app the disguise claims to be, and never the library", async () => {
-    const { fetchSpy } = renderSignedIn("calculator", true);
-    expect(await screen.findByText("Calculator")).toBeInTheDocument();
+  it("opens the focus timer the disguise claims to be, and never the library", async () => {
+    const { fetchSpy } = renderSignedIn("focus", true);
+    expect(await screen.findByRole("timer")).toHaveTextContent("25:00");
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
-    expect(fetchSpy.mock.calls.map(([url]) => url).filter((url) => url !== "/api/cover")).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("does real arithmetic", async () => {
-    renderSignedIn("calculator", true);
+  it("counts down, pauses, and moves on to a break when skipped", async () => {
+    renderSignedIn("focus", true);
     const user = userEvent.setup();
-    await screen.findByText("Calculator");
-    for (const key of ["1", "2", "×", "3", "="]) await user.click(screen.getByRole("button", { name: key }));
-    expect(screen.getByRole("status")).toHaveTextContent("36");
+    await screen.findByRole("timer");
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pause" }));
+    await user.click(screen.getByRole("button", { name: "Skip to next" }));
+    expect(screen.getByRole("tab", { name: "Break" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
   });
 
-  it("keeps notes typed into it on the server", async () => {
-    const { fetchSpy } = renderSignedIn("notes", true);
+  it("keeps the task in this browser", async () => {
+    renderSignedIn("focus", true);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New note" }));
-    await user.type(screen.getByLabelText("Title"), "Dentist");
-    await waitFor(() => {
-      const put = fetchSpy.mock.calls.find(([url, init]) => url === "/api/cover" && init?.method === "PUT");
-      expect(String(put?.[1]?.body)).toContain("Dentist");
-    });
+    await user.type(await screen.findByLabelText("What are you working on?"), "Quarterly report");
+    expect(JSON.parse(localStorage.getItem("focus-timer")!).task).toBe("Quarterly report");
   });
 
-  it("is a notebook when no disguise is chosen, not an empty library", async () => {
+  it("is the timer too when the disguise is off, not an empty library", async () => {
     renderSignedIn("none", true);
-    expect(await screen.findByText("Groceries")).toBeInTheDocument();
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
   });
 
-  it("signs out to the sign-in screen, still disguised", async () => {
-    renderSignedIn("notes", true);
+  it("has no account menu: Escape twice signs out to the sign-in screen, still disguised", async () => {
+    renderSignedIn("focus", true);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Account" }));
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await screen.findByRole("timer");
+    expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}{Escape}");
     expect(await screen.findByLabelText("Password")).toBeInTheDocument();
-    expect(document.title).toBe("Notes");
+    expect(document.title).toBe("Focus");
   });
 
   it("never shows to a real session", async () => {
-    renderSignedIn("notes", false);
+    renderSignedIn("focus", false);
     expect(await screen.findByText("Private library")).toBeInTheDocument();
   });
 });

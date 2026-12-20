@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, isNull, sql, desc } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
+  mediaFiles,
   mediaItems,
   mediaItemPerformers,
   mediaItemTags,
@@ -19,8 +20,9 @@ import { isId, parsePage } from "./mediaItemQueries.js";
 import { profileId } from "../auth/profileContext.js";
 import { logActivity } from "../activity/log.js";
 import { itemIsFavorite, itemRating } from "../library/profileState.js";
-import { suggestedBaseName } from "../library/fileName.js";
-import { renameMediaFile } from "../library/renameFile.js";
+import { checkBaseName } from "../library/fileName.js";
+import { primaryFile, renameFile } from "../library/renameFile.js";
+import { suggestedNamesFor } from "../library/syncNames.js";
 /** Waiting videos per page of the inbox. */
 const INBOX_PAGE_SIZE = 50;
 
@@ -163,6 +165,9 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
             .innerJoin(tags, eq(tags.id, mediaItemTags.tagId))
             .where(inArray(mediaItemTags.mediaItemId, itemIds));
 
+    // The same suggestion approving and Sync use, cast in a fixed order.
+    const suggestions = await suggestedNamesFor(itemIds);
+
     const enriched = items.map((item) => {
       const cast = itemPerformers
         .filter((p) => p.mediaItemId === item.id)
@@ -171,12 +176,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
       ...item,
       // What approving names the file, without its extension; null when there
       // isn't enough yet (no studio or title) and the name stays as it is.
-      suggestedFileName: suggestedBaseName({
-        studio: item.studioName,
-        performers: cast.map((p) => p.name),
-        date: item.releaseDate,
-        title: item.title,
-      }),
+      suggestedFileName: suggestions.get(item.id) ?? null,
       fileExtension: extensionOf(item.fileName),
       performers: cast,
       tags: itemTags
@@ -217,7 +217,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
     // Anything past the cap is left for the next request rather than
     // rejected; the count says how many were actually handled.
     const batch = [...new Set(ids)].slice(0, MAX_TRIAGE);
-    const { approved, failed } = await renameForApproval(batch, (names ?? {}) as Record<string, string>);
+    const { approved, failed, queued } = await renameForApproval(batch, (names ?? {}) as Record<string, string>);
     const reviewed =
       approved.length === 0
         ? []
@@ -235,7 +235,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
       await logActivity("inbox", `${reviewed.length} inbox items marked done`, { count: reviewed.length });
     }
 
-    return { ok: true, count: approved.length, failed };
+    return { ok: true, count: approved.length, failed, queued };
   });
 
   // The other way: an approved video back into the Inbox, for one that was
@@ -291,7 +291,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
         and(reachableItems(profile), inArray(mediaItems.itemTypeId, videoTypeIds), isNull(mediaItems.triagedAt)),
       );
     // Each to its suggested name; one that can't be renamed stays behind.
-    const { approved, failed } = await renameForApproval(
+    const { approved, failed, queued } = await renameForApproval(
       waiting.map((row) => row.id),
       {},
     );
@@ -308,7 +308,7 @@ export async function inboxRoutes(app: FastifyInstance): Promise<void> {
       await logActivity("inbox", `All ${result.length} inbox items marked done`, { count: result.length });
     }
 
-    return { ok: true, count: result.length, failed };
+    return { ok: true, count: result.length, failed, queued };
   });
 }
 
@@ -327,58 +327,56 @@ function extensionOf(fileName: string | null | undefined): string {
 async function renameForApproval(
   ids: number[],
   names: Record<string, string>,
-): Promise<{ approved: number[]; failed: { id: number; error: string }[] }> {
-  if (ids.length === 0) return { approved: [], failed: [] };
+): Promise<{ approved: number[]; failed: { id: number; error: string }[]; queued: number }> {
+  if (ids.length === 0) return { approved: [], failed: [], queued: 0 };
 
   const videoTypeIds = db
     .select({ id: mediaItemTypes.id })
     .from(mediaItemTypes)
     .where(eq(mediaItemTypes.name, "video"));
   const waiting = await db
-    .select({
-      id: mediaItems.id,
-      title: mediaItems.title,
-      releaseDate: mediaItems.releaseDate,
-      studioName: studios.name,
-    })
+    .select({ id: mediaItems.id })
     .from(mediaItems)
-    .leftJoin(studios, eq(studios.id, mediaItems.studioId))
     .where(and(inArray(mediaItems.id, ids), inArray(mediaItems.itemTypeId, videoTypeIds), isNull(mediaItems.triagedAt)));
-  const cast =
-    waiting.length === 0
-      ? []
-      : await db
-          .select({ mediaItemId: mediaItemPerformers.mediaItemId, name: performers.name })
-          .from(mediaItemPerformers)
-          .innerJoin(performers, eq(performers.id, mediaItemPerformers.performerId))
-          .where(
-            inArray(
-              mediaItemPerformers.mediaItemId,
-              waiting.map((item) => item.id),
-            ),
-          );
+  const suggestions = await suggestedNamesFor(waiting.map((item) => item.id));
 
   const failed: { id: number; error: string }[] = [];
+  // Approved with the drive unplugged: renamed at the next Sync library.
+  let queued = 0;
   // One at a time: renames in one folder are quick, and doing them in turn
   // means two items can't race for the same new name.
   for (const item of waiting) {
-    const wanted =
-      names[String(item.id)] ??
-      suggestedBaseName({
-        studio: item.studioName,
-        performers: cast.filter((c) => c.mediaItemId === item.id).map((c) => c.name),
-        date: item.releaseDate,
-        title: item.title,
-      });
+    const suggestion = suggestions.get(item.id) ?? null;
+    const typed = names[String(item.id)];
+    const wanted = typed ?? suggestion;
     if (wanted === null) continue;
-    const result = await renameMediaFile(item.id, wanted);
+    const file = await primaryFile(item.id);
+    if (!file) continue;
+
+    const result = await renameFile(file, wanted);
     if (result.status === "failed") {
       failed.push({ id: item.id, error: result.error });
-    } else if (result.status === "renamed") {
-      await logActivity("inbox", `File renamed to "${result.to}"`, { from: result.from, to: result.to }, item.id);
+      continue;
     }
+    if (result.status === "renamed") {
+      await logActivity("inbox", `File renamed to "${result.to}"`, { from: result.from, to: result.to }, item.id);
+    } else if (result.status === "queued") {
+      queued += 1;
+      await logActivity("inbox", `Rename to "${result.to}" waits for the drive`, { to: result.to }, item.id);
+    }
+
+    // A typed name that isn't the suggestion is remembered, with the
+    // suggestion it was chosen over, so Sync keeps it until the video's
+    // details change. Otherwise the file follows the suggestion from now on.
+    const checked = typed === undefined ? null : checkBaseName(typed, "");
+    const custom =
+      checked && "name" in checked && checked.name !== suggestion ? checked.name : null;
+    await db
+      .update(mediaFiles)
+      .set({ customName: custom, nameBasis: custom === null ? null : suggestion })
+      .where(eq(mediaFiles.id, file.id));
   }
 
   const failedIds = new Set(failed.map((f) => f.id));
-  return { approved: ids.filter((id) => !failedIds.has(id)), failed };
+  return { approved: ids.filter((id) => !failedIds.has(id)), failed, queued };
 }

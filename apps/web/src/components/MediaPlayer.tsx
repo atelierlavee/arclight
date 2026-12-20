@@ -44,6 +44,7 @@ import { usePlayerControlsVisibility } from "./mediaDetail/usePlayerControlsVisi
 import { usePlayerData } from "./mediaDetail/usePlayerData";
 import { usePlayerKeyboard } from "./mediaDetail/usePlayerKeyboard";
 import { useQueueAdvance } from "./mediaDetail/useQueueAdvance";
+import { useDesktopNowPlaying } from "@/lib/desktopNowPlaying";
 import { useScreenModes } from "./mediaDetail/useScreenModes";
 import { useVideoPlayback, type PlayerMode } from "./mediaDetail/useVideoPlayback";
 import { qk } from "@/lib/queryKeys";
@@ -68,6 +69,8 @@ type MediaPlayerProps = {
   itemId: number;
   autoPlay?: boolean;
   resume?: boolean;
+  /** With autoPlay: start here, in seconds, instead of the start or the resume point. */
+  startAt?: number;
   onClose: () => void;
   mini?: boolean;
   onExpand?: () => void;
@@ -79,6 +82,7 @@ export function MediaPlayer({
   itemId,
   autoPlay = false,
   resume = false,
+  startAt,
   onClose,
   mini = false,
   onExpand,
@@ -179,6 +183,7 @@ export function MediaPlayer({
     revealPlayerControls,
     autoPlay,
     resume,
+    startAt,
     itemId,
     resolveStart: leanBack.resolveStart,
   });
@@ -334,6 +339,17 @@ export function MediaPlayer({
       startPlaying(item ? leanBack.resolveStart(item, position) : position),
   });
   const { queueBeside, nextQueuedItem } = queue;
+  // The Mac app's menu bar panel shows and drives what plays here.
+  useDesktopNowPlaying({
+    item,
+    playing: mode === "playing" && item?.itemType === "video",
+    videoRef,
+    hasNext: Boolean(nextQueuedItem),
+    togglePlay: playback.togglePlay,
+    skip: playback.skip,
+    fire: addFireMark,
+    next: queue.playNextQueued,
+  });
   // The watch page, styled like the home page's opening shot: the video
   // full-bleed at the top, then labelled sections below. Everything but the
   // mini player and cinema.

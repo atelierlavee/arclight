@@ -168,7 +168,7 @@ export function SpotlightSearch() {
       },
       {
         id: "scan",
-        label: "Scan library",
+        label: "Sync library",
         shortcut: "⇧S",
         icon: RefreshCw,
         group: "Actions",
@@ -249,6 +249,7 @@ export function SpotlightSearch() {
           { id: "wanted", label: "Wanted", icon: SearchIcon2, keywords: "missing stashdb scenes don't have collect hunt", link: { to: "/wanted" } },
           { id: "channels", label: "Channels", icon: Tv, keywords: "tv live television channel surf guide hands-free", link: { to: "/channels" } },
           { id: "peep", label: "Peep wall", icon: Tv, keywords: "peep wall grid previews loops keyhole", link: { to: "/channels", search: { view: "wall" } } },
+          { id: "moments", label: "Moments", icon: Tv, keywords: "moments feed swipe clips short scroll tiktok reels", link: { to: "/channels", search: { view: "moments" } } },
           { id: "quests", label: "Weekly quests", icon: Target, keywords: "quests challenges goals week", link: { to: "/sins", hash: "quests" } },
           { id: "sins", label: "Sins", icon: Flame, keywords: "stats statistics numbers wrapped season rank level trials trophies", link: { to: "/sins" } },
           { id: "diary", label: "Diary", icon: NotebookPen, keywords: "diary activity history log", link: { to: "/diary" } },

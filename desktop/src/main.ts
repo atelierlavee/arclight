@@ -5,12 +5,16 @@ import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   nativeImage,
+  Notification,
   shell,
   systemPreferences,
   Tray,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -20,7 +24,24 @@ import path from "node:path";
 import { dataPaths, isDev, useDataFolder } from "./paths";
 import { freePort, startPostgres, type Postgres } from "./postgres";
 import { recentLog, startServer, waitForServer, type RunningServer } from "./server";
-import { loadSettings, saveSettings, type Settings } from "./settings";
+import { DEFAULT_PANIC_SHORTCUT, DEFAULT_SEARCH_SHORTCUT, loadSettings, saveSettings, type Settings } from "./settings";
+import {
+  CLOSED,
+  PANEL_HEIGHT,
+  PANEL_WIDTH,
+  REAL_LOOK,
+  monogramIcon,
+  isAppPath,
+  panelPosition,
+  plainIcon,
+  readCommand,
+  readLook,
+  readNowPlaying,
+  readShellState,
+  type Look,
+  type NowPlaying,
+  type ShellState,
+} from "./companion";
 
 useDataFolder();
 
@@ -35,12 +56,34 @@ let server: RunningServer | null = null;
 let serverPort = 0;
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let trayMenu: Menu | null = null;
+let panel: BrowserWindow | null = null;
+let panelHiddenAt = 0;
+/** What the main window last said it shows; closed until it says otherwise. */
+let shellState: ShellState = CLOSED;
+/** What the main window says is playing; only passed on while it's open. */
+let nowPlaying: NowPlaying | null = null;
+let look: Look = REAL_LOOK;
 let quitting = false;
 
 const log = (line: string) => console.log(line);
 
 /** The address the window shows: Vite in dev, the server otherwise. */
 const pageOrigin = () => (isDev ? DEV_ORIGIN : `http://localhost:${serverPort}`);
+
+/** Whether a URL is one of the library's own pages. */
+function isOwnUrl(url: string): boolean {
+  try {
+    return new URL(url).origin === pageOrigin();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether an IPC message came from the library's own page in `win`. */
+function sentBy(event: IpcMainEvent | IpcMainInvokeEvent, win: BrowserWindow | null): boolean {
+  return Boolean(win) && event.sender === win!.webContents && isOwnUrl(event.senderFrame?.url ?? "about:blank");
+}
 
 // --- first-run setup -------------------------------------------------------
 
@@ -155,7 +198,9 @@ async function restartServer(): Promise<void> {
   await server?.stop();
   server = null;
   await startServices();
+  setShellState(CLOSED);
   mainWindow?.loadURL(pageOrigin());
+  panel?.loadURL(`${pageOrigin()}/companion`);
 }
 
 /** Reports how the first-run import went, then forgets it. */
@@ -237,13 +282,7 @@ function showMain(): void {
 
   // The library's own pages stay in the window; anything else (StashDB,
   // a performer's links) opens in the default browser.
-  const own = (url: string) => {
-    try {
-      return new URL(url).origin === pageOrigin();
-    } catch {
-      return false;
-    }
-  };
+  const own = isOwnUrl;
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (!own(url)) void shell.openExternal(url);
     return { action: own(url) ? "allow" : "deny" };
@@ -255,20 +294,27 @@ function showMain(): void {
     }
   });
 
-  // Closing hides: the library keeps scanning in the menu bar until Quit.
-  mainWindow.on("close", (event) => {
+  // Closing closes, as in any Mac app: the window goes (and its full-screen
+  // Space with it), while the app keeps running in the menu bar and the Dock
+  // until Quit. Clicking the Dock icon or Open in the menu opens a new one.
+  mainWindow.on("close", () => {
     if (mainWindow) {
-      settings.windowBounds = mainWindow.getBounds();
+      settings.windowBounds = mainWindow.getNormalBounds();
       saveSettings(settings);
-    }
-    if (!quitting) {
-      event.preventDefault();
-      mainWindow?.hide();
     }
   });
   mainWindow.on("closed", () => {
     mainWindow = null;
+    setShellState(CLOSED);
   });
+  // A new page (a reload, a sign-out's full navigation) or a crashed one has
+  // said nothing yet: the panel goes back to showing nothing until it reports
+  // in (apps/web src/lib/desktopShell.ts). Not did-start-loading: Chromium
+  // fires that for the app's own in-page navigation too, which wiped the
+  // report the moment you moved between pages. did-navigate is main-frame,
+  // cross-document only.
+  mainWindow.webContents.on("did-navigate", () => setShellState(CLOSED));
+  mainWindow.webContents.on("render-process-gone", () => setShellState(CLOSED));
   void mainWindow.loadURL(pageOrigin());
 }
 
@@ -322,17 +368,350 @@ ipcMain.handle("touch-id", async (event, purpose: unknown, challenge: unknown) =
 
 // --- menu bar --------------------------------------------------------------
 
+/**
+ * The menu bar companion. Left-click drops down the panel (resume, search,
+ * new drops, panic: apps/web src/pages/CompanionPage.tsx); right-click opens
+ * the settings menu. A global shortcut panics from any app.
+ */
+
+/**
+ * The Dock icon follows what's on screen: Arc Light's only while the library
+ * itself is showing (the main window reports it open), the Focus timer's
+ * otherwise, so the cover, the lock and sign-in screens (all dressed as
+ * Focus), and a closed window never put Arc Light's icon in the Dock or the
+ * ⌘Tab switcher. A running app can't change its name or its icon in Finder,
+ * Launchpad or the Dock while it's closed: those come from the bundle.
+ */
+let dockLibrary: boolean | null = null;
+function syncDockIcon(library: boolean): void {
+  if (process.platform !== "darwin" || !app.dock || dockLibrary === library) return;
+  dockLibrary = library;
+  const file = path.join(__dirname, library ? "icon.png" : "focusDock.png");
+  const image = nativeImage.createFromPath(file);
+  if (!image.isEmpty()) app.dock.setIcon(image);
+}
+
+function setShellState(next: ShellState): void {
+  const previous = shellState;
+  shellState = next;
+  syncDockIcon(next.open);
+  panel?.webContents.send("shell:state", shellState);
+  if (!next.open) setNowPlaying(null);
+  updateTrayTitle();
+  maybeNotify(previous, next);
+}
+
+function setNowPlaying(next: NowPlaying | null): void {
+  nowPlaying = shellState.open ? next : null;
+  panel?.webContents.send("shell:now-playing", nowPlaying);
+}
+
+/**
+ * "New in your library" when someone you follow gets a new video. Opt-in,
+ * and it says nothing about what: no titles, names or pictures, since a
+ * notification shows on a locked screen and over whatever else is open.
+ * Never under a disguise, whose point is that the app isn't there. Only
+ * known while the library is open, so a locked app stays silent.
+ */
+function maybeNotify(previous: ShellState, next: ShellState): void {
+  if (!next.open || !next.newestDropAt) return;
+  const last = settings.lastNotifiedDropAt;
+  if (last && Date.parse(next.newestDropAt) <= Date.parse(last)) return;
+  // The first one ever seen is where counting starts, not news.
+  const first = !last;
+  settings.lastNotifiedDropAt = next.newestDropAt;
+  saveSettings(settings);
+  if (first || !previous.open || !settings.notifyNewDrops || look.disguised || !Notification.isSupported()) return;
+  const notification = new Notification({
+    title: "New in your library",
+    body: next.newDrops === 1 ? "1 new video from who you follow." : `${next.newDrops} new videos from who you follow.`,
+    silent: false,
+  });
+  notification.on("click", () => {
+    showMain();
+    if (shellState.open) mainWindow?.webContents.send("companion:navigate", "/feed");
+  });
+  notification.show();
+}
+
+/** The new-drops count beside the icon: opt-in, and never when it's locked or discreet. */
+function updateTrayTitle(): void {
+  if (!tray) return;
+  const show = settings.showDropCount && shellState.open && !shellState.discreet && !look.disguised;
+  tray.setTitle(show && shellState.newDrops > 0 ? String(shellState.newDrops) : "");
+}
+
+ipcMain.on("shell:report", (event, raw: unknown) => {
+  if (!sentBy(event, mainWindow)) return;
+  setShellState(readShellState(raw));
+});
+
+ipcMain.on("shell:look", (event, raw: unknown) => {
+  if (!sentBy(event, mainWindow)) return;
+  const next = readLook(raw);
+  if (next.disguised === look.disguised && next.name === look.name) return;
+  look = next;
+  buildTray();
+});
+
+ipcMain.handle("shell:state", (event) => (sentBy(event, panel) ? shellState : CLOSED));
+
+ipcMain.on("shell:now-playing", (event, raw: unknown) => {
+  if (!sentBy(event, mainWindow)) return;
+  setNowPlaying(readNowPlaying(raw));
+});
+
+ipcMain.handle("shell:now-playing", (event) => (sentBy(event, panel) ? nowPlaying : null));
+
+/**
+ * The panel's buttons that act in the main window: player controls, the
+ * queue, discreet mode, private viewing and a scan. Only to an open library.
+ * Turning discreet mode off asks for the password there, so it comes forward.
+ */
+ipcMain.on("companion:command", (event, raw: unknown) => {
+  if (!sentBy(event, panel) || !shellState.open) return;
+  const command = readCommand(raw);
+  if (!command) return;
+  if (command.type === "discreet" && shellState.discreet) {
+    hidePanel();
+    showMain();
+  }
+  mainWindow?.webContents.send("companion:command", command);
+});
+
+ipcMain.on("companion:show-main", (event) => {
+  if (!sentBy(event, panel)) return;
+  hidePanel();
+  showMain();
+});
+
+ipcMain.on("companion:open", (event, path: unknown) => {
+  if (!sentBy(event, panel) || !isAppPath(path)) return;
+  hidePanel();
+  const created = !mainWindow;
+  showMain();
+  // Only an open library follows it; a locked one just comes forward.
+  if (!created && shellState.open) mainWindow?.webContents.send("companion:navigate", path);
+});
+
+ipcMain.on("companion:panic", (event) => {
+  if (sentBy(event, panel)) panic();
+});
+
+/**
+ * Hides everything at once. The page locks itself (or signs out when there
+ * is no lock), pauses playback and puts up the cover, while the windows go.
+ */
+function panic(): void {
+  mainWindow?.webContents.send("companion:panic");
+  setShellState(CLOSED);
+  hidePanel();
+  mainWindow?.hide();
+  app.hide();
+}
+
+function createPanel(): BrowserWindow {
+  const win = new BrowserWindow({
+    // A non-activating panel: dropping it down doesn't bring the main
+    // window forward with it, as activating the app would.
+    type: "panel",
+    width: PANEL_WIDTH,
+    height: PANEL_HEIGHT,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    backgroundColor: "#0b0b0f",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      sandbox: true,
+      contextIsolation: true,
+    },
+  });
+  win.setAlwaysOnTop(true, "pop-up-menu");
+  // Over full-screen apps and on every Space, like a menu. Without
+  // skipTransformProcessType, Electron briefly turns the whole app into a
+  // menu-bar-only one to do this, and macOS goes on treating it as one: Stage
+  // Manager then left the main window on screen when every other app's moved
+  // to the side. The panel's own collection behaviour is enough on its own.
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  win.on("blur", () => {
+    if (!win.webContents.isDevToolsOpened()) hidePanel();
+  });
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type === "keyDown" && input.key === "Escape") {
+      event.preventDefault();
+      hidePanel();
+    }
+  });
+  // The panel never navigates: its links go to the main window over IPC.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isOwnUrl(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.on("closed", () => {
+    if (panel === win) panel = null;
+  });
+  void win.loadURL(`${pageOrigin()}/companion`);
+  return win;
+}
+
+function hidePanel(): void {
+  if (panel?.isVisible()) {
+    panel.hide();
+    panelHiddenAt = Date.now();
+  }
+}
+
+function togglePanel(): void {
+  if (!tray) return;
+  if (!panel) panel = createPanel();
+  if (panel.isVisible()) {
+    hidePanel();
+    return;
+  }
+  // The click that blurred the panel (and so hid it) is this one: leave it shut.
+  if (Date.now() - panelHiddenAt < 250) return;
+  showPanel();
+}
+
+/** The search shortcut: the panel, from any app, with its search box ready. */
+function openPanelAtSearch(): void {
+  if (!tray) return;
+  if (!panel) panel = createPanel();
+  if (!panel.isVisible()) showPanel();
+  panel.webContents.send("companion:focus-search");
+}
+
+function showPanel(): void {
+  if (!tray || !panel) return;
+  // Ask for a fresh report rather than trusting the last one. Only an
+  // unlocked library answers, so this can show more only when it should.
+  mainWindow?.webContents.send("shell:ping");
+  const { x, y } = panelPosition(tray.getBounds());
+  panel.setPosition(x, y, false);
+  panel.show();
+  panel.focus();
+}
+
+const PANIC_SHORTCUTS: { label: string; accelerator: string }[] = [
+  { label: "⌃⌥⌘H", accelerator: DEFAULT_PANIC_SHORTCUT },
+  { label: "⌃⌥⌘P", accelerator: "Control+Alt+Command+P" },
+  { label: "⌃⌥⌘L", accelerator: "Control+Alt+Command+L" },
+  { label: "Off", accelerator: "" },
+];
+
+const SEARCH_SHORTCUTS: { label: string; accelerator: string }[] = [
+  { label: "⌃⌥⌘K", accelerator: DEFAULT_SEARCH_SHORTCUT },
+  { label: "⌃⌥⌘F", accelerator: "Control+Alt+Command+F" },
+  { label: "⌃⌥⌘S", accelerator: "Control+Alt+Command+S" },
+  { label: "Off", accelerator: "" },
+];
+
+/**
+ * (Re)registers both global shortcuts from settings. Returns which, if
+ * any, macOS refused (another app has it).
+ */
+function registerShortcuts(): { panic: boolean; search: boolean } {
+  globalShortcut.unregisterAll();
+  const register = (accelerator: string, run: () => void) => {
+    if (!accelerator) return true;
+    try {
+      return globalShortcut.register(accelerator, run);
+    } catch {
+      return false;
+    }
+  };
+  return {
+    panic: register(settings.panicShortcut, panic),
+    search: register(settings.searchShortcut, openPanelAtSearch),
+  };
+}
+
+async function chooseShortcut(which: "panic" | "search", accelerator: string): Promise<void> {
+  const key = which === "panic" ? "panicShortcut" : "searchShortcut";
+  const previous = settings[key];
+  settings[key] = accelerator;
+  if (!registerShortcuts()[which]) {
+    settings[key] = previous;
+    registerShortcuts();
+    await dialog.showMessageBox({
+      type: "warning",
+      message: "That shortcut is taken",
+      detail: `Another app is already using it. The ${which} shortcut is unchanged.`,
+    });
+  } else {
+    saveSettings(settings);
+  }
+  buildTray();
+}
+
 function buildTray(): void {
-  const icon = nativeImage
-    .createFromPath(path.join(__dirname, "icon.png"))
-    .resize({ width: 18, height: 18 });
+  // Monochrome so it sits in the menu bar like the others. Under a disguise,
+  // a plain page and the disguise's name.
+  const icon = look.disguised ? plainIcon() : monogramIcon();
   if (!tray) {
     tray = new Tray(icon);
-    tray.setToolTip("Arc Light");
+    tray.on("click", togglePanel);
+    tray.on("right-click", () => {
+      hidePanel();
+      if (trayMenu) tray?.popUpContextMenu(trayMenu);
+    });
+  } else {
+    tray.setImage(icon);
   }
+  tray.setToolTip(look.name);
+  const name = look.name;
   const loginItem = app.getLoginItemSettings().openAtLogin;
+  const current = PANIC_SHORTCUTS.find((s) => s.accelerator === settings.panicShortcut);
+  const currentSearch = SEARCH_SHORTCUTS.find((s) => s.accelerator === settings.searchShortcut);
   const template: MenuItemConstructorOptions[] = [
-    { label: "Open Arc Light", click: showMain },
+    { label: `Open ${name}`, click: showMain },
+    { label: "Panic: Hide Everything", click: panic },
+    { type: "separator" },
+    {
+      label: `Panic Shortcut${current ? ` (${current.label})` : ""}`,
+      submenu: PANIC_SHORTCUTS.map((choice) => ({
+        label: choice.label,
+        type: "radio" as const,
+        checked: choice.accelerator === settings.panicShortcut,
+        click: () => void chooseShortcut("panic", choice.accelerator),
+      })),
+    },
+    {
+      label: `Search Shortcut${currentSearch ? ` (${currentSearch.label})` : ""}`,
+      submenu: SEARCH_SHORTCUTS.map((choice) => ({
+        label: choice.label,
+        type: "radio" as const,
+        checked: choice.accelerator === settings.searchShortcut,
+        click: () => void chooseShortcut("search", choice.accelerator),
+      })),
+    },
+    {
+      label: "Show New Drops Count",
+      type: "checkbox",
+      checked: settings.showDropCount,
+      click: (item) => {
+        settings.showDropCount = item.checked;
+        saveSettings(settings);
+        updateTrayTitle();
+      },
+    },
+    {
+      label: "Notify About New Drops",
+      type: "checkbox",
+      checked: settings.notifyNewDrops,
+      click: (item) => {
+        settings.notifyNewDrops = item.checked;
+        saveSettings(settings);
+      },
+    },
     { type: "separator" },
     {
       label: "Open at Login",
@@ -369,9 +748,12 @@ function buildTray(): void {
     { label: "Show Data Folder", click: () => void shell.openPath(dataPaths().root) },
     { label: "Show Logs", click: () => void shell.openPath(dataPaths().logs) },
     { type: "separator" },
-    { label: "Quit Arc Light", accelerator: "Command+Q", click: () => app.quit() },
+    { label: `Quit ${name}`, accelerator: "Command+Q", click: () => app.quit() },
   ];
-  tray.setContextMenu(Menu.buildFromTemplate(template));
+  // Not setContextMenu: on a Mac that would open the menu on left-click too,
+  // where the panel goes.
+  trayMenu = Menu.buildFromTemplate(template);
+  updateTrayTitle();
 }
 
 // --- lifecycle -------------------------------------------------------------
@@ -383,6 +765,8 @@ app.on("activate", () => {
 // Hidden windows don't quit the app; only Quit does.
 app.on("window-all-closed", () => {});
 
+app.on("will-quit", () => globalShortcut.unregisterAll());
+
 app.on("before-quit", (event) => {
   if (quitting) return;
   quitting = true;
@@ -392,6 +776,8 @@ app.on("before-quit", (event) => {
 });
 
 app.whenReady().then(async () => {
+  // Focus from the start, before the window has said anything.
+  syncDockIcon(false);
   const paths = dataPaths();
   for (const dir of [paths.root, paths.appData, paths.backups, paths.logs]) {
     mkdirSync(dir, { recursive: true });
@@ -419,6 +805,11 @@ app.whenReady().then(async () => {
   }
   loading.destroy();
   buildTray();
+  // Loaded now, hidden, so the first click drops it down at once.
+  panel = createPanel();
+  const registered = registerShortcuts();
+  if (!registered.panic) log(`Panic shortcut ${settings.panicShortcut} is taken by another app.`);
+  if (!registered.search) log(`Search shortcut ${settings.searchShortcut} is taken by another app.`);
   showMain();
   await reportImport();
 });

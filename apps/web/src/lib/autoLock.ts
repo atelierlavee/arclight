@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { pkey } from "./profileStorage";
-import { applyToTab, readDisguise } from "./disguise";
+import { FOCUS, applyToTab, readDisguise } from "./disguise";
 
 /**
  * Locking the app without being asked: the panic key and auto-lock.
@@ -162,17 +162,14 @@ export function useLockTriggers({
   }, [active]);
 }
 
-const NEUTRAL_TITLE = "Notes";
-// A plain grey page: nothing about it says what the tab really is.
-const NEUTRAL_ICON =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="6" y="3" width="20" height="26" rx="3" fill="#9ca3af"/><path d="M10 11h12M10 16h12M10 21h8" stroke="#f3f4f6" stroke-width="2" stroke-linecap="round"/></svg>',
-  );
+// The disguise's own name and icon: a locked tab, or the decoy, says the
+// timer app it opens, whether or not the disguise is switched on.
+const NEUTRAL_TITLE = FOCUS.name;
+const NEUTRAL_ICON = FOCUS.icon;
 
 /**
- * While `on`, the tab is titled "Notes" with a plain icon, or wears the
- * app's disguise if one is set (lib/disguise.ts); both come back after.
+ * While `on`, the tab wears the disguise: "Focus", with its timer icon
+ * (lib/disguise.ts). What it was comes back after.
  */
 export function useNeutralTab(on: boolean): void {
   useEffect(() => {

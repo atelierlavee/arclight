@@ -37,6 +37,7 @@ import {
 import { partialContentHash } from "./hash.js";
 import { walk } from "./walk.js";
 import { logActivity } from "../activity/log.js";
+import { applyRenames } from "../library/syncNames.js";
 
 // Files indexed at once. Low on purpose: on a spinning disk, several files
 // read in parallel measured slower in total than one after another, the head
@@ -69,7 +70,13 @@ export function isScanRunning(): boolean {
   return runningJobId !== null;
 }
 
-export async function startScan(): Promise<number> {
+/**
+ * `renameFileIds`: files to rename to the names the app gives them before the
+ * walk, when the scan is a Sync the owner confirmed (library/syncNames.ts).
+ * Before rather than after, so the walk finds them under their new names and
+ * counts nothing as moved or missing.
+ */
+export async function startScan(options: { renameFileIds?: number[] } = {}): Promise<number> {
   if (runningJobId !== null) {
     throw new Error("A scan is already running");
   }
@@ -91,7 +98,7 @@ export async function startScan(): Promise<number> {
 
   // Fire and forget: the caller polls GET /api/scan/:id for progress.
   // Errors are recorded on the job row itself inside runScan.
-  void runScan(job.id);
+  void runScan(job.id, options.renameFileIds ?? []);
 
   return job.id;
 }
@@ -118,13 +125,21 @@ function outcomeIncrement(outcome: FileOutcome | "failed") {
   }
 }
 
-async function runScan(jobId: number): Promise<void> {
+async function runScan(jobId: number, renameFileIds: number[]): Promise<void> {
   // Declared outside the try so the failure path can wait for them too. If
   // the walk itself threw part-way, files already handed to p-limit keep
   // running; clearing runningJobId under them would let a second scan (or a
   // restore) start while they were still writing.
   const tasks: Promise<void>[] = [];
   try {
+    if (renameFileIds.length > 0) {
+      const { renamed, failed } = await applyRenames(renameFileIds);
+      await db
+        .update(scanJobs)
+        .set({ itemsRenamed: renamed, renamesFailed: failed })
+        .where(eq(scanJobs.id, jobId));
+    }
+
     const typeRows = await db.select().from(mediaItemTypes);
     const itemTypeIdByKind = new Map(typeRows.map((t) => [t.name, t.id]));
 
@@ -207,6 +222,8 @@ async function runScan(jobId: number): Promise<void> {
       missing: finished?.itemsMissing ?? 0,
       skipped: finished?.itemsSkipped ?? 0,
       failed: finished?.itemsFailed ?? 0,
+      renamed: finished?.itemsRenamed ?? 0,
+      renamesFailed: finished?.renamesFailed ?? 0,
     });
     // Posters and previews for whatever the scan found, in the background.
     kickArtworkQueue();

@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { customName, disguiseFor, fromTabLook, readDisguise, saveDisguise, syncDisguise } from "./disguise";
+import { disguiseFor, fromTabLook, readDisguise, syncDisguise } from "./disguise";
 import { useNeutralTab } from "./autoLock";
 
 const icon = () => document.querySelector<HTMLLinkElement>("link[rel='icon']")!;
@@ -18,55 +18,41 @@ beforeEach(() => {
   setVisibility("visible");
 });
 afterEach(() => {
-  syncDisguise(disguiseFor("none"));
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
 describe("disguise", () => {
+  it("is always Focus, even before the server has answered", () => {
+    expect(readDisguise()).toMatchObject({ id: "focus", name: "Focus" });
+  });
+
   it("takes the server's disguise: names the tab, swaps its icon, remembers it for the next load", () => {
-    syncDisguise(fromTabLook({ kind: "calculator" }));
-    expect(document.title).toBe("Calculator");
+    syncDisguise(fromTabLook({ kind: "focus" }));
+    expect(document.title).toBe("Focus");
     expect(icon().getAttribute("href")).toMatch(/^data:image\/svg\+xml,/);
     // Stored as the finished title and icon, for public/disguise.js to read.
-    expect(JSON.parse(localStorage.getItem("arclight:disguise")!)).toMatchObject({ id: "calculator", name: "Calculator" });
+    expect(JSON.parse(localStorage.getItem("arclight:disguise")!)).toMatchObject({ id: "focus", name: "Focus" });
   });
 
-  it("goes back to the real name and forgets it when the server has none", () => {
-    syncDisguise(disguiseFor("notes"));
+  it("stays Focus when an older server or browser says it's off", () => {
     syncDisguise(fromTabLook(undefined));
-    expect(document.title).toBe("Arc Light");
-    expect(icon().getAttribute("href")).toBe("/favicon.svg");
-    expect(localStorage.getItem("arclight:disguise")).toBeNull();
-    expect(readDisguise().id).toBe("none");
+    expect(document.title).toBe("Focus");
+    expect(disguiseFor("none").id).toBe("focus");
+    expect(readDisguise().id).toBe("focus");
   });
 
-  it("saves to the server for the whole account", async () => {
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
-    vi.stubGlobal("fetch", fetchSpy);
-    await saveDisguise(disguiseFor("custom", "Budget 2027"));
-    expect(fetchSpy).toHaveBeenCalledWith("/api/disguise", expect.objectContaining({ method: "PUT" }));
-    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({ kind: "custom", customName: "Budget 2027" });
-    expect(readDisguise().name).toBe("Budget 2027");
-  });
-
-  it("takes any name, trimmed and bounded, falling back when empty", () => {
-    expect(disguiseFor("custom", "  Budget 2027 ").name).toBe("Budget 2027");
-    expect(customName("x".repeat(80))).toHaveLength(40);
-    expect(disguiseFor("custom", "   ").name).toBe("Notes");
+  it("reads any disguise an older build kept as Focus", () => {
+    localStorage.setItem("arclight:disguise", JSON.stringify({ id: "calculator", name: "Calculator", icon: "x" }));
+    syncDisguise(fromTabLook({ kind: "weather" }));
+    expect(readDisguise()).toMatchObject({ id: "focus", name: "Focus" });
   });
 
   it("keeps the disguise on the tab while locked", () => {
-    syncDisguise(fromTabLook({ kind: "weather" }));
+    syncDisguise(fromTabLook({ kind: "focus" }));
     const { unmount } = renderHook(() => useNeutralTab(true));
-    expect(document.title).toBe("Weather");
+    expect(document.title).toBe("Focus");
     unmount();
-    expect(document.title).toBe("Weather");
-  });
-
-  it("locks to a plain 'Notes' tab when there is no disguise", () => {
-    const { unmount } = renderHook(() => useNeutralTab(true));
-    expect(document.title).toBe("Notes");
-    unmount();
-    expect(document.title).toBe("Arc Light");
+    expect(document.title).toBe("Focus");
   });
 });

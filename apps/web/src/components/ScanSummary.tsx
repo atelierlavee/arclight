@@ -15,6 +15,8 @@ type ScanJob = {
   itemsMoved: number;
   itemsMissing: number;
   itemsSkipped: number;
+  itemsRenamed: number;
+  renamesFailed: number;
 };
 
 async function fetchLatestScan(): Promise<{ job: ScanJob | null }> {
@@ -44,6 +46,8 @@ export function ScanSummary() {
   if (!job || job.status !== "completed") return null;
 
   const changes = [
+    { label: "Renamed", value: job.itemsRenamed },
+    { label: "Renames failed", value: job.renamesFailed },
     { label: "New", value: job.itemsNew },
     { label: "Updated", value: job.itemsUpdated },
     { label: "Moved", value: job.itemsMoved },

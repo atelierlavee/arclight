@@ -4,10 +4,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
-export type ChannelsView = "channels" | "wall";
+export type ChannelsView = "channels" | "wall" | "moments";
 
 /**
- * Channels or the wall: two ways of leaning back, one place to find them.
+ * Channels, the wall or moments: three ways of leaning back, one place to find them.
  *
  * Switching replaces the history entry rather than adding one, so Esc and
  * the close buttons still leave the page instead of flipping between views.
@@ -19,6 +19,7 @@ export function ChannelsViewSwitch({ view, className }: { view: ChannelsView; cl
   const options = [
     { key: "channels", label: "Channels" },
     { key: "wall", label: "Wall" },
+    { key: "moments", label: "Moments" },
   ] as const;
   return (
     <div
@@ -34,7 +35,7 @@ export function ChannelsViewSwitch({ view, className }: { view: ChannelsView; cl
           onClick={() =>
             void navigate({
               to: "/channels",
-              search: (prev) => ({ c: prev.c, view: key === "wall" ? "wall" : undefined }),
+              search: (prev) => ({ c: prev.c, view: key === "channels" ? undefined : key }),
               replace: true,
             })
           }

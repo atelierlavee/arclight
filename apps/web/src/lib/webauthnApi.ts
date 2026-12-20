@@ -4,28 +4,12 @@
 import { proofBody, type Proof } from "./profilesApi";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { throwIfNotOk } from "./privacyLock";
-
-/**
- * What the Mac app's preload script puts on the page (apps/desktop). Present
- * only there: it asks macOS for a fingerprint and, on success, signs the
- * server's challenge with a key the page never sees. Resolves null when the
- * prompt was cancelled or no finger matched.
- */
-type DesktopBridge = {
-  touchId(purpose: "register" | "privacy" | "login", challenge: string): Promise<string | null>;
-};
-
-declare global {
-  interface Window {
-    arcDesktop?: DesktopBridge;
-  }
-}
-
-/**
- * The Mac app uses native Touch ID instead of WebAuthn: an unsigned app gets
- * no platform passkeys from macOS (see server api/desktopUnlock.ts).
- */
-const desktop = (): DesktopBridge | undefined => window.arcDesktop;
+// The Mac app's bridge (lib/desktopBridge.ts). Its touchId asks macOS for a
+// fingerprint and, on success, signs the server's challenge with a key the
+// page never sees; null when the prompt was cancelled or no finger matched.
+// The Mac app uses it instead of WebAuthn: an unsigned app gets no platform
+// passkeys from macOS (see server api/desktopUnlock.ts).
+import { desktop } from "./desktopBridge";
 
 /** `profileId` is the profile that registered it; absent on a server without profiles. */
 export type Passkey = { id: string; label: string; profileId?: number | null };

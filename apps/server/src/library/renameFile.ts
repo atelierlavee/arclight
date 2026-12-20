@@ -5,7 +5,7 @@ import { readdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { asc, eq } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { mediaFiles } from "../db/schema.js";
+import { libraryRoots, mediaFiles } from "../db/schema.js";
 import { parseSubtitleName } from "../media/subtitles.js";
 import { checkBaseName } from "./fileName.js";
 
@@ -20,17 +20,24 @@ import { checkBaseName } from "./fileName.js";
  * the file is put back, so the two never disagree about where the file is.
  * A scan running meanwhile is harmless either way: it finds the renamed file
  * by its content hash and records the same new path.
+ *
+ * With the drive unplugged the rename is "queued": nothing is written, and
+ * the next Sync renames the file, as it renames every approved video whose
+ * name on disk differs from the one the app gives it (library/syncNames.ts).
  */
 
 export type RenameResult =
   | { status: "renamed"; from: string; to: string }
   | { status: "unchanged" }
+  | { status: "queued"; to: string }
   | { status: "failed"; error: string; code: "invalid" | "taken" | "readonly" | "missing" | "error" };
 
+export type FileRow = { id: number; path: string; rootId: number | null };
+
 /** The item's first file — the one the Inbox shows — or null when it has none. */
-export async function primaryFile(mediaItemId: number): Promise<{ id: number; path: string } | null> {
+export async function primaryFile(mediaItemId: number): Promise<FileRow | null> {
   const [file] = await db
-    .select({ id: mediaFiles.id, path: mediaFiles.path })
+    .select({ id: mediaFiles.id, path: mediaFiles.path, rootId: mediaFiles.rootId })
     .from(mediaFiles)
     .where(eq(mediaFiles.mediaItemId, mediaItemId))
     .orderBy(asc(mediaFiles.id))
@@ -42,7 +49,33 @@ export async function primaryFile(mediaItemId: number): Promise<{ id: number; pa
 export async function renameMediaFile(mediaItemId: number, baseName: string): Promise<RenameResult> {
   const file = await primaryFile(mediaItemId);
   if (!file) return { status: "unchanged" };
+  return renameFile(file, baseName);
+}
 
+const exists = (p: string) =>
+  stat(p).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Whether a file that can't be found is on a drive that isn't plugged in,
+ * rather than gone. Its folder must be missing as well as its library root:
+ * a folder that is there with the file not in it means the file really went.
+ * A file with no root (its folder was removed from the library) is never
+ * offline, only missing.
+ */
+export async function isOffline(file: FileRow): Promise<boolean> {
+  if (await exists(path.dirname(file.path))) return false;
+  if (file.rootId === null) return false;
+  const [root] = await db
+    .select({ path: libraryRoots.path })
+    .from(libraryRoots)
+    .where(eq(libraryRoots.id, file.rootId));
+  return root !== undefined && !(await exists(root.path));
+}
+
+export async function renameFile(file: FileRow, baseName: string): Promise<RenameResult> {
   const directory = path.dirname(file.path);
   const oldName = path.basename(file.path);
   const extension = path.extname(oldName);
@@ -58,6 +91,7 @@ export async function renameMediaFile(mediaItemId: number, baseName: string): Pr
   try {
     source = await stat(file.path);
   } catch {
+    if (await isOffline(file)) return { status: "queued", to: newName };
     return { status: "failed", error: "The file isn't where the library last saw it", code: "missing" };
   }
 
@@ -80,7 +114,7 @@ export async function renameMediaFile(mediaItemId: number, baseName: string): Pr
   }
 
   try {
-    await db.update(mediaFiles).set({ path: target }).where(eq(mediaFiles.id, file.id));
+    await db.update(mediaFiles).set({ path: target, renameError: null }).where(eq(mediaFiles.id, file.id));
   } catch (err) {
     await rename(target, file.path).catch(() => {});
     throw err;

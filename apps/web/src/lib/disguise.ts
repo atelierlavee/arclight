@@ -4,63 +4,33 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The app's disguise: what the browser tab is called and the icon beside it,
- * what the sign-in and lock screens look like, and which working app the
- * decoy password (and the panic key) opens instead of the library.
+ * The app's disguise: on, the browser tab is called "Focus" with a timer
+ * icon, the sign-in and lock screens look like that app, and the decoy
+ * password (and the panic key) opens a working focus timer instead of the
+ * library.
  *
- * One setting for the account, kept on the server (library/disguise.ts) and
- * read from GET /api/auth/status, which every screen asks for, signed in or
- * not, so it holds on every device. A copy is kept in this browser so
- * public/disguise.js can put it on the tab before the app has loaded, and
- * nothing flashes the real name first.
+ * Always on. It used to be a setting (and before that one disguise per kind
+ * of app); the server still sends it on GET /api/auth/status, and a copy is
+ * kept in this browser for public/disguise.js, but whatever either says, an
+ * older "off" included, this app is Focus.
  */
 
-export type DisguiseId = "none" | "notes" | "photos" | "calculator" | "recipes" | "weather" | "custom";
+export type DisguiseId = "none" | "focus";
 
 const svg = (body: string) =>
   "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${body}</svg>`);
 
-/** Plain, flat icons in the style of an ordinary utility app. */
-export const DISGUISES: { id: Exclude<DisguiseId, "none" | "custom">; name: string; icon: string }[] = [
-  {
-    id: "notes",
-    name: "Notes",
-    icon: svg(
-      '<rect x="6" y="3" width="20" height="26" rx="3" fill="#facc15"/><path d="M10 11h12M10 16h12M10 21h8" stroke="#713f12" stroke-width="2" stroke-linecap="round"/>',
-    ),
-  },
-  {
-    id: "photos",
-    name: "Photos",
-    icon: svg(
-      '<rect x="3" y="6" width="26" height="20" rx="3" fill="#38bdf8"/><circle cx="11" cy="13" r="2.5" fill="#f0f9ff"/><path d="M5 24l7-7 5 5 4-4 6 6z" fill="#0c4a6e"/>',
-    ),
-  },
-  {
-    id: "calculator",
-    name: "Calculator",
-    icon: svg(
-      '<rect x="6" y="3" width="20" height="26" rx="3" fill="#52525b"/><rect x="9" y="6" width="14" height="6" rx="1" fill="#d4d4d8"/><g fill="#f97316"><circle cx="11" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/><circle cx="21" cy="17" r="1.6"/><circle cx="11" cy="23" r="1.6"/><circle cx="16" cy="23" r="1.6"/><circle cx="21" cy="23" r="1.6"/></g>',
-    ),
-  },
-  {
-    id: "recipes",
-    name: "Recipes",
-    icon: svg(
-      '<circle cx="16" cy="17" r="11" fill="#fb923c"/><circle cx="16" cy="17" r="6" fill="#fff7ed"/><path d="M16 3v6" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round"/>',
-    ),
-  },
-  {
-    id: "weather",
-    name: "Weather",
-    icon: svg(
-      '<circle cx="12" cy="12" r="6" fill="#fbbf24"/><path d="M10 26h13a5 5 0 0 0 0-10 7 7 0 0 0-13 2 4 4 0 0 0 0 8z" fill="#e0f2fe"/>',
-    ),
-  },
-];
-
-/** The custom name's icon: a blank document, belonging to nothing in particular. */
-const CUSTOM_ICON = svg('<rect x="7" y="3" width="18" height="26" rx="3" fill="#a1a1aa"/><path d="M11 10h10M11 15h10M11 20h6" stroke="#f4f4f5" stroke-width="2" stroke-linecap="round"/>');
+/**
+ * The one disguise: a focus timer. A plain, flat icon in the style of an
+ * ordinary utility app, a timer face with a session most of the way round.
+ */
+export const FOCUS: { id: "focus"; name: string; icon: string } = {
+  id: "focus",
+  name: "Focus",
+  icon: svg(
+    '<circle cx="16" cy="17" r="12" fill="#fff1f2"/><path d="M16 5a12 12 0 1 1-10.4 18" fill="none" stroke="#f43f5e" stroke-width="3.5" stroke-linecap="round"/><path d="M16 11v6l4 2.5" fill="none" stroke="#881337" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="13" y="1.5" width="6" height="3" rx="1.5" fill="#881337"/>',
+  ),
+};
 
 export const REAL = { name: "Arc Light", icon: "/favicon.svg" };
 
@@ -70,44 +40,31 @@ export type Disguise = { id: DisguiseId; name: string; icon: string };
 const STORAGE_KEY = "arclight:disguise";
 const CHANGE_EVENT = "arclight:disguise-change";
 
-const NONE: Disguise = { id: "none", ...REAL };
+const ON: Disguise = { ...FOCUS };
 
-/** What the decoy and the panic key open when no disguise is chosen: a notebook. */
-export const DEFAULT_COVER: Disguise = { id: "notes", name: DISGUISES[0].name, icon: DISGUISES[0].icon };
+/** What the decoy and the panic key open when the disguise is off: the timer all the same. */
+export const DEFAULT_COVER: Disguise = ON;
 
-/** The custom name, trimmed and bounded; an empty one falls back to "Notes". */
-export function customName(raw: string): string {
-  return raw.trim().slice(0, 40) || "Notes";
-}
-
-export function disguiseFor(id: DisguiseId, custom = ""): Disguise {
-  if (id === "none") return NONE;
-  if (id === "custom") return { id, name: customName(custom), icon: CUSTOM_ICON };
-  const preset = DISGUISES.find((entry) => entry.id === id);
-  return preset ? { id, name: preset.name, icon: preset.icon } : NONE;
+/**
+ * "none" is off; anything else is the timer. An older build had a disguise
+ * per kind of app (Notes, Calculator…) and custom names: any of those, from
+ * the server or this browser's copy, reads as the timer, still disguised.
+ */
+export function disguiseFor(_id?: string): Disguise {
+  return ON;
 }
 
 /** The disguise as GET /api/auth/status carries it. */
-export type TabLook = { kind: DisguiseId; name?: string };
+export type TabLook = { kind: string };
 
-export function fromTabLook(tab: TabLook | undefined): Disguise {
-  return tab ? disguiseFor(tab.kind, tab.name ?? "") : NONE;
+export function fromTabLook(_tab?: TabLook): Disguise {
+  return ON;
 }
 
 let cached: Disguise | null = null;
 
 export function readDisguise(): Disguise {
-  if (cached) return cached;
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<Disguise> | null;
-    cached =
-      parsed && typeof parsed.name === "string" && typeof parsed.icon === "string" && typeof parsed.id === "string"
-        ? { id: parsed.id as DisguiseId, name: parsed.name, icon: parsed.icon }
-        : NONE;
-  } catch {
-    cached = NONE;
-  }
-  return cached;
+  return cached ?? ON;
 }
 
 /**
@@ -126,17 +83,6 @@ export function syncDisguise(next: Disguise): void {
   }
   applyToTab(next);
   if (!same) window.dispatchEvent(new Event(CHANGE_EVENT));
-}
-
-/** Saves a new disguise for the account (owner only), then takes it here at once. */
-export async function saveDisguise(next: Disguise): Promise<void> {
-  const res = await fetch("/api/disguise", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: next.id, customName: next.id === "custom" ? next.name : "" }),
-  });
-  if (!res.ok) throw new Error(`Could not save the disguise: ${res.status}`);
-  syncDisguise(next);
 }
 
 /** Names the tab and sets its icon. */
@@ -169,7 +115,12 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
+/** Calls back whenever the disguise changes, here or in another tab. */
+export function onDisguiseChange(onChange: () => void): () => void {
+  return subscribe(onChange);
+}
+
 /** The current disguise, re-rendering when it changes. */
 export function useDisguise(): Disguise {
-  return useSyncExternalStore(subscribe, readDisguise, () => NONE);
+  return useSyncExternalStore(subscribe, readDisguise, () => ON);
 }

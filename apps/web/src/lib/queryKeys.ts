@@ -101,6 +101,22 @@ export const qk = {
     tags: ["following", "tags"] as const,
     upcoming: ["following", "upcoming"] as const,
   },
+  /**
+   * The Mac app's menu bar panel (pages/CompanionPage.tsx). Its own keys:
+   * it runs in a window of its own and drops all of them when it closes.
+   */
+  companion: {
+    all: ["companion"] as const,
+    muse: ["companion", "muse"] as const,
+    progress: ["companion", "progress"] as const,
+    quests: ["companion", "quests"] as const,
+    inbox: ["companion", "inbox"] as const,
+    scan: ["companion", "scan"] as const,
+    resume: ["companion", "resume"] as const,
+    dropsSummary: ["companion", "drops-summary"] as const,
+    drops: ["companion", "drops"] as const,
+    search: (q: string) => ["companion", "search", q] as const,
+  },
   /** The bell's count of new videos from who this profile follows. */
   followingSummary: ["following-summary"] as const,
   heroItems: ["hero-items"] as const,
@@ -233,6 +249,7 @@ export const qk = {
   missingVideos: ["missing-videos"] as const,
   duplicates: ["duplicates"] as const,
   scanLatest: ["scan-latest"] as const,
+  syncPlan: ["sync-plan"] as const,
   scanJob: (jobId: Id) => ["scan-job", jobId] as const,
   cacheUsage: ["cache-usage"] as const,
   backups: ["backups"] as const,

@@ -8,45 +8,26 @@ import { appSettings } from "../db/schema.js";
 /**
  * The app's disguise, and what its cover app holds.
  *
- * The disguise is what the browser tab calls the app (Notes, Calculator, a
- * name of your own) and what the decoy password opens: a working app of that
- * kind instead of an empty library. It is one setting for the account, so it
- * holds on every device and browser, including one that has never signed in:
- * it travels on GET /api/auth/status, which answers before sign-in.
+ * The disguise is what the browser tab calls the app ("Focus") and what the
+ * decoy password opens: a working focus timer instead of an empty library.
+ * It is always on, on every device and browser, including one that has never
+ * signed in: it travels on GET /api/auth/status, which answers before sign-in.
  *
  * The cover's contents (the notes typed into it, the weather city) are kept
  * here too, so the cover looks the same wherever it is opened, and lived-in.
  */
 
-export const DISGUISE_KINDS = ["none", "notes", "photos", "calculator", "recipes", "weather", "custom"] as const;
-export type DisguiseKind = (typeof DISGUISE_KINDS)[number];
+export type Disguise = { kind: "focus" };
 
-export type Disguise = { kind: DisguiseKind; customName: string };
-
-const DISGUISE_KEY = "disguise";
 const COVER_KEY = "coverData";
-const NONE: Disguise = { kind: "none", customName: "" };
 
-/** Validates a disguise from a request or the database; anything odd falls back. */
-export function cleanDisguise(raw: unknown): Disguise | null {
-  if (!raw || typeof raw !== "object") return null;
-  const value = raw as Record<string, unknown>;
-  if (!DISGUISE_KINDS.includes(value.kind as DisguiseKind)) return null;
-  const customName = typeof value.customName === "string" ? value.customName.trim().slice(0, 40) : "";
-  if (value.kind === "custom" && !customName) return null;
-  return { kind: value.kind as DisguiseKind, customName };
-}
-
+/**
+ * Always Focus. The disguise used to be a setting (on or off, and before
+ * that one per kind of cover app); it is on for everyone now, whatever an
+ * older build saved, so there is nothing to read.
+ */
 export async function getDisguise(): Promise<Disguise> {
-  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, DISGUISE_KEY));
-  return cleanDisguise(row?.value) ?? NONE;
-}
-
-export async function setDisguise(disguise: Disguise): Promise<void> {
-  await db
-    .insert(appSettings)
-    .values({ key: DISGUISE_KEY, value: disguise })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value: disguise, updatedAt: new Date() } });
+  return { kind: "focus" };
 }
 
 export type CoverNote = { id: string; title: string; body: string; updated: number };

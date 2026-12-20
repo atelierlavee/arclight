@@ -9,7 +9,7 @@ const routeApi = getRouteApi("/watch/$itemId");
 
 export function WatchPage() {
   const { itemId } = routeApi.useParams();
-  const { autoplay = false, resume = false } = routeApi.useSearch();
+  const { autoplay = false, resume = false, t } = routeApi.useSearch();
   const id = Number(itemId);
 
   return (
@@ -20,6 +20,7 @@ export function WatchPage() {
         itemId={id}
         autoPlay={autoplay}
         resume={resume}
+        startAt={t}
         onClose={() => window.history.back()}
       />
     </AppShell>

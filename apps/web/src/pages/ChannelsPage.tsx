@@ -6,7 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, LayoutList, Moon, Play, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { Portal } from "@/components/Portal";
 import { ChannelsViewSwitch } from "@/components/channels/ChannelsViewSwitch";
+import { MomentsFeed } from "@/components/channels/MomentsFeed";
 import { PeepWall } from "@/components/channels/PeepWall";
 import { PlayerMedia } from "@/components/mediaDetail/PlayerMedia";
 import { isTypingTarget } from "@/components/mediaDetail/playerUtils";
@@ -74,15 +76,23 @@ type Played = { key: string; fetchedAt: number; ended: number };
  * Nothing is recorded while watching here — no resume point, no history —
  * which is what makes channel-hopping free. Enter is how to watch properly.
  *
- * The page's other view is the peep wall (`view=wall`): the same lean-back
- * job, a dozen silent previews instead of one channel with sound.
+ * The page's other views are the peep wall (`view=wall`): the same lean-back
+ * job, a dozen silent previews instead of one channel with sound; and
+ * moments (`view=moments`): short stretches swiped through one at a time.
  */
 export function ChannelsPage() {
   const { view } = routeApi.useSearch();
   // The set is unmounted, not paused, while the wall is up: nothing plays
   // underneath, and coming back tunes in live again, as switching a TV
   // back on would.
-  return <AppShell>{view === "wall" ? <PeepWall /> : <ChannelSet />}</AppShell>;
+  // Portalled: each view fills the screen, but <main>'s fade-in makes a
+  // stacking context that kept them under the app's header, which then sat
+  // over the top row and took its clicks (see Portal.tsx).
+  return (
+    <AppShell>
+      <Portal>{view === "wall" ? <PeepWall /> : view === "moments" ? <MomentsFeed /> : <ChannelSet />}</Portal>
+    </AppShell>
+  );
 }
 
 /** The set itself: one channel playing, with the OSD, guide and sleep timer. */
