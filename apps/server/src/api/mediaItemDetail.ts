@@ -30,6 +30,7 @@ import { profileId } from "../auth/profileContext.js";
 import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill.js";
 import { itemNote } from "../library/profileState.js";
 import { aiEnabled, EMBED_MODEL } from "../ai/ollama.js";
+import { vectorsReady } from "../ai/vectorStore.js";
 export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id", async (request, reply) => {
     const profile = profileId(request);
@@ -215,7 +216,7 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
   app.get<{ Params: { id: string }; Querystring: { mode?: string } }>("/api/media-items/:id/related", async (request, reply) => {
     const profile = profileId(request);
     const id = Number(request.params.id);
-    const useVectors = request.query.mode !== "rules" && aiEnabled();
+    const useVectors = request.query.mode !== "rules" && aiEnabled() && vectorsReady();
 
     const [item] = await db
       .select()

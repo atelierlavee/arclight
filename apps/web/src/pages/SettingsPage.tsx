@@ -31,6 +31,7 @@ import { DuplicatesSection } from "@/components/DuplicatesSection";
 import { CacheSettingsSection } from "@/components/CacheSettingsSection";
 import { NetworkSettingsSection } from "@/components/NetworkSettingsSection";
 import { PrivacySettingsSection } from "@/components/PrivacySettingsSection";
+import { AskChatsSettingsSection } from "@/components/AskChatsSettingsSection";
 import { AccountSettingsSection, PersonalSummary } from "@/components/AccountSettingsSection";
 import { AuthenticatorSettingsSection } from "@/components/AuthenticatorSettingsSection";
 import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettingsSection";
@@ -564,6 +565,7 @@ function Chapter({
           <PersonalSummary />
           <AccountSettingsSection />
           <PrivacySettingsSection />
+          <AskChatsSettingsSection />
           {isOwner && <AuthenticatorSettingsSection />}
           <ProfilesSettingsSection />
         </SettingsGroup>

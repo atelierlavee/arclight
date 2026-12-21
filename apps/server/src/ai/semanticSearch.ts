@@ -7,6 +7,7 @@ import { mediaItemEmbeddings, mediaItems } from "../db/schema.js";
 import { visibleItems } from "../library/visibility.js";
 import { EMBED_MODEL, embed } from "./ollama.js";
 import { DOCUMENT_PREFIX, sceneTexts } from "./sceneText.js";
+import { vectorsReady } from "./vectorStore.js";
 
 /**
  * Hybrid search: two searches over the same sentences (ai/sceneText.ts),
@@ -74,6 +75,8 @@ export type MeaningHit = {
 };
 
 export async function searchByMeaning(query: string, profile: number): Promise<MeaningHit[]> {
+  // No pgvector, no vectors to search (ai/vectorStore.ts).
+  if (!vectorsReady()) return [];
   const [vector] = await embed([QUERY_PREFIX + query]);
   // pgvector reads a vector from its text form, "[0.1,0.2,…]" — which is
   // exactly what JSON.stringify makes of an array of numbers.

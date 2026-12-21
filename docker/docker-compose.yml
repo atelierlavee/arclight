@@ -42,6 +42,11 @@ services:
       # Turns on the AI features (Ollama running on this Mac). Unset, they
       # stay off and the app behaves exactly as without them.
       OLLAMA_URL: ${OLLAMA_URL:-}
+      # Ask in ⌘K: the chat model (any Ollama model with tool support), whether
+      # it thinks first (off, on, auto), and how long it stays loaded.
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_CHAT_THINK: ${AI_CHAT_THINK:-}
+      AI_KEEP_ALIVE: ${AI_KEEP_ALIVE:-}
     volumes:
       # Kept for compatibility with an existing library: paths already in the
       # database are /media/..., so this must stay pointed where it was.

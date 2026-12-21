@@ -6,7 +6,7 @@ import { createWriteStream, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { bundle, dataPaths, isDev } from "./paths";
-import type { Settings } from "./settings";
+import { DEFAULT_OLLAMA_URL, type Settings } from "./settings";
 
 /** The last lines the server printed, for the error window. */
 const recent: string[] = [];
@@ -80,6 +80,9 @@ export function startServer({ settings, databaseUrl, port, devOrigin }: ServerOp
     DESKTOP_UNLOCK_KEY: settings.desktopKey,
     STASHDB_API_KEY: settings.stashdbApiKey ?? "",
     TPDB_API_KEY: settings.tpdbApiKey ?? "",
+    // Empty keeps the AI features off (server ai/ollama.ts), as before.
+    OLLAMA_URL: settings.localAi ? settings.ollamaUrl || DEFAULT_OLLAMA_URL : "",
+    AI_CHAT_MODEL: settings.aiChatModel ?? "",
   };
   if (settings.pendingImport && settings.mediaFolder) {
     env.IMPORT_BACKUP = settings.pendingImport;

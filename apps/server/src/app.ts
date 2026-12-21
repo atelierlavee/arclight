@@ -7,6 +7,8 @@ import { purgeExpiredSessions } from "./auth/sessions.js";
 import { failInterruptedScans } from "./scanner/pipeline.js";
 import { enableArtworkQueue } from "./scanner/artworkQueue.js";
 import { enableEmbedQueue } from "./ai/embedQueue.js";
+import { ensureVectorStore } from "./ai/vectorStore.js";
+import { startChatPruneSchedule } from "./ai/ask/chats.js";
 import { startScanSchedule } from "./scanner/schedule.js";
 import { startBackupSchedule } from "./backup/schedule.js";
 import { startReleaseSchedule } from "./library/stashdbReleases.js";
@@ -54,6 +56,9 @@ if (interrupted) {
 }
 
 await runMigrations();
+// pgvector's table when this Postgres has it; the vector features stay off
+// when it doesn't, instead of the app failing to start (ai/vectorStore.ts).
+await ensureVectorStore();
 await seed();
 await seedCategories();
 // The Mac app's first start with an existing library: restore it before
@@ -65,6 +70,8 @@ await failInterruptedScans();
 enableArtworkQueue();
 // Vectors for "More like this". Does nothing unless OLLAMA_URL is set.
 enableEmbedQueue();
+// Saved Ask chats past their profile's Keep chats choice.
+startChatPruneSchedule();
 await startScanSchedule();
 startBackupSchedule();
 startReleaseSchedule();

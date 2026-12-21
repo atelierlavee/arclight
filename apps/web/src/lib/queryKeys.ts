@@ -91,6 +91,14 @@ export const qk = {
     row: (collectionId: Id) => ["collection-items", "row", collectionId] as const,
   },
   collections: ["collections"] as const,
+  /** Ask in ⌘K: whether it's offered, this profile's saved chats, and how long they're kept. */
+  ai: {
+    all: ["ai"] as const,
+    status: ["ai", "status"] as const,
+    chats: ["ai", "chats"] as const,
+    chat: (id: Id) => ["ai", "chat", id] as const,
+    settings: ["ai", "settings"] as const,
+  },
   continueWatching: ["continue-watching"] as const,
   /** Following, managed from the feed: who is followed, and who might be. */
   following: {

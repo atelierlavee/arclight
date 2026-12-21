@@ -1037,3 +1037,56 @@ export const mediaItemEmbeddings = pgTable(
     ),
   ],
 );
+/** An action the chatbot suggested, and what became of it. */
+export type AiChatAction = {
+  type: "watchLater" | "addToCollection" | "createSmartCollection" | "queue" | "play" | "follow";
+  /** Everything the client needs to carry it out; checked when it was proposed. */
+  [key: string]: unknown;
+  /** Null until the person confirms or cancels it. */
+  outcome?: "confirmed" | "cancelled" | null;
+};
+
+/**
+ * Ask in ⌘K: one profile's saved conversations with the chatbot (ai/ask/).
+ *
+ * Per profile and never shared. Nothing is saved for the decoy or while
+ * private viewing is on, old threads are pruned after the profile's chosen
+ * time (ai/ask/chats.ts), and backups leave the rows out (backup/create.ts):
+ * the questions are the most explicit text the app holds.
+ */
+export const aiChats = pgTable(
+  "ai_chats",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [index("ai_chats_profile_updated_idx").on(table.profileId, table.updatedAt.desc())],
+);
+
+export const aiChatMessages = pgTable(
+  "ai_chat_messages",
+  {
+    id: serial("id").primaryKey(),
+    chatId: integer("chat_id")
+      .notNull()
+      .references(() => aiChats.id, { onDelete: "cascade" }),
+    role: text("role").$type<"user" | "assistant">().notNull(),
+    text: text("text").notNull(),
+    /**
+     * The videos the answer showed, by id. Only ids: reopening the thread
+     * fetches them again, so they are current and anything since hidden or
+     * deleted simply drops out.
+     */
+    itemIds: jsonb("item_ids").$type<number[]>().notNull().default([]),
+    actions: jsonb("actions").$type<AiChatAction[]>().notNull().default([]),
+    /** A page with the fuller view of the answer, such as /wanted. */
+    link: text("link"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("ai_chat_messages_chat_idx").on(table.chatId, table.id)],
+);

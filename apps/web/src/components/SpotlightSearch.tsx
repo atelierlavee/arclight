@@ -50,6 +50,10 @@ import {
 } from "./searchRows";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { useIsOwner } from "@/lib/profile";
+import { useQuery } from "@tanstack/react-query";
+import { qk } from "@/lib/queryKeys";
+import { EMPTY_THREAD, fetchAiStatus, type AskThread } from "@/lib/aiApi";
+import { AskPanel } from "./AskPanel";
 
 /**
  * Search from anywhere, Spotlight-style.
@@ -109,6 +113,13 @@ export function SpotlightSearch() {
   const [active, setActive] = useState(0);
   const [surprise, setSurprise] = useState(false);
   const [recents, setRecents] = useState<string[]>(readRecentSearches);
+  // Search or Ask. Kept when the palette closes, so ⌘K reopens where it was
+  // left — and so is the Ask thread, so opening a video from an answer and
+  // coming back finds the conversation as it was.
+  const [mode, setMode] = useState<"search" | "ask">("search");
+  const [thread, setThread] = useState<AskThread>(EMPTY_THREAD);
+  // What was typed in Search before switching, carried into the Ask box.
+  const [askDraft, setAskDraft] = useState("");
   const navigate = useNavigate();
   const listRef = useRef<HTMLUListElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -308,6 +319,24 @@ export function SpotlightSearch() {
 
   const { rows, ready } = useSuggestionRows(value);
 
+  // Whether Ask is offered: AI on and the chat model installed. Checked when
+  // the palette opens; with it off the palette is exactly Search, as before.
+  const { data: aiStatus } = useQuery({
+    queryKey: qk.ai.status,
+    queryFn: fetchAiStatus,
+    enabled: open,
+    staleTime: 60_000,
+  });
+  const askOffered = aiStatus?.ask === true;
+  const asking = askOffered && mode === "ask";
+
+  function switchMode(next: "search" | "ask", carry = "") {
+    if (next === "ask" && !askOffered) return;
+    setMode(next);
+    setValue(next === "search" ? carry : "");
+    if (next === "ask" && carry) setAskDraft(carry);
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey)
@@ -337,6 +366,7 @@ export function SpotlightSearch() {
     if (!open) {
       setValue("");
       setActive(0);
+      setAskDraft("");
     }
   }, [open]);
 
@@ -385,6 +415,11 @@ export function SpotlightSearch() {
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Tab" && askOffered && !event.shiftKey) {
+      event.preventDefault();
+      switchMode("ask", value.trim());
+      return;
+    }
     if (event.key === "Escape") {
       // Stopped here so closing this doesn't also close a video behind it.
       event.stopPropagation();
@@ -437,14 +472,79 @@ export function SpotlightSearch() {
           aria-label="Command palette"
           className="w-full max-w-2xl overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
         >
+          {askOffered && (
+            <div
+              role="tablist"
+              aria-label="Search or Ask"
+              className="flex items-center gap-1 border-b border-border px-3 pt-2"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setOpen(false);
+                }
+              }}
+            >
+              {(["search", "ask"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={(tab === "ask") === asking}
+                  onClick={() => switchMode(tab)}
+                  className={cn(
+                    "-mb-px border-b-2 px-3 pb-2 text-sm font-medium transition-colors",
+                    (tab === "ask") === asking
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab === "search" ? "Search" : "Ask"}
+                </button>
+              ))}
+              <kbd className="ml-auto mb-2 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                Tab
+              </kbd>
+            </div>
+          )}
+
+          {asking ? (
+            <div
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setOpen(false);
+                } else if (event.key === "Tab" && !event.shiftKey && (event.target as HTMLElement).tagName === "TEXTAREA") {
+                  event.preventDefault();
+                  switchMode("search");
+                }
+              }}
+            >
+              <AskPanel
+                key={askDraft}
+                thread={thread}
+                setThread={setThread}
+                saving={aiStatus?.saving !== false}
+                initialDraft={askDraft}
+                onClose={() => setOpen(false)}
+              />
+            </div>
+          ) : (
+          <>
           <div className="flex items-center gap-3 border-b border-border px-4">
             <Search className="size-5 shrink-0 text-muted-foreground" />
             <input
               value={value}
               autoFocus
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => {
+                // A leading "?" means a question: straight into Ask with it.
+                if (askOffered && event.target.value.startsWith("?")) {
+                  switchMode("ask", event.target.value.slice(1).trimStart());
+                  return;
+                }
+                setValue(event.target.value);
+              }}
               onKeyDown={onKeyDown}
-              placeholder="Search or run a command…"
+              placeholder={askOffered ? "Search or run a command… (? to ask)" : "Search or run a command…"}
               className="w-full bg-transparent py-4 text-base outline-none placeholder:text-muted-foreground"
             />
             <kbd className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground">
@@ -569,6 +669,8 @@ export function SpotlightSearch() {
                 </li>
               ))}
             </ul>
+          )}
+          </>
           )}
         </div>
       </div>

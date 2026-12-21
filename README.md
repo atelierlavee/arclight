@@ -31,6 +31,13 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   follow (plus their new scenes on StashDB that you don't have yet), Best bits
   (your favourite chapters and most replayed moments, played hands-free), and
   personal stats.
+- **Local AI (optional).** With Ollama running on the same machine, search
+  finds videos by what they're about, not only their words, and **Ask** (Tab
+  in ⌘K) answers questions about your library, your history and StashDB, and
+  offers to do things for you: add to Watch Later, queue, follow, build a
+  collection. Nothing changes until you confirm, and nothing leaves the
+  machine. Chats are saved per profile, never under private viewing, left out
+  of backups, and deleted after 30 days unless you choose otherwise.
 - **Privacy.** Profiles with their own PINs, lock on open with a password or
   Touch ID, and a discreet mode that blurs every image instantly
   (`Ctrl/Cmd + Shift + H`). An optional decoy password signs in to an empty
@@ -65,6 +72,10 @@ start):
 | `BACKUP_DIR` | Where backups are written and restores are read from | `../backups` |
 | `STASHDB_API_KEY` | Turns on StashDB lookups | — |
 | `TPDB_API_KEY` | Turns on chapters from ThePornDB | — |
+| `OLLAMA_URL` | Turns on local AI through Ollama, e.g. `http://host.docker.internal:11434`. In the Mac app, use the menu bar's **Local AI (Ollama)** instead | — |
+| `AI_CHAT_MODEL` | The model behind Ask; any Ollama model with tool support | `qwen3:4b-instruct-2507` |
+| `AI_CHAT_THINK` | Whether Ask's model reasons first: `off`, `on`, or `auto` (only for actions and complex questions) | `off` |
+| `AI_KEEP_ALIVE` | How long the chat model stays loaded after an answer | `2m` |
 | `WEBAUTHN_ORIGIN` | Addresses allowed to use Touch ID and passkeys | `http://localhost:5173,http://localhost:3000` |
 | `LAN_HOST` | This machine's wifi address, used for the phone link | detected by `make up` |
 

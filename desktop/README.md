@@ -1,8 +1,8 @@
 # Arc Light for Mac
 
-Arc Light as one self-contained Mac app (Apple Silicon). It brings its own Postgres 17,
-`pg_dump`/`psql` and ffmpeg/ffprobe, and runs the same server and web app as the Docker
-version. Docker isn't needed.
+Arc Light as one self-contained Mac app (Apple Silicon). It brings its own Postgres 17
+(with pgvector), `pg_dump`/`psql` and ffmpeg/ffprobe, and runs the same server and web app
+as the Docker version. Docker isn't needed.
 
 Everything the app keeps is in `~/Library/Application Support/Arc Light/`:
 
@@ -51,7 +51,8 @@ Under a disguise the icon is a plain page and the tooltip and menu use the disgu
 
 ## Build the app
 
-On the Mac, from this folder:
+On the Mac, from this folder. The first build compiles pgvector, which needs Xcode's
+command-line tools (`xcode-select --install`, once):
 
 ```sh
 npm install
@@ -60,12 +61,29 @@ npm run dist          # → out/Arc Light-<version>-arm64.dmg
 
 `npm run dist` does three things:
 
-1. Downloads Postgres and ffmpeg into `resources/`, once.
+1. Downloads Postgres and ffmpeg into `resources/` and builds pgvector for that Postgres,
+   once. If pgvector can't be built it says so and carries on: the app works, without the
+   AI features that need it.
 2. Builds the web app and the server into `staging/`.
 3. Packages the app and its DMG.
 
 Open the DMG and drag Arc Light to Applications. The app is unsigned, so open it the first
 time with right-click → **Open**.
+
+### Local AI
+
+Search by meaning, More like this by meaning, and Ask in ⌘K run on
+[Ollama](https://ollama.com), on this Mac. To use them:
+
+1. Install Ollama and open it.
+2. Pull the two models:
+   ```sh
+   ollama pull nomic-embed-text
+   ollama pull qwen3:4b-instruct-2507
+   ```
+3. Right-click the menu bar icon and turn on **Local AI (Ollama)**. The server restarts,
+   then gives every video its vector in the background; search by meaning appears once
+   that's done.
 
 Updating means building a new DMG and replacing the app. Your library is in Application
 Support, so it stays, and new database migrations run on the next launch.

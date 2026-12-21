@@ -722,6 +722,18 @@ function buildTray(): void {
       },
     },
     {
+      // Search by meaning, More like this and Ask in ⌘K, through Ollama
+      // running on this Mac. Restarts the server, which reads it at start.
+      label: "Local AI (Ollama)",
+      type: "checkbox",
+      checked: settings.localAi,
+      click: async (item) => {
+        settings.localAi = item.checked;
+        saveSettings(settings);
+        await restartServer().catch(fail);
+      },
+    },
+    {
       label: "Allow Other Devices on the Network",
       type: "checkbox",
       checked: settings.lanAccess,

@@ -215,6 +215,8 @@ const UNGATED_DELETES: Record<string, string> = {
   "/api/media-items/:id/o": "takes back the viewer's own most recent O-count; per profile, the item is untouched",
   "/api/continue-watching":
     "resets resume positions only; play counts and completion are kept (see playback.ts)",
+  "/api/ai/chats/:id": "one of this profile's own Ask chats; nothing in the library is touched",
+  "/api/ai/chats": "all of this profile's own Ask chats; nothing in the library is touched",
   "/api/auth/decoy":
     "owner only (ownerRoutes.ts) and needs the account password; turns the decoy password off, nothing in the library is touched",
   "/api/profiles/:id":

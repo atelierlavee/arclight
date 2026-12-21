@@ -207,6 +207,39 @@ Both are off unless their API key is set, and both run only when the user asks.
   stored on the item (`tpdb_scene_id`, `tpdb_checked_at`), so each video is
   looked up only once.
 
+## Local AI
+
+Off unless `OLLAMA_URL` is set; every model runs in Ollama on the same machine
+(`ai/ollama.ts`), so nothing leaves it.
+
+- **Embeddings** (`ai/embedQueue.ts`, `ai/semanticSearch.ts`): one vector per
+  library video, from `nomic-embed-text`, kept current in the background. They
+  power search by meaning in ⌘K and More like this. They need pgvector in
+  Postgres: migrations 0072–0073 create it only where it's installed, and
+  `ai/vectorStore.ts` checks at boot (creating the table if pgvector arrived
+  later). Without it the app still starts, and every vector feature checks
+  `vectorsReady()` and stays off; Ask keeps working, minus matching by meaning.
+- **Ask** (`ai/ask/`, `api/ai.ts`): a chat in ⌘K beside Search. A question
+  goes to `POST /api/ai/ask`; the agent (`ai/ask/agent.ts`) gives the chat
+  model five tools (`ai/ask/tools.ts`) and runs the ones it asks for, at most
+  four rounds. Two rules hold it together:
+  - **The model only reads.** Tools call the app's own routes in-process
+    (`app.inject`) with the asker's session cookie, so the guard, visibility,
+    profile scoping and owner-only rules apply exactly as for the pages.
+    Names are matched to real performers, tags and studios first
+    (`ai/ask/names.ts`), and counting and sorting happen in the tools.
+  - **Changes are only suggested.** `suggest_action` checks an action and
+    returns it; the web client shows it as a card and, on Confirm, runs it
+    through the same call its own button would.
+  The rows under an answer are videos a tool actually returned, never parsed
+  from the model's text. Chats are saved per profile (`ai_chats`,
+  `ai_chat_messages`), never for the decoy or under private viewing, pruned
+  daily after the profile's Keep chats choice, and left out of backups.
+- **Sized for an 8 GB Mac.** The default chat model is a 4B instruct model,
+  unloaded two minutes after the last answer (`AI_KEEP_ALIVE`), with only the
+  last four turns sent back. Any Ollama model with tool support can replace
+  it through `AI_CHAT_MODEL`, with no code change.
+
 ## Data model
 
 The main tables. The library data is shared. Per-profile tables keep each

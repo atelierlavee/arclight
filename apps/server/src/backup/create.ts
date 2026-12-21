@@ -253,6 +253,11 @@ export async function createBackup(
         // set of working logins for up to a month. Restoring leaves everyone
         // signed out, which is the safe direction to fail in.
         "--exclude-table-data=sessions",
+        // Saved Ask chats: the questions are the most explicit text the app
+        // holds, and old answers are stale anyway. The tables stay; a
+        // restore brings them back empty.
+        "--exclude-table-data=ai_chat_messages",
+        "--exclude-table-data=ai_chats",
         "--file",
         path.join(workDir, "db.sql"),
       ],

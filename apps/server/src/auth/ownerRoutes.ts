@@ -168,6 +168,12 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "PUT /api/media-items/:id/chapters/favorite": "per-profile favourite chapters",
   "PUT /api/cover": "the cover app's notes, which the decoy and the panic key show; holds nothing of the library",
   "DELETE /api/media-items/:id/o": "per-profile O-counter undo",
+  "POST /api/ai/ask": "per profile: asks the chatbot as this profile; saves to this profile's own chats",
+  "PATCH /api/ai/chats/:id": "per profile: renames one of this profile's own chats",
+  "DELETE /api/ai/chats/:id": "per profile: deletes one of this profile's own chats",
+  "DELETE /api/ai/chats": "per profile: deletes all of this profile's own chats",
+  "PUT /api/ai/chats/:id/actions": "per profile: records a confirmed or cancelled suggestion in this profile's own chat",
+  "PUT /api/ai/settings": "per profile: how long this profile's chats are kept",
   "PATCH /api/media-items/:id":
     "mixed: isFavorite/rating are per profile; every metadata field is refused for non-owners in the handler (OWNER_FIELDS)",
 };
@@ -231,6 +237,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/timeline",
   "GET /api/search/suggestions",
   "GET /api/search/meaning",
+  // Answered "no Ask" below: the decoy never reaches the chatbot or any chat.
+  "GET /api/ai/status",
   "GET /api/categories",
   "GET /api/collections",
   "GET /api/performers",
@@ -304,6 +312,8 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // Already empty for the decoy through visibleItems, but answered here so
   // the model is never even asked: what the decoy types goes nowhere.
   "GET /api/search/meaning": { items: [] },
+  // No Ask tab for the decoy; every other /api/ai route is a 404 for it.
+  "GET /api/ai/status": { ask: false, model: null, saving: false },
 };
 
 export const routeKey = (method: string, url: string) => `${method} ${url}`;

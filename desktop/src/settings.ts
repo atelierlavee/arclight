@@ -36,7 +36,19 @@ export type Settings = {
   lastNotifiedDropAt?: string;
   /** The global shortcut that opens the panel at its search box, or "" for none. */
   searchShortcut: string;
+  /**
+   * Local AI through Ollama on this Mac: search by meaning, More like this,
+   * and Ask in ⌘K. Off by default; nothing leaves the Mac either way.
+   */
+  localAi: boolean;
+  /** Where Ollama listens, if not its default. */
+  ollamaUrl?: string;
+  /** The chat model for Ask, if not the server's default (a 4B model sized for 8 GB). */
+  aiChatModel?: string;
 };
+
+/** Ollama's own default address. */
+export const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 
 /** ⌃⌥⌘H. Plain ⌘⇧H is Finder's "Home folder". */
 export const DEFAULT_PANIC_SHORTCUT = "Control+Alt+Command+H";
@@ -56,6 +68,7 @@ export function loadSettings(): Settings {
     showDropCount: false,
     notifyNewDrops: false,
     searchShortcut: DEFAULT_SEARCH_SHORTCUT,
+    localAi: false,
   };
   if (!existsSync(file)) return defaults;
   return { ...defaults, ...(JSON.parse(readFileSync(file, "utf8")) as Partial<Settings>) };

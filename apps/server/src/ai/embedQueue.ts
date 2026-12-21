@@ -6,6 +6,7 @@ import { db } from "../db/client.js";
 import { mediaItemEmbeddings } from "../db/schema.js";
 import { aiEnabled, EMBED_MODEL, embed } from "./ollama.js";
 import { embeddableVideoIds, hashText, sceneTexts } from "./sceneText.js";
+import { vectorsReady } from "./vectorStore.js";
 
 /**
  * Keeps every library video's vector in step with what the library knows
@@ -44,6 +45,8 @@ export function enableEmbedQueue(): void {
     console.info("ai: OLLAMA_URL is not set; embeddings are off");
     return;
   }
+  // ensureVectorStore() already said why.
+  if (!vectorsReady()) return;
   enabled = true;
   kickEmbedQueue();
   setInterval(kickEmbedQueue, SAFETY_INTERVAL_MS).unref();
