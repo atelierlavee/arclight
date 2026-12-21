@@ -6,6 +6,7 @@ import { type FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
   mediaFiles,
+  mediaItemEmbeddings,
   mediaItemPerformers,
   mediaItemTags,
   mediaItemTypes,
@@ -28,6 +29,7 @@ import {
 import { profileId } from "../auth/profileContext.js";
 import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill.js";
 import { itemNote } from "../library/profileState.js";
+import { aiEnabled, EMBED_MODEL } from "../ai/ollama.js";
 export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id", async (request, reply) => {
     const profile = profileId(request);
@@ -192,8 +194,15 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
     };
   });
 
-  // "More like this": no external metadata to compare against, so relatedness
-  // is whatever the library already knows, in descending order of how much it
+  // "More like this".
+  //
+  // With AI on and a vector stored for this video (ai/embedQueue.ts), the
+  // nearest videos by meaning: everything known about each video — title,
+  // studio, cast, tags, chapters, description — weighed at once, so a scene
+  // with the same story or style ranks high even with no tag in common.
+  //
+  // Otherwise, or with ?mode=rules (to compare the two), relatedness is
+  // whatever the library already knows, in descending order of how much it
   // actually means:
   //
   //   1. the same performer — this library is organised by performer, so it's
@@ -203,9 +212,10 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
   //   3. folder siblings, which is nearly arbitrary but beats an empty row.
   //
   // Each tier only runs when the one before it returned nothing.
-  app.get<{ Params: { id: string } }>("/api/media-items/:id/related", async (request, reply) => {
+  app.get<{ Params: { id: string }; Querystring: { mode?: string } }>("/api/media-items/:id/related", async (request, reply) => {
     const profile = profileId(request);
     const id = Number(request.params.id);
+    const useVectors = request.query.mode !== "rules" && aiEnabled();
 
     const [item] = await db
       .select()
@@ -238,7 +248,39 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
 
     let rows: Awaited<ReturnType<typeof baseQuery.where>> = [];
 
-    if (ownPerformerIds.length > 0) {
+    // Only vectors from the current model: during a model change, old and new
+    // vectors live on different "maps" and comparing them means nothing.
+    const [ownVector] = useVectors
+      ? await db
+          .select({ id: mediaItemEmbeddings.mediaItemId })
+          .from(mediaItemEmbeddings)
+          .where(and(eq(mediaItemEmbeddings.mediaItemId, id), eq(mediaItemEmbeddings.model, EMBED_MODEL)))
+      : [];
+
+    if (ownVector) {
+      // A query of its own rather than baseQuery: drizzle's builders change in
+      // place, and the embeddings join must not leak into the tiers below.
+      // `<=>` is cosine distance, 0 for the same meaning; nearest first.
+      rows = await db
+        .select(itemColumnsFor(profile))
+        .from(mediaItems)
+        .innerJoin(mediaItemTypes, eq(mediaItems.itemTypeId, mediaItemTypes.id))
+        .leftJoin(studios, eq(studios.id, mediaItems.studioId))
+        .innerJoin(mediaItemEmbeddings, eq(mediaItemEmbeddings.mediaItemId, mediaItems.id))
+        .where(
+          and(
+            ne(mediaItems.id, id),
+            eq(mediaItemEmbeddings.model, EMBED_MODEL),
+            visibleItems(profile)
+          )
+        )
+        .orderBy(
+          sql`${mediaItemEmbeddings.embedding} <=> (select e.embedding from media_item_embeddings e where e.media_item_id = ${id})`
+        )
+        .limit(RELATED_LIMIT);
+    }
+
+    if (rows.length === 0 && ownPerformerIds.length > 0) {
       // selectDistinct matters: a video sharing two performers with this one
       // would otherwise come back twice and use up two of the eight slots.
       const samePerformerIds = db

@@ -42,7 +42,6 @@ import { SurpriseMe } from "./SurpriseMe";
 import { useAppActions } from "./appActions";
 import { readRecentSearches, recordRecentSearch } from "@/lib/recentSearches";
 import {
-  GROUP_LABEL,
   ItemRowContent,
   PerformerRowContent,
   rowTarget,
@@ -86,6 +85,23 @@ type CommandItem = {
   icon: LucideIcon;
   run: () => void;
 };
+
+/** A row that shows a video (found by name or by meaning). */
+function isVideoRow(row: Row): boolean {
+  return row.kind === "item" || row.kind === "meaning";
+}
+
+/**
+ * The heading a row sits under. Videos found by name and by meaning share
+ * one: to the person searching they are simply videos. The plain-text
+ * "Search for …" row closes the list without a heading.
+ */
+function sectionOf(row: Row): string | null {
+  if (row.kind === "performer") return "Performers";
+  if (row.kind === "studio") return "Studios";
+  if (isVideoRow(row)) return "Videos";
+  return null;
+}
 
 export function SpotlightSearch() {
   const [open, setOpen] = useState(false);
@@ -353,6 +369,12 @@ export function SpotlightSearch() {
     // Recorded on the way out rather than as you type, so the list holds
     // searches you ran and not every prefix on the way to one.
     setRecents(recordRecentSearch(value));
+    // Found by meaning, not by name: searching its title would lose the very
+    // match that surfaced it, so it opens the video itself.
+    if (row.kind === "meaning") {
+      void navigate({ to: "/watch/$itemId", params: { itemId: String(row.item.id) }, search: {} });
+      return;
+    }
     void navigate({ to: "/browse", search: rowTarget(row) });
   }
 
@@ -486,7 +508,32 @@ export function SpotlightSearch() {
                 </li>
               ))}
               {entries.map((row, index) => (
-                <li key={`${row.kind}-${row.label}-${index}`}>
+                <li
+                  key={`${row.kind}-${row.label}-${index}`}
+                  // A line in the accent colour between one video and the
+                  // next, fading out at both ends, so rows with a
+                  // description and tags don't run together.
+                  className={cn(
+                    isVideoRow(row) &&
+                      index > 0 &&
+                      isVideoRow(entries[index - 1]) &&
+                      "relative mt-1 pt-1 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-primary/80 before:to-transparent",
+                  )}
+                >
+                  {/* The heading lives inside its section's first row rather
+                      than in a row of its own: the list's children are matched to
+                      the highlighted index, which a heading row would shift. */}
+                  {sectionOf(row) &&
+                    (index === 0 || sectionOf(entries[index - 1]) !== sectionOf(row)) && (
+                      <div
+                        className={cn(
+                          "px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70",
+                          index > 0 && "pt-3",
+                        )}
+                      >
+                        {sectionOf(row)}
+                      </div>
+                    )}
                   <button
                     type="button"
                     onClick={() => choose(row)}
@@ -505,7 +552,9 @@ export function SpotlightSearch() {
                     {row.kind === "performer" && (
                       <PerformerRowContent performer={row.performer} />
                     )}
-                    {row.kind === "item" && <ItemRowContent item={row.item} />}
+                    {(row.kind === "item" || row.kind === "meaning") && (
+                      <ItemRowContent item={row.item} />
+                    )}
                     {row.kind === "studio" && (
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {row.label}
@@ -514,11 +563,6 @@ export function SpotlightSearch() {
                     {row.kind === "query" && (
                       <span className="min-w-0 flex-1 truncate text-muted-foreground">
                         Search for “{row.label}”
-                      </span>
-                    )}
-                    {row.kind !== "query" && (
-                      <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground/60">
-                        {GROUP_LABEL[row.kind]}
                       </span>
                     )}
                   </button>

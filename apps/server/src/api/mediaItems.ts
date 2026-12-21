@@ -32,6 +32,7 @@ import { itemFromFollowed } from "../library/following.js";
 import {
   escapeLike,
   fetchPerformersByItemIds,
+  fetchSearchRowDetails,
   fetchRelated,
   itemColumnsFor,
   orderFor,
@@ -510,9 +511,19 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
       })
       .from(performers)
       .leftJoin(mediaItemPerformers, eq(mediaItemPerformers.performerId, performers.id))
+      // Videos only, as on the performers page: photos count toward neither the
+      // number shown nor the frame their portrait falls back to — an album of
+      // a few thousand stills otherwise reported as thousands of "videos".
       .leftJoin(
         mediaItems,
-        and(eq(mediaItems.id, mediaItemPerformers.mediaItemId), visibleItems(profile))
+        and(
+          eq(mediaItems.id, mediaItemPerformers.mediaItemId),
+          visibleItems(profile),
+          inArray(
+            mediaItems.itemTypeId,
+            db.select({ id: mediaItemTypes.id }).from(mediaItemTypes).where(eq(mediaItemTypes.name, "video"))
+          )
+        )
       )
       // Archived performers stay findable through their videos, just not
       // suggested by name.
@@ -568,12 +579,14 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
     // One batched lookup rather than a query per row — the same helper the
     // listing endpoints use.
     const performersByItemId = await fetchPerformersByItemIds(itemRows.map((r) => r.id));
+    const detailsByItemId = await fetchSearchRowDetails(itemRows.map((r) => r.id));
 
     return {
       performers: performerRows,
       studios: studioRows,
       items: itemRows.map((row) => ({
         ...row,
+        ...detailsByItemId.get(row.id),
         performers: performersByItemId.get(row.id) ?? [],
       })),
     };

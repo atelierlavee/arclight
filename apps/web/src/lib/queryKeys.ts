@@ -149,6 +149,10 @@ export const qk = {
     all: ["search-suggestions"] as const,
     forQuery: (q: string) => ["search-suggestions", q] as const,
   },
+  searchMeaning: {
+    all: ["search-meaning"] as const,
+    forQuery: (q: string) => ["search-meaning", q] as const,
+  },
   timeline: ["timeline"] as const,
   playSurface: {
     all: ["play-surface"] as const,

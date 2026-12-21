@@ -341,6 +341,51 @@ export async function fetchTagsByItemIds(
   return map;
 }
 
+/** How many tags a search row shows: a hint at the scene, not the full list. */
+export const SEARCH_ROW_TAGS = 6;
+
+/**
+ * What a search row shows beyond its title, cast and description: the
+ * studio, the length, and a few tags.
+ *
+ * A synced scene can carry fifty tags, so only SEARCH_ROW_TAGS are kept: the
+ * ones most used across the library first, since those are the categories
+ * the library is actually organised by and so the ones a glance recognises.
+ */
+export async function fetchSearchRowDetails(
+  itemIds: number[]
+): Promise<Map<number, { studio: string | null; durationSeconds: number | null; tags: string[] }>> {
+  const out = new Map<number, { studio: string | null; durationSeconds: number | null; tags: string[] }>();
+  if (itemIds.length === 0) return out;
+
+  const items = await db
+    .select({ id: mediaItems.id, durationSeconds: mediaItems.durationSeconds, studio: studios.name })
+    .from(mediaItems)
+    .leftJoin(studios, eq(studios.id, mediaItems.studioId))
+    .where(inArray(mediaItems.id, itemIds));
+  for (const item of items) {
+    out.set(item.id, { studio: item.studio, durationSeconds: item.durationSeconds, tags: [] });
+  }
+
+  const usage = db
+    .select({ tagId: mediaItemTags.tagId, uses: sql<number>`count(*)`.as("uses") })
+    .from(mediaItemTags)
+    .groupBy(mediaItemTags.tagId)
+    .as("usage");
+  const tagRows = await db
+    .select({ mediaItemId: mediaItemTags.mediaItemId, name: tags.name })
+    .from(mediaItemTags)
+    .innerJoin(tags, eq(tags.id, mediaItemTags.tagId))
+    .innerJoin(usage, eq(usage.tagId, mediaItemTags.tagId))
+    .where(inArray(mediaItemTags.mediaItemId, itemIds))
+    .orderBy(desc(usage.uses), asc(tags.name));
+  for (const row of tagRows) {
+    const entry = out.get(row.mediaItemId);
+    if (entry && entry.tags.length < SEARCH_ROW_TAGS) entry.tags.push(row.name);
+  }
+  return out;
+}
+
 /** A performer as credited on an item, with their age when it was released. */
 export type ItemPerformer = { id: number; name: string; ageAtRelease: number | null };
 

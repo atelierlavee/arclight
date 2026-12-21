@@ -16,6 +16,7 @@ import {
   timestamp,
   type AnyPgColumn,
   uniqueIndex,
+  vector
 } from "drizzle-orm/pg-core";
 
 export const mediaItemTypes = pgTable("media_item_types", {
@@ -1008,4 +1009,31 @@ export const profileReleaseDismissals = pgTable(
     dismissedAt: timestamp("dismissed_at").defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.profileId, table.sceneId] })],
+);
+
+/**
+ * One embedding per scene: its title, studio, performers, tags and chapters
+ * turned into 768 numbers by the embedding model (ai/sceneText.ts), so
+ * "More like this" can rank by meaning rather than exact matches.
+ *
+ * model + source_hash say what made it: a different model or changed
+ * metadata makes the row stale, and the embedding queue redoes it.
+ */
+export const mediaItemEmbeddings = pgTable(
+  "media_item_embeddings",
+  {
+    mediaItemId: integer("media_item_id")
+      .primaryKey()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    sourceHash: text("source_hash").notNull(),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    embeddedAt: timestamp("embedded_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("media_item_embeddings_hnsw_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops"),
+    ),
+  ],
 );

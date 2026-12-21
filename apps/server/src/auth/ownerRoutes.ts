@@ -230,6 +230,7 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/daily-pick",
   "GET /api/timeline",
   "GET /api/search/suggestions",
+  "GET /api/search/meaning",
   "GET /api/categories",
   "GET /api/collections",
   "GET /api/performers",
@@ -300,6 +301,9 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   "POST /api/profiles/deselect": { ok: true },
   // Matches performer and studio names directly.
   "GET /api/search/suggestions": { performers: [], studios: [], items: [] },
+  // Already empty for the decoy through visibleItems, but answered here so
+  // the model is never even asked: what the decoy types goes nowhere.
+  "GET /api/search/meaning": { items: [] },
 };
 
 export const routeKey = (method: string, url: string) => `${method} ${url}`;

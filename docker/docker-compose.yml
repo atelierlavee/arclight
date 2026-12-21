@@ -39,6 +39,9 @@ services:
       STASHDB_API_KEY: ${STASHDB_API_KEY:-}
       # Turns on named positions on the seek bar. Unset, nothing is sent.
       TPDB_API_KEY: ${TPDB_API_KEY:-}
+      # Turns on the AI features (Ollama running on this Mac). Unset, they
+      # stay off and the app behaves exactly as without them.
+      OLLAMA_URL: ${OLLAMA_URL:-}
     volumes:
       # Kept for compatibility with an existing library: paths already in the
       # database are /media/..., so this must stay pointed where it was.
@@ -71,7 +74,7 @@ services:
 
   postgres:
     logging: *default-logging
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     # Deliberately not published to the host: the app reaches it over the
     # compose network, and a fixed host port 5432 collides with any Postgres
     # already running on the machine. docker-compose.dev.yml publishes it for

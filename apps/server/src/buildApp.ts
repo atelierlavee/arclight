@@ -52,6 +52,7 @@ import { achievementRoutes } from "./api/achievements.js";
 import { questRoutes } from "./api/quests.js";
 import { progressRoutes } from "./api/progress.js";
 import { museRoutes } from "./api/muse.js";
+import { aiRoutes } from "./api/ai.js";
 import { feedMomentRoutes } from "./api/feedMoments.js";
 import { channelRoutes } from "./api/channels.js";
 import { momentRoutes } from "./api/moments.js";
@@ -59,6 +60,7 @@ import { diskRoutes } from "./api/disk.js";
 import { profileRoutes } from "./api/profiles.js";
 import { registerAuthGuard } from "./auth/guard.js";
 import { decodedPath, isApiUrl } from "./auth/paths.js";
+import { scheduleEmbedCheck } from "./ai/embedQueue.js";
 import { registerLanGuard } from "./net/lan.js";
 import { isRestoring } from "./backup/restoreState.js";
 import { checkDbConnection } from "./db/client.js";
@@ -181,6 +183,17 @@ export async function buildApp({
     reply.send(error);
   });
 
+  // Any change that succeeded may have changed what a video's sentence says
+  // (an inbox approval, a sync, an edit, a renamed tag), so ask the embedding
+  // queue to look shortly. It compares fingerprints, so a change that touched
+  // nothing it embeds costs one cheap pass; until the queue is enabled at
+  // boot — never in tests, never without OLLAMA_URL — this does nothing.
+  app.addHook("onResponse", async (request, reply) => {
+    if (request.method === "GET" || request.method === "HEAD") return;
+    if (reply.statusCode >= 400 || !isApiUrl(request.url)) return;
+    scheduleEmbedCheck();
+  });
+
   app.addHook("preValidation", async (request, reply) => {
     const params = request.params as Record<string, unknown> | undefined;
     if (!params || request.url.startsWith("/api/webauthn/")) return;
@@ -267,6 +280,7 @@ export async function buildApp({
   await app.register(questRoutes);
   await app.register(progressRoutes);
   await app.register(museRoutes);
+  await app.register(aiRoutes);
   await app.register(feedMomentRoutes);
   await app.register(channelRoutes);
   await app.register(momentRoutes);
