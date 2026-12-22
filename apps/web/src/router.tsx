@@ -32,6 +32,7 @@ import { SeriesPageIndex } from "@/pages/SeriesPageIndex";
 import { WatchPage } from "@/pages/WatchPage";
 import { ChannelsPage } from "@/pages/ChannelsPage";
 import { FoldersPage } from "@/pages/FoldersPage";
+import { MapPage } from "@/pages/MapPage";
 import type { NetworkView } from "@/lib/performerApi";
 
 // The shell lives here, once, rather than in each page: a page-owned shell
@@ -228,6 +229,20 @@ const peepRoute = createRoute({
   },
 });
 
+// The library map. `focus` centres it on one video.
+const mapRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/map",
+  validateSearch: (search: Record<string, unknown>): { focus?: number } => {
+    const focus = Number(search.focus);
+    return { focus: Number.isInteger(focus) && focus > 0 ? focus : undefined };
+  },
+  component: function MapRouteComponent() {
+    const { focus } = mapRoute.useSearch();
+    return <MapPage focus={focus} />;
+  },
+});
+
 // The library as live TV. `c` is the channel tuned to; none means the first.
 // `view` is "wall" for the peep wall of silent previews; none means the set.
 const channelsRoute = createRoute({
@@ -418,6 +433,7 @@ const routeTree = rootRoute.addChildren([
   seriesRoute,
   watchRoute,
   channelsRoute,
+  mapRoute,
   peepRoute,
   foldersRoute,
   albumRoute,

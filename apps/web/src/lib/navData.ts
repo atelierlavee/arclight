@@ -7,12 +7,13 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { Heart, Images, Tag, Tv } from "lucide-react";
+import { Heart, Images, Map as MapIcon, Tag, Tv } from "lucide-react";
 import { useLibraryStats } from "@/lib/statsApi";
 import { qk } from "@/lib/queryKeys";
 
 /** The ways into the library besides Browse, folded under it. */
 export const LIBRARY_LINKS = [
+  { to: "/map", label: "Map", icon: MapIcon },
   { to: "/albums", label: "Albums", icon: Images },
   { to: "/stills", label: "Stills", icon: Heart },
   { to: "/series", label: "Series", icon: Tv },
@@ -21,7 +22,7 @@ export const LIBRARY_LINKS = [
 
 /** Pages that count as being "in" the library, besides Browse itself. */
 export function isLibrarySubpage(pathname: string): boolean {
-  return ["/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
+  return ["/map", "/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
 /** Sins and Diary are one place with two tabs. */

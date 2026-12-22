@@ -11,6 +11,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   serial,
   text,
   timestamp,
@@ -896,6 +897,42 @@ export const profileTaste = pgTable("profile_taste", {
     .primaryKey()
     .references(() => profiles.id, { onDelete: "cascade" }),
   resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
+/**
+ * The library map (library/map.ts): every video's place on one 2D map where
+ * similar scenes sit together, and the named groups it falls into. Shared by
+ * every profile (each sees only what it may), rebuilt from the library at any
+ * time, so left out of backups.
+ */
+export const mapPoints = pgTable("map_points", {
+  mediaItemId: integer("media_item_id")
+    .primaryKey()
+    .references(() => mediaItems.id, { onDelete: "cascade" }),
+  x: real("x").notNull(),
+  y: real("y").notNull(),
+  cluster: integer("cluster").notNull(),
+});
+
+export const mapClusters = pgTable("map_clusters", {
+  id: integer("id").primaryKey(),
+  /** The name it was given: by the local model, or from its tags. */
+  name: text("name").notNull(),
+  /** The owner's own name for it, kept across rebuilds while the group lasts. */
+  customName: text("custom_name"),
+  x: real("x").notNull(),
+  y: real("y").notNull(),
+  size: integer("size").notNull(),
+});
+
+/** One row: when the map was last laid out in full, and from what. */
+export const mapMeta = pgTable("map_meta", {
+  id: integer("id").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
+  /** How many videos the full layout placed; newcomers are added beside it. */
+  laidOut: integer("laid_out").notNull(),
+  /** What the layout was made from: "vectors" (text and pictures) or "details" (tags, muses, studio). */
+  source: text("source").notNull(),
 });
 
 /**

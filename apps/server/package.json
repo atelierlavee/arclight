@@ -28,7 +28,8 @@
     "openai": "^7.80.0",
     "p-limit": "^7.3.2",
     "pg": "^8.13.1",
-    "sharp": "^0.35.4"
+    "sharp": "^0.35.4",
+    "umap-js": "^1.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

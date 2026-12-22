@@ -56,6 +56,7 @@ import { aiRoutes } from "./api/ai.js";
 import { feedMomentRoutes } from "./api/feedMoments.js";
 import { channelRoutes } from "./api/channels.js";
 import { tasteRoutes } from "./api/taste.js";
+import { mapRoutes } from "./api/map.js";
 import { momentRoutes } from "./api/moments.js";
 import { diskRoutes } from "./api/disk.js";
 import { profileRoutes } from "./api/profiles.js";
@@ -288,6 +289,7 @@ export async function buildApp({
   await app.register(feedMomentRoutes);
   await app.register(channelRoutes);
   await app.register(tasteRoutes);
+  await app.register(mapRoutes);
   await app.register(momentRoutes);
   await app.register(diskRoutes);
 

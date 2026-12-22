@@ -149,6 +149,12 @@ export const qk = {
     all: ["daily-pick"] as const,
     forSeed: (seed: unknown) => ["daily-pick", seed] as const,
   },
+  /** The library map (lib/mapApi.ts): the layout, and what a search lights up. */
+  map: {
+    all: ["map"] as const,
+    layout: ["map", "layout"] as const,
+    highlight: (q: string) => ["map", "highlight", q] as const,
+  },
   /** The taste engine: Home's picks and what it has learned (lib/tasteApi.ts). */
   taste: {
     all: ["taste"] as const,

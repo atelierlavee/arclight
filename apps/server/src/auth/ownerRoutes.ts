@@ -26,6 +26,11 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
   "POST /api/auth/totp/enable",
   "POST /api/auth/totp/disable",
 
+  // The library map's layout is shared: naming its regions and laying it
+  // out again change it for everyone.
+  "PATCH /api/map/regions/:id",
+  "POST /api/map/rebuild",
+
   // Activity log: library-wide history, and it names what everyone did.
   "GET /api/activity",
   "DELETE /api/activity",
@@ -245,6 +250,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/taste",
   "GET /api/taste/picks",
   "GET /api/taste/surprise",
+  "GET /api/map",
+  "GET /api/map/highlight",
   // Answered "no Ask" below: the decoy never reaches the chatbot or any chat.
   "GET /api/ai/status",
   "GET /api/categories",
@@ -335,6 +342,8 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   },
   "GET /api/taste/picks": { ready: false, items: [] },
   "GET /api/taste/surprise": { ready: false, item: null },
+  "GET /api/map": { ready: false, building: false, builtAt: null, source: null, canEdit: false, points: [], regions: [] },
+  "GET /api/map/highlight": { matches: [], match: null, ids: [] },
   "GET /api/ai/status": { ask: false, model: null, saving: false, visual: false },
 };
 

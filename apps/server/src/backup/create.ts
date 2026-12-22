@@ -263,6 +263,10 @@ export async function createBackup(
         "--exclude-table-data=visual_index",
         "--exclude-table-data=photo_embeddings",
         "--exclude-table-data=video_frame_embeddings",
+        // The library map: laid out again from the library at any time.
+        "--exclude-table-data=map_points",
+        "--exclude-table-data=map_clusters",
+        "--exclude-table-data=map_meta",
         "--file",
         path.join(workDir, "db.sql"),
       ],

@@ -225,6 +225,25 @@ the For you channel, and a nudge of up to about three places in More like
 this. Under three clearly liked videos it reports `ready: false` and every
 surface stays as it was. The decoy gets empty answers.
 
+## Library map
+
+`library/map.ts`, routes in `api/map.ts`, page `/map` drawn on a canvas
+(`web/src/components/map/`). One shared layout for the whole library in
+`map_points`, `map_clusters` and `map_meta` (migration 0077, left out of
+backups because it can be redrawn). Each video's fingerprint is its text
+vector joined to the average of its frame vectors when most videos have them
+(`source: "vectors"`), otherwise its tags (idf-weighted), muses and studio
+hashed into 256 numbers (`source: "details"`); a tiny fixed per-video jitter
+keeps identical fingerprints together. UMAP (`umap-js`, cosine, seeded) lays
+them out in 2-D, k-means++ cuts regions (about √(n/4), at most 24), each named
+from its most telling tags, or by the local model when Ollama is on. Names the
+owner gives are kept across redraws when a region keeps at least half its
+members. A background pass (first after 3 minutes, then every 30, never while
+something plays) places newcomers beside their five nearest neighbours and
+redraws everything when newcomers pass 15% of the map, when it is over a week
+old, or when vectors arrive for a details-only map. Points, watched state and
+taste are filtered and computed per profile on read; the decoy sees no map.
+
 ## Local AI
 
 Off unless `OLLAMA_URL` is set; every model runs in Ollama on the same machine
