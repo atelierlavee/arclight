@@ -38,6 +38,11 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
   collection. Nothing changes until you confirm, and nothing leaves the
   machine. Chats are saved per profile, never under private viewing, left out
   of backups, and deleted after 30 days unless you choose otherwise.
+  **Visual search** finds photos and moments inside videos by what the picture
+  shows ("in the shower", "black lingerie", a performer's name plus a place):
+  ⌘K lists them, a moment opens the video at that second, and the photo viewer
+  offers More like this. A small image model (CLIP, downloaded once) indexes
+  the library in the background, only while nothing is playing.
 - **Privacy.** Profiles with their own PINs, lock on open with a password or
   Touch ID, and a discreet mode that blurs every image instantly
   (`Ctrl/Cmd + Shift + H`). An optional decoy password signs in to an empty
@@ -76,6 +81,7 @@ start):
 | `AI_CHAT_MODEL` | The model behind Ask; any Ollama model with tool support | `qwen3:4b-instruct-2507` |
 | `AI_CHAT_THINK` | Whether Ask's model reasons first: `off`, `on`, or `auto` (only for actions and complex questions) | `off` |
 | `AI_KEEP_ALIVE` | How long the chat model stays loaded after an answer | `2m` |
+| `AI_IMAGE_MODEL` | The image model behind visual search: a CLIP model on Hugging Face with ONNX weights. Changing it re-indexes the library | `Xenova/clip-vit-base-patch32` |
 | `WEBAUTHN_ORIGIN` | Addresses allowed to use Touch ID and passkeys | `http://localhost:5173,http://localhost:3000` |
 | `LAN_HOST` | This machine's wifi address, used for the phone link | detected by `make up` |
 

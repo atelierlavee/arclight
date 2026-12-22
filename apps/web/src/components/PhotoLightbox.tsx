@@ -1,11 +1,12 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  Images,
   Maximize,
   Minimize,
   Pause,
@@ -16,7 +17,9 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchAiStatus } from "@/lib/aiApi";
+import { fetchSimilarPhotos } from "@/lib/visualApi";
 import { cn } from "@/lib/utils";
 import { qk } from "@/lib/queryKeys";
 import { setPhotoFavourite } from "@/lib/stillsApi";
@@ -70,7 +73,7 @@ function prefersReducedMotion(): boolean {
  * answer that can be checked without a browser; everything here is layout
  * and event plumbing.
  */
-export function PhotoLightbox({
+function PhotoLightboxView({
   photos,
   index,
   onIndexChange,
@@ -79,6 +82,7 @@ export function PhotoLightbox({
   startSlideshow = false,
   startShuffled = false,
   showAlbumLink = false,
+  onOpenSimilar,
 }: {
   photos: LightboxPhoto[];
   index: number;
@@ -96,6 +100,8 @@ export function PhotoLightbox({
   startShuffled?: boolean;
   /** Show "From <album>" for photos gathered from many albums. */
   showAlbumLink?: boolean;
+  /** Opens a set of look-alike photos in place of these (visual search). */
+  onOpenSimilar?: (photos: LightboxPhoto[], index: number) => void;
 }) {
   const [zoom, setZoom] = useState<ZoomState>(ZOOM_RESET);
   const [slideshow, setSlideshow] = useState(startSlideshow);
@@ -109,6 +115,11 @@ export function PhotoLightbox({
   const [slideshowSeconds, setSlideshowSeconds] = useState(readSlideshowSeconds);
   const [fullscreen, setFullscreen] = useState(false);
   const [showStrip, setShowStrip] = useState(false);
+  // Visual search's More like this: photos from other albums that look like
+  // this one. Offered only when the server has visual search on.
+  const [showSimilar, setShowSimilar] = useState(false);
+  const { data: aiStatus } = useQuery({ queryKey: qk.ai.status, queryFn: fetchAiStatus, staleTime: 60_000 });
+  const similarOffered = Boolean(onOpenSimilar) && aiStatus?.visual === true;
   const containerRef = useRef<HTMLDivElement>(null);
   useFocusTrap(containerRef);
   const dragStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(
@@ -494,6 +505,18 @@ export function PhotoLightbox({
               {slideshowSeconds}s
             </button>
           )}
+          {similarOffered && (
+            <button
+              type="button"
+              onClick={() => setShowSimilar((value) => !value)}
+              aria-pressed={showSimilar}
+              aria-label="More like this"
+              title="More like this"
+              className={cn(buttonClass, showSimilar && "bg-white/25")}
+            >
+              <Images className="size-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
@@ -516,6 +539,10 @@ export function PhotoLightbox({
             <X className="size-5" />
           </button>
         </div>
+
+        {showSimilar && onOpenSimilar && (
+          <SimilarStrip photoId={photo.id} onOpen={onOpenSimilar} />
+        )}
 
         {showAlbumLink && photo.albumId != null && (
           <Link
@@ -601,5 +628,78 @@ export function PhotoLightbox({
         )}
       </div>
     </Portal>
+  );
+}
+
+/**
+ * The lightbox. With visual search on, More like this swaps in a set of
+ * look-alike photos from other albums; closing that set (Escape, ×) comes
+ * back to the photos it was opened from, at the same one.
+ */
+export function PhotoLightbox(props: ComponentProps<typeof PhotoLightboxView>) {
+  const [similar, setSimilar] = useState<{ photos: LightboxPhoto[]; index: number } | null>(null);
+  const openSimilar = (photos: LightboxPhoto[], index: number) => setSimilar({ photos, index });
+  if (similar) {
+    return (
+      <PhotoLightboxView
+        key={`similar-${similar.photos[0]?.id ?? 0}`}
+        photos={similar.photos}
+        index={similar.index}
+        onIndexChange={(index) => setSimilar((s) => (s ? { ...s, index } : s))}
+        onClose={() => setSimilar(null)}
+        showAlbumLink
+        onOpenSimilar={openSimilar}
+      />
+    );
+  }
+  return <PhotoLightboxView key="main" {...props} onOpenSimilar={openSimilar} />;
+}
+
+/** Look-alike photos from other albums, as a strip of thumbnails. */
+function SimilarStrip({
+  photoId,
+  onOpen,
+}: {
+  photoId: number;
+  onOpen: (photos: LightboxPhoto[], index: number) => void;
+}) {
+  const { data: similar, isLoading } = useQuery({
+    queryKey: qk.searchVisual.similarPhotos(photoId),
+    queryFn: () => fetchSimilarPhotos(photoId),
+    staleTime: 5 * 60_000,
+  });
+  return (
+    <div
+      className="absolute inset-x-0 bottom-16 flex justify-center px-4"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex max-w-[min(100%,60rem)] items-center gap-1.5 overflow-x-auto rounded-lg bg-black/70 p-2 backdrop-blur-sm">
+        <span className="shrink-0 px-1 text-[11px] font-medium uppercase tracking-wider text-white/70">
+          More like this
+        </span>
+        {isLoading && <span className="px-2 text-xs text-white/60">Looking…</span>}
+        {!isLoading && !similar?.length && (
+          <span className="px-2 text-xs text-white/60">Nothing alike yet</span>
+        )}
+        {similar?.map((entry, entryIndex) => (
+          <button
+            key={entry.id}
+            type="button"
+            onClick={() => onOpen(similar, entryIndex)}
+            aria-label={`Open ${entry.albumTitle ?? entry.title}`}
+            title={entry.albumTitle ?? entry.title}
+            className="size-14 shrink-0 overflow-hidden rounded opacity-80 transition-opacity hover:opacity-100"
+          >
+            <img
+              src={`/api/media-items/${entry.id}/thumbnail?w=320`}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="size-full object-cover"
+            />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

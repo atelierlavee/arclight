@@ -1086,7 +1086,67 @@ export const aiChatMessages = pgTable(
     actions: jsonb("actions").$type<AiChatAction[]>().notNull().default([]),
     /** A page with the fuller view of the answer, such as /wanted. */
     link: text("link"),
+    /**
+     * Photos and video moments the answer showed (visual search), by id and
+     * second. Re-fetched on reopening, like itemIds.
+     */
+    visual: jsonb("visual").$type<AiChatVisual>().notNull().default({ photos: [], moments: [] }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [index("ai_chat_messages_chat_idx").on(table.chatId, table.id)],
+);
+
+/** What an Ask answer showed from visual search. */
+export type AiChatVisual = { photos: number[]; moments: { id: number; at: number }[] };
+
+/**
+ * Visual search (ai/clip.ts): which items have been looked at by the image
+ * model, and with what result. One row per photo or video, so the queue
+ * knows what's done even when a video yielded no frames or a photo couldn't
+ * be decoded, and doesn't retry those on every pass. Stale when the model or
+ * the source (file hash, length) changes.
+ */
+export const visualIndex = pgTable("visual_index", {
+  mediaItemId: integer("media_item_id")
+    .primaryKey()
+    .references(() => mediaItems.id, { onDelete: "cascade" }),
+  model: text("model").notNull(),
+  sourceHash: text("source_hash").notNull(),
+  ok: boolean("ok").notNull(),
+  indexedAt: timestamp("indexed_at").defaultNow().notNull(),
+});
+
+/** One vector per photo, from its thumbnail. Needs pgvector (ai/vectorStore.ts). */
+export const photoEmbeddings = pgTable(
+  "photo_embeddings",
+  {
+    mediaItemId: integer("media_item_id")
+      .primaryKey()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    embedding: vector("embedding", { dimensions: 512 }).notNull(),
+  },
+  (table) => [index("photo_embeddings_hnsw_idx").using("hnsw", table.embedding.op("vector_cosine_ops"))],
+);
+
+/**
+ * Vectors for moments in a video, from its seek-bar frames: one every ~10 s,
+ * with runs of near-identical frames kept once. Needs pgvector.
+ */
+export const videoFrameEmbeddings = pgTable(
+  "video_frame_embeddings",
+  {
+    id: serial("id").primaryKey(),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    /** The moment the frame shows, in whole seconds from the start. */
+    atSeconds: integer("at_seconds").notNull(),
+    model: text("model").notNull(),
+    embedding: vector("embedding", { dimensions: 512 }).notNull(),
+  },
+  (table) => [
+    index("video_frame_embeddings_item_idx").on(table.mediaItemId),
+    index("video_frame_embeddings_hnsw_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+  ],
 );

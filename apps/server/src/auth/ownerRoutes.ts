@@ -237,6 +237,8 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/timeline",
   "GET /api/search/suggestions",
   "GET /api/search/meaning",
+  "GET /api/search/visual",
+  "GET /api/photos/:id/similar",
   // Answered "no Ask" below: the decoy never reaches the chatbot or any chat.
   "GET /api/ai/status",
   "GET /api/categories",
@@ -313,7 +315,9 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // the model is never even asked: what the decoy types goes nowhere.
   "GET /api/search/meaning": { items: [] },
   // No Ask tab for the decoy; every other /api/ai route is a 404 for it.
-  "GET /api/ai/status": { ask: false, model: null, saving: false },
+  "GET /api/search/visual": { photos: [], moments: [] },
+  "GET /api/photos/:id/similar": { photos: [] },
+  "GET /api/ai/status": { ask: false, model: null, saving: false, visual: false },
 };
 
 export const routeKey = (method: string, url: string) => `${method} ${url}`;

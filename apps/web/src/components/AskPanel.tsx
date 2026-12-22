@@ -26,6 +26,8 @@ import {
   type AskAction,
   type AskThread,
 } from "@/lib/aiApi";
+import { MomentRowContent } from "./visualRows";
+import type { PhotoHit } from "@/lib/visualApi";
 import { ItemRowContent } from "./searchRows";
 
 /**
@@ -49,6 +51,7 @@ export function AskPanel({
   saving,
   initialDraft = "",
   onClose,
+  onOpenPhotos,
 }: {
   thread: AskThread;
   setThread: (next: AskThread | ((prev: AskThread) => AskThread)) => void;
@@ -57,6 +60,8 @@ export function AskPanel({
   /** Text carried over from Search ("?…" or Tab with something typed). */
   initialDraft?: string;
   onClose: () => void;
+  /** Opens photos from an answer in the viewer (the palette closes first). */
+  onOpenPhotos?: (photos: PhotoHit[], index: number) => void;
 }) {
   const [draft, setDraft] = useState(initialDraft);
   const [showRecent, setShowRecent] = useState(false);
@@ -111,6 +116,13 @@ export function AskPanel({
     onClose();
     void navigate({ to: "/watch/$itemId", params: { itemId: String(id) }, search: {} });
   }
+
+  /** A moment from visual search: the video, at that second. */
+  function openMoment(id: number, at: number) {
+    onClose();
+    void navigate({ to: "/watch/$itemId", params: { itemId: String(id) }, search: { autoplay: true, t: at || undefined } });
+  }
+
 
   function openLink(link: string) {
     onClose();
@@ -229,6 +241,42 @@ export function AskPanel({
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {(message.moments?.length ?? 0) > 0 && (
+                    <ul className="space-y-0.5">
+                      {message.moments!.map((moment) => (
+                        <li key={`${moment.id}-${moment.atSeconds}`}>
+                          <button
+                            type="button"
+                            onClick={() => openMoment(moment.id, moment.atSeconds)}
+                            className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/50"
+                          >
+                            <MomentRowContent moment={moment} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {(message.photos?.length ?? 0) > 0 && onOpenPhotos && (
+                    <div className="flex flex-wrap gap-1.5 px-2">
+                      {message.photos!.map((photo, photoIndex) => (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => onOpenPhotos(message.photos!, photoIndex)}
+                          aria-label={`Open ${photo.albumTitle ?? photo.title}`}
+                          title={photo.albumTitle ?? photo.title}
+                          className="size-16 overflow-hidden rounded-md bg-secondary opacity-90 transition-opacity hover:opacity-100"
+                        >
+                          <img
+                            src={`/api/media-items/${photo.id}/thumbnail?w=320`}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {message.actions.map((action, actionIndex) => (
                     <ActionCard

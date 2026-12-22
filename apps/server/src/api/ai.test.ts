@@ -9,7 +9,7 @@ import { linkPerformer, makeItem, makeLibrary, makePerformer, makeStudio, makeTa
 import { db } from "../db/client.js";
 import { aiChats, mediaItems, profiles } from "../db/schema.js";
 import type { ChatReply } from "../ai/ollama.js";
-import { pruneChats } from "../ai/ask/chats.js";
+import { pruneChats, recentTurns, saveExchange } from "../ai/ask/chats.js";
 import { ageOn, runTool } from "../ai/ask/tools.js";
 import { performersIn } from "../ai/ask/names.js";
 
@@ -193,6 +193,15 @@ describe("performers in a question", () => {
     expect(await performersIn("banana split")).toEqual([]);
   });
 
+  it("finds names with punctuation and accents", async () => {
+    const aj = await makePerformer("A.J. Applegate");
+    const mj = await makePerformer("Mary-Jane O'Hara");
+    const zoe = await makePerformer("Zoë Élodie");
+    expect(await performersIn("videos with a j applegate")).toEqual([{ id: aj, name: "A.J. Applegate" }]);
+    expect(await performersIn("tell me about mary jane o'hara")).toEqual([{ id: mj, name: "Mary-Jane O'Hara" }]);
+    expect(await performersIn("who is ZOË ÉLODIE?")).toEqual([{ id: zoe, name: "Zoë Élodie" }]);
+  });
+
   it("sends kind=video with a performer's exact name to the performer", async () => {
     const id = await makePerformer("Little Caprice");
     const { ownerProfileId } = await testAccount();
@@ -245,6 +254,21 @@ describe("saved chats", () => {
     await db.update(mediaItems).set({ triagedAt: null }).where(eq(mediaItems.id, short));
     const thread = (await call(cookie, "GET", `/api/ai/chats/${chatId}`)).json();
     expect(thread.messages[1].items).toEqual([]);
+  });
+
+  it("never names a video to the model once it's no longer visible", async () => {
+    const { short } = await rileyLibrary();
+    const { ownerProfileId } = await testAccount();
+    const { chatId } = await saveExchange(ownerProfileId, null, "riley short", {
+      text: "Poolside.",
+      itemIds: [short],
+      actions: [],
+      link: null,
+    });
+    const shown = async () => (await recentTurns(ownerProfileId, chatId)).find((t) => t.role === "assistant")?.shown;
+    expect(await shown()).toEqual([{ id: short, title: "Poolside" }]);
+    await db.update(mediaItems).set({ triagedAt: null }).where(eq(mediaItems.id, short));
+    expect(await shown()).toBeUndefined();
   });
 
   it("saves nothing under private viewing", async () => {
@@ -324,7 +348,7 @@ describe("the decoy", () => {
     const decoyCookie = await sessionCookie(userId, decoy.id);
     model.replies = [{ content: "should never be asked", toolCalls: [] }];
 
-    expect((await call(decoyCookie, "GET", "/api/ai/status")).json()).toEqual({ ask: false, model: null, saving: false });
+    expect((await call(decoyCookie, "GET", "/api/ai/status")).json()).toEqual({ ask: false, model: null, saving: false, visual: false });
     expect((await call(decoyCookie, "POST", "/api/ai/ask", { message: "hi" })).statusCode).toBe(404);
     expect((await call(decoyCookie, "GET", "/api/ai/chats")).statusCode).toBe(404);
     expect(model.calls).toBe(0);

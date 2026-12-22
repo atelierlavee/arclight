@@ -235,6 +235,17 @@ Off unless `OLLAMA_URL` is set; every model runs in Ollama on the same machine
   from the model's text. Chats are saved per profile (`ai_chats`,
   `ai_chat_messages`), never for the decoy or under private viewing, pruned
   daily after the profile's Keep chats choice, and left out of backups.
+- **Visual search** (`ai/clip.ts`, `ai/imageQueue.ts`, `ai/visualSearch.ts`):
+  CLIP, run inside the server (onnxruntime), puts pictures and words on one
+  map. The queue embeds each photo's thumbnail and each video's seek-bar
+  sprite frames (one every ~10 s, near-identical runs kept once), and stops
+  whenever `ai/busy.ts` says the machine is needed: a video playing, Ask
+  answering, or on macOS the Mac on battery or in use. `visual_index`
+  records what's done. A search splits off performer names first (CLIP
+  doesn't know faces) and ranks only their photos and videos by the rest of
+  the words. The model loads on first use and unloads after five idle
+  minutes. The vector tables need pgvector, like the embeddings, and are
+  left out of backups.
 - **Sized for an 8 GB Mac.** The default chat model is a 4B instruct model,
   unloaded two minutes after the last answer (`AI_KEEP_ALIVE`), with only the
   last four turns sent back. Any Ollama model with tool support can replace

@@ -258,6 +258,11 @@ export async function createBackup(
         // restore brings them back empty.
         "--exclude-table-data=ai_chat_messages",
         "--exclude-table-data=ai_chats",
+        // Visual search's index: rebuilt from the photos and videos, and
+        // large, so backups stay small.
+        "--exclude-table-data=visual_index",
+        "--exclude-table-data=photo_embeddings",
+        "--exclude-table-data=video_frame_embeddings",
         "--file",
         path.join(workDir, "db.sql"),
       ],

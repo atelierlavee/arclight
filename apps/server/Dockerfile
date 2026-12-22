@@ -42,7 +42,15 @@ RUN npm run build --workspace apps/server
 FROM base AS prod-deps
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/package.json
-RUN npm ci --omit=dev --workspace apps/server --include-workspace-root=false
+# CUDA skipped: visual search runs CLIP on the CPU, and onnxruntime-node would
+# otherwise fetch ~340 MB of NVIDIA libraries on a build host that has CUDA.
+# Then only this platform's onnxruntime binary is kept (the package carries
+# all six, ~200 MB).
+RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev --workspace apps/server --include-workspace-root=false \
+  && keep="linux/$(node -p process.arch)" \
+  && for dir in node_modules/onnxruntime-node/bin/napi-v3/*/*; do \
+       case "$dir" in *"/$keep") ;; *) rm -rf "$dir" ;; esac; \
+     done
 
 # ---- runtime: slim image with only production deps + built output ----
 FROM node:22-bookworm-slim AS runtime

@@ -19,6 +19,7 @@ import { listSubtitleTracks, readSubtitleAsVtt } from "../media/subtitles.js";
 import { previewPathFor } from "../media/preview.js";
 import { hotPreviewPath } from "../media/hotPreview.js";
 import { ensureScrubSprite, spritePathFor } from "../media/scrubSprite.js";
+import { notePlayback } from "../ai/busy.js";
 import { ensureChapterFrame } from "../media/chapterFrame.js";
 import { getOrCreatePhotoThumbnail, getPosterPath, getSizedThumbnail, thumbnailSizeFor } from "../media/thumbnails.js";
 import { playbackWarningFor } from "../media/compatibility.js";
@@ -200,6 +201,7 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
         return { error: "Not found" };
       }
 
+      notePlayback();
       reply.header("Cache-Control", "private, no-cache");
       if (request.params.asset === "index.m3u8") {
         const playlist = transcodePlaylist(request.params.sessionId, profileId);
@@ -263,6 +265,8 @@ export async function mediaRoutes(app: FastifyInstance): Promise<void> {
         reply.code(404);
         return { error: "Not found" };
       }
+      // A video is playing: background AI work waits (ai/busy.ts).
+      notePlayback();
       await streamFile(
         reply,
         file.filePath,

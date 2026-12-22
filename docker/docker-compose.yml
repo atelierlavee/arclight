@@ -47,6 +47,7 @@ services:
       AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
       AI_CHAT_THINK: ${AI_CHAT_THINK:-}
       AI_KEEP_ALIVE: ${AI_KEEP_ALIVE:-}
+      AI_IMAGE_MODEL: ${AI_IMAGE_MODEL:-}
     volumes:
       # Kept for compatibility with an existing library: paths already in the
       # database are /media/..., so this must stay pointed where it was.

@@ -85,6 +85,12 @@ Search by meaning, More like this by meaning, and Ask in ⌘K run on
    then gives every video its vector in the background; search by meaning appears once
    that's done.
 
+Visual search (photos and moments by what the picture shows) comes on with Local AI and
+needs no Ollama model: the app downloads a small image model (about 90 MB) the first
+time. It then indexes your photos and videos in the background, **only while the Mac is
+plugged in, idle, and not playing anything**, so the first run can take a few evenings on
+a large library. Results appear in ⌘K as the index fills.
+
 Updating means building a new DMG and replacing the app. Your library is in Application
 Support, so it stays, and new database migrations run on the next launch.
 

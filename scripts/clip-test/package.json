@@ -1,0 +1,13 @@
+{
+  "name": "arc-light-clip-test",
+  "private": true,
+  "description": "Step 0 of visual search: does CLIP find what you describe in your own photos and video frames? Throwaway; not part of the app.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test-clip": "node clip-test.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.7.0"
+  }
+}

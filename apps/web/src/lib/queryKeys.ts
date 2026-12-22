@@ -161,6 +161,12 @@ export const qk = {
     all: ["search-meaning"] as const,
     forQuery: (q: string) => ["search-meaning", q] as const,
   },
+  /** Visual search: photos and moments by what the picture shows. */
+  searchVisual: {
+    all: ["search-visual"] as const,
+    forQuery: (q: string) => ["search-visual", q] as const,
+    similarPhotos: (id: Id) => ["search-visual", "similar-photos", id] as const,
+  },
   timeline: ["timeline"] as const,
   playSurface: {
     all: ["play-surface"] as const,

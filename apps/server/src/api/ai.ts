@@ -8,6 +8,9 @@ import { aiEnabled, chat, chatReady, chatThinkMode, CHAT_MODEL } from "../ai/oll
 import { vectorsReady } from "../ai/vectorStore.js";
 import { searchByMeaning } from "../ai/semanticSearch.js";
 import { runAsk } from "../ai/ask/agent.js";
+import { beginAsk, endAsk } from "../ai/busy.js";
+import { visualSearchEnabled } from "../ai/clip.js";
+import { similarPhotos, visualByIds, visualSearch, type VisualResults } from "../ai/visualSearch.js";
 import { performersIn } from "../ai/ask/names.js";
 import { runTool, type AskContext } from "../ai/ask/tools.js";
 import {
@@ -26,7 +29,7 @@ import {
   type KeepDays,
 } from "../ai/ask/chats.js";
 import { db } from "../db/client.js";
-import { mediaItems } from "../db/schema.js";
+import { mediaItems, type AiChatVisual } from "../db/schema.js";
 import { visibleItems } from "../library/visibility.js";
 import { fetchPerformersByItemIds, fetchSearchRowDetails, parseId } from "./mediaItemQueries.js";
 
@@ -127,7 +130,38 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     model: CHAT_MODEL,
     // Answers are asked and shown either way; this says whether they're kept.
     saving: !request.user?.privateViewing,
+    // Visual search (photos and moments in ⌘K, More like this in the photo
+    // viewer): local AI on and pgvector there. Results appear as the index fills.
+    visual: visualSearchEnabled(),
   }));
+
+  /**
+   * Visual search: photos and video moments showing what the words describe
+   * (ai/visualSearch.ts). Empty, never an error, when it's off or the model
+   * can't run, like search by meaning.
+   */
+  app.get<{ Querystring: { q?: string } }>("/api/search/visual", async (request) => {
+    const query = request.query.q?.trim().slice(0, MAX_QUERY_LENGTH) ?? "";
+    if (!visualSearchEnabled() || query.length < MIN_QUERY_LENGTH) return { photos: [], moments: [] };
+    try {
+      return withPerformers(await visualSearch(query, profileId(request)));
+    } catch (err) {
+      request.log.warn({ err }, "visual search failed");
+      return { photos: [], moments: [] };
+    }
+  });
+
+  /** Photos that look like this one, from other albums. */
+  app.get<{ Params: { id: string } }>("/api/photos/:id/similar", async (request) => {
+    const id = parseId(request.params.id);
+    if (id === null || !visualSearchEnabled()) return { photos: [] };
+    try {
+      return { photos: await similarPhotos(id, profileId(request)) };
+    } catch (err) {
+      request.log.warn({ err }, "similar photos failed");
+      return { photos: [] };
+    }
+  });
 
   /**
    * One question to Ask (ai/ask/agent.ts). With a chatId it's a follow-up
@@ -160,6 +194,8 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
 
     const privateViewing = request.user?.privateViewing === true;
     let result;
+    // The visual index waits while an answer is being worked out (ai/busy.ts).
+    beginAsk();
     try {
       result = await runAsk({
         chat,
@@ -179,6 +215,8 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
           ? "That took too long. Try a shorter question, or ask again now the model is loaded."
           : "The chat model isn't answering. Check that Ollama is running.",
       };
+    } finally {
+      endAsk();
     }
 
     let saved: { chatId: number; messageId: number } | null = null;
@@ -188,6 +226,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
         itemIds: result.itemIds,
         actions: result.actions,
         link: result.link,
+        visual: result.visual,
       });
     }
     return {
@@ -199,6 +238,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
         items: await searchRows(result.itemIds, profile),
         actions: result.actions.map((a) => ({ ...a, outcome: null })),
         link: result.link,
+        ...(await visualRows(result.visual, profile)),
       },
     };
   });
@@ -221,6 +261,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
         items: m.role === "assistant" ? await searchRows(m.itemIds, profile) : [],
         actions: m.actions,
         link: m.link,
+        ...(m.role === "assistant" ? await visualRows(m.visual, profile) : { photos: [], moments: [] }),
         createdAt: m.createdAt,
       });
     }
@@ -284,4 +325,19 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     await setKeepChatsDays(profileId(request), days as KeepDays);
     return { keepChatsDays: days };
   });
+}
+
+/** A moment row also names who is in the video, like the other video rows. */
+async function withPerformers(found: VisualResults) {
+  const cast = await fetchPerformersByItemIds(found.moments.map((m) => m.id));
+  return {
+    photos: found.photos,
+    moments: found.moments.map((m) => ({ ...m, performers: (cast.get(m.id) ?? []).map(({ id, name }) => ({ id, name })) })),
+  };
+}
+
+/** An answer's photos and moments, as this profile can see them now. */
+async function visualRows(visual: AiChatVisual | null | undefined, profile: number) {
+  if (!visual || (!visual.photos.length && !visual.moments.length)) return { photos: [], moments: [] };
+  return withPerformers(await visualByIds(visual.photos, visual.moments, profile));
 }

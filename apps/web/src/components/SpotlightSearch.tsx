@@ -54,6 +54,9 @@ import { useQuery } from "@tanstack/react-query";
 import { qk } from "@/lib/queryKeys";
 import { EMPTY_THREAD, fetchAiStatus, type AskThread } from "@/lib/aiApi";
 import { AskPanel } from "./AskPanel";
+import { PhotoLightbox } from "./PhotoLightbox";
+import { MomentRowContent, PhotoRowContent } from "./visualRows";
+import type { PhotoHit } from "@/lib/visualApi";
 
 /**
  * Search from anywhere, Spotlight-style.
@@ -104,6 +107,8 @@ function sectionOf(row: Row): string | null {
   if (row.kind === "performer") return "Performers";
   if (row.kind === "studio") return "Studios";
   if (isVideoRow(row)) return "Videos";
+  if (row.kind === "moment") return "Moments";
+  if (row.kind === "photo") return "Photos";
   return null;
 }
 
@@ -112,6 +117,8 @@ export function SpotlightSearch() {
   const [value, setValue] = useState("");
   const [active, setActive] = useState(0);
   const [surprise, setSurprise] = useState(false);
+  // Photos found by visual search, open in the viewer.
+  const [viewer, setViewer] = useState<{ photos: PhotoHit[]; index: number } | null>(null);
   const [recents, setRecents] = useState<string[]>(readRecentSearches);
   // Search or Ask. Kept when the palette closes, so ⌘K reopens where it was
   // left — and so is the Ask thread, so opening a video from an answer and
@@ -317,8 +324,6 @@ export function SpotlightSearch() {
     [actions, navigate, toast, isOwner],
   );
 
-  const { rows, ready } = useSuggestionRows(value);
-
   // Whether Ask is offered: AI on and the chat model installed. Checked when
   // the palette opens; with it off the palette is exactly Search, as before.
   const { data: aiStatus } = useQuery({
@@ -328,6 +333,7 @@ export function SpotlightSearch() {
     staleTime: 60_000,
   });
   const askOffered = aiStatus?.ask === true;
+  const { rows, ready } = useSuggestionRows(value, { visual: aiStatus?.visual === true });
   const asking = askOffered && mode === "ask";
 
   function switchMode(next: "search" | "ask", carry = "") {
@@ -405,6 +411,21 @@ export function SpotlightSearch() {
       void navigate({ to: "/watch/$itemId", params: { itemId: String(row.item.id) }, search: {} });
       return;
     }
+    // A moment opens its video at that second.
+    if (row.kind === "moment") {
+      void navigate({
+        to: "/watch/$itemId",
+        params: { itemId: String(row.moment.id) },
+        search: { autoplay: true, t: row.moment.atSeconds || undefined },
+      });
+      return;
+    }
+    // A photo opens in the viewer, with the other photos found beside it.
+    if (row.kind === "photo") {
+      const photos = rows.flatMap((r) => (r.kind === "photo" ? [r.photo] : []));
+      setViewer({ photos, index: Math.max(0, photos.findIndex((p) => p.id === row.photo.id)) });
+      return;
+    }
     void navigate({ to: "/browse", search: rowTarget(row) });
   }
 
@@ -450,12 +471,28 @@ export function SpotlightSearch() {
   const surpriseDialog = surprise ? (
     <SurpriseMe onClose={() => setSurprise(false)} />
   ) : null;
+  // Outside the guard for the same reason: choosing a photo closes the palette.
+  const photoViewer = viewer ? (
+    <PhotoLightbox
+      photos={viewer.photos}
+      index={viewer.index}
+      onIndexChange={(index) => setViewer((v) => (v ? { ...v, index } : v))}
+      onClose={() => setViewer(null)}
+      showAlbumLink
+    />
+  ) : null;
 
-  if (!open) return surpriseDialog;
+  if (!open) return (
+    <>
+      {surpriseDialog}
+      {photoViewer}
+    </>
+  );
 
   return (
     <>
       {surpriseDialog}
+      {photoViewer}
     <Portal>
       <div
         onMouseDown={(event) => {
@@ -526,6 +563,10 @@ export function SpotlightSearch() {
                 saving={aiStatus?.saving !== false}
                 initialDraft={askDraft}
                 onClose={() => setOpen(false)}
+                onOpenPhotos={(photos, index) => {
+                  setOpen(false);
+                  setViewer({ photos, index });
+                }}
               />
             </div>
           ) : (
@@ -655,6 +696,8 @@ export function SpotlightSearch() {
                     {(row.kind === "item" || row.kind === "meaning") && (
                       <ItemRowContent item={row.item} />
                     )}
+                    {row.kind === "moment" && <MomentRowContent moment={row.moment} />}
+                    {row.kind === "photo" && <PhotoRowContent photo={row.photo} />}
                     {row.kind === "studio" && (
                       <span className="min-w-0 flex-1 truncate font-medium">
                         {row.label}

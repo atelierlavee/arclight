@@ -23,8 +23,14 @@ deps="$desktop/staging/deps"
 mkdir -p "$deps/apps/server"
 cp "$repo/package.json" "$repo/package-lock.json" "$deps/"
 cp "$repo/apps/server/package.json" "$deps/apps/server/"
-(cd "$deps" && npm ci --omit=dev --workspace apps/server --include-workspace-root=false --no-audit --no-fund)
+(cd "$deps" && ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev --workspace apps/server --include-workspace-root=false --no-audit --no-fund)
 mv "$deps/node_modules" "$out/node_modules"
+# Visual search's onnxruntime carries a binary for six platforms (~200 MB);
+# the app only ever runs on Apple Silicon.
+ort="$out/node_modules/onnxruntime-node/bin/napi-v3"
+if [[ -d "$ort" ]]; then
+  find "$ort" -mindepth 2 -maxdepth 2 -type d ! -path "$ort/darwin/arm64" -exec rm -rf {} +
+fi
 # npm links the workspace into node_modules/@media-server/server -> ../../apps/server,
 # which dangles once $deps is gone and makes signing fail. Nothing imports it.
 rm -rf "$out/node_modules/@media-server"

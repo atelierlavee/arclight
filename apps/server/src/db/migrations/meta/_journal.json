@@ -526,6 +526,13 @@
       "when": 1797834974247,
       "tag": "0074_ai_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797925666515,
+      "tag": "0075_visual_search",
+      "breakpoints": true
     }
   ]
 }

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ChatFn, ChatMessage, ThinkMode } from "../ollama.js";
+import type { AiChatVisual } from "../../db/schema.js";
 import { ANSWER_NOW, LOOK_IT_UP, systemPrompt } from "./prompt.js";
-import { TOOL_NAMES, TOOLS, type AskContext, type ProposedAction, type ToolOutcome, type VideoSummary } from "./tools.js";
+import { activeTools, isTool, type AskContext, type ProposedAction, type ToolOutcome, type VideoSummary } from "./tools.js";
 
 /**
  * One question to Ask, start to finish.
@@ -35,6 +36,8 @@ export type AskResult = {
   itemIds: number[];
   actions: ProposedAction[];
   link: string | null;
+  /** Photos and moments from find_moments, shown under the answer. */
+  visual: AiChatVisual;
 };
 
 export async function runAsk({
@@ -64,6 +67,7 @@ export async function runAsk({
   const seen: VideoSummary[] = [];
   const actions: ProposedAction[] = [];
   let link: string | null = null;
+  const visual: AiChatVisual = { photos: [], moments: [] };
   let answer = "";
   let looked = false;
   let nudged = false;
@@ -77,7 +81,7 @@ export async function runAsk({
       const reply = await chat({
         messages,
         // No tools on the last round: the model has to answer.
-        tools: last ? [] : TOOLS,
+        tools: last ? [] : activeTools(),
         think: useThinking,
         signal: controller.signal,
       });
@@ -98,7 +102,7 @@ export async function runAsk({
       for (const call of calls) {
         // A small model sometimes invents a tool. It's told so, and gets
         // another round to use a real one; nothing runs.
-        if (!TOOL_NAMES.has(call.function.name)) {
+        if (!isTool(call.function.name)) {
           messages.push({
             role: "tool",
             tool_name: call.function.name,
@@ -112,6 +116,12 @@ export async function runAsk({
         }
         if (outcome.action && actions.length < 5) actions.push(outcome.action);
         if (outcome.link) link = outcome.link;
+        if (outcome.visual) {
+          for (const id of outcome.visual.photos) if (!visual.photos.includes(id) && visual.photos.length < MAX_ROWS) visual.photos.push(id);
+          for (const m of outcome.visual.moments) {
+            if (!visual.moments.some((v) => v.id === m.id) && visual.moments.length < MAX_ROWS) visual.moments.push(m);
+          }
+        }
         messages.push({ role: "tool", tool_name: call.function.name, content: cap(JSON.stringify(outcome.result)) });
       }
     }
@@ -122,7 +132,7 @@ export async function runAsk({
   if (!answer) {
     answer = actions.length ? "Here's what I'd do — confirm below." : "I couldn't find an answer to that.";
   }
-  return { answer, itemIds: rowsFor(answer, seen), actions, link };
+  return { answer, itemIds: rowsFor(answer, seen), actions, link, visual };
 }
 
 /** Earlier questions passed back with a follow-up, newest last. */

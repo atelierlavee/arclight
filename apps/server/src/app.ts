@@ -7,6 +7,7 @@ import { purgeExpiredSessions } from "./auth/sessions.js";
 import { failInterruptedScans } from "./scanner/pipeline.js";
 import { enableArtworkQueue } from "./scanner/artworkQueue.js";
 import { enableEmbedQueue } from "./ai/embedQueue.js";
+import { enableImageQueue } from "./ai/imageQueue.js";
 import { ensureVectorStore } from "./ai/vectorStore.js";
 import { startChatPruneSchedule } from "./ai/ask/chats.js";
 import { startScanSchedule } from "./scanner/schedule.js";
@@ -70,6 +71,9 @@ await failInterruptedScans();
 enableArtworkQueue();
 // Vectors for "More like this". Does nothing unless OLLAMA_URL is set.
 enableEmbedQueue();
+// Visual search's index of photos and video frames, in the background and
+// only while the machine is free. Does nothing without local AI and pgvector.
+enableImageQueue();
 // Saved Ask chats past their profile's Keep chats choice.
 startChatPruneSchedule();
 await startScanSchedule();

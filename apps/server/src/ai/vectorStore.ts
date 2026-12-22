@@ -31,7 +31,7 @@ export function vectorsReady(): boolean {
   return ready;
 }
 
-/** Same statements as migration 0073, each safe to repeat. */
+/** Same statements as migrations 0073 and 0075, each safe to repeat. */
 const CREATE_TABLE = [
   `CREATE TABLE IF NOT EXISTS "media_item_embeddings" (
     "media_item_id" integer PRIMARY KEY NOT NULL
@@ -44,6 +44,29 @@ const CREATE_TABLE = [
   )`,
   `CREATE INDEX IF NOT EXISTS "media_item_embeddings_hnsw_idx"
     ON "media_item_embeddings" USING hnsw ("embedding" vector_cosine_ops)`,
+  // Visual search (migration 0075).
+  `CREATE TABLE IF NOT EXISTS "photo_embeddings" (
+    "media_item_id" integer PRIMARY KEY NOT NULL
+      CONSTRAINT "photo_embeddings_media_item_id_media_items_id_fk"
+      REFERENCES "public"."media_items"("id") ON DELETE cascade ON UPDATE no action,
+    "model" text NOT NULL,
+    "embedding" vector(512) NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS "video_frame_embeddings" (
+    "id" serial PRIMARY KEY NOT NULL,
+    "media_item_id" integer NOT NULL
+      CONSTRAINT "video_frame_embeddings_media_item_id_media_items_id_fk"
+      REFERENCES "public"."media_items"("id") ON DELETE cascade ON UPDATE no action,
+    "at_seconds" integer NOT NULL,
+    "model" text NOT NULL,
+    "embedding" vector(512) NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS "photo_embeddings_hnsw_idx"
+    ON "photo_embeddings" USING hnsw ("embedding" vector_cosine_ops)`,
+  `CREATE INDEX IF NOT EXISTS "video_frame_embeddings_item_idx"
+    ON "video_frame_embeddings" USING btree ("media_item_id")`,
+  `CREATE INDEX IF NOT EXISTS "video_frame_embeddings_hnsw_idx"
+    ON "video_frame_embeddings" USING hnsw ("embedding" vector_cosine_ops)`,
 ];
 
 export async function ensureVectorStore(): Promise<boolean> {

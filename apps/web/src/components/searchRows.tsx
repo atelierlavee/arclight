@@ -7,6 +7,7 @@ import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { circleStyle, performerPortraitUrl } from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
 import { formatDuration } from "@/lib/utils";
+import { fetchVisual, type MomentHit, type PhotoHit } from "@/lib/visualApi";
 
 /**
  * The shared half of search: what a suggestion is, how it's fetched, and how
@@ -61,6 +62,10 @@ export type Row =
   | { kind: "item"; label: string; item: ItemHit }
   /** A video found by what the query describes, not its words (AI search). */
   | { kind: "meaning"; label: string; item: ItemHit }
+  /** A photo found by what it shows (visual search). */
+  | { kind: "photo"; label: string; photo: PhotoHit }
+  /** A moment inside a video found by what it shows; opens at that second. */
+  | { kind: "moment"; label: string; moment: MomentHit }
   | { kind: "query"; label: string };
 
 export async function fetchSuggestions(q: string): Promise<Suggestions> {
@@ -185,7 +190,14 @@ const MEANING_MIN_LENGTH = 3;
  * list. The plain-text row is always last, so a query matching nothing named
  * still has somewhere to go.
  */
-export function useSuggestionRows(value: string): { rows: Row[]; ready: boolean } {
+/**
+ * `visual`: also look for photos and moments by what they show. Only the
+ * palette asks, and only when the server says visual search is on.
+ */
+export function useSuggestionRows(
+  value: string,
+  { visual = false }: { visual?: boolean } = {},
+): { rows: Row[]; ready: boolean } {
   // Separate from the caller's value so every keystroke doesn't fire a
   // request; the input stays instant while the query trails it.
   const [debounced, setDebounced] = useState(value.trim());
@@ -204,6 +216,14 @@ export function useSuggestionRows(value: string): { rows: Row[]; ready: boolean 
     queryKey: qk.searchMeaning.forQuery(meaningQuery),
     queryFn: () => fetchMeaning(meaningQuery),
     enabled: meaningQuery.length >= MEANING_MIN_LENGTH,
+    staleTime: 60_000,
+  });
+
+  // Shares the slower debounce with meaning: both run a model on the server.
+  const { data: seen } = useQuery({
+    queryKey: qk.searchVisual.forQuery(meaningQuery),
+    queryFn: () => fetchVisual(meaningQuery),
+    enabled: visual && meaningQuery.length >= MEANING_MIN_LENGTH,
     staleTime: 60_000,
   });
 
@@ -232,6 +252,10 @@ export function useSuggestionRows(value: string): { rows: Row[]; ready: boolean 
     const listed = new Set((data?.items ?? []).map((i) => i.id));
     for (const i of meaning?.items ?? []) {
       if (!listed.has(i.id)) rows.push({ kind: "meaning", label: i.title, item: i });
+    }
+    if (visual) {
+      for (const m of seen?.moments ?? []) rows.push({ kind: "moment", label: m.title, moment: m });
+      for (const p of seen?.photos ?? []) rows.push({ kind: "photo", label: p.title, photo: p });
     }
   }
   if (value.trim()) rows.push({ kind: "query" as const, label: value.trim() });

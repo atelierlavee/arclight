@@ -17,6 +17,8 @@ import { visibleItems } from "../../library/visibility.js";
 import { smartRuleError, type SmartCondition, type SmartRule } from "../../collections/ruleCompiler.js";
 import type { ChatTool } from "../ollama.js";
 import { searchByMeaning } from "../semanticSearch.js";
+import { visualSearchEnabled } from "../clip.js";
+import { visualSearch } from "../visualSearch.js";
 import { nameList, resolveName, resolveNames } from "./names.js";
 
 /**
@@ -66,6 +68,8 @@ export type ToolOutcome = {
   action?: ProposedAction;
   /** A page with the fuller view: Wanted, Feed, Sins. */
   link?: string;
+  /** Photos and video moments found by what's in the picture (find_moments). */
+  visual?: { photos: number[]; moments: { id: number; at: number }[] };
 };
 
 const MAX_VIDEOS = 10;
@@ -183,6 +187,35 @@ export const TOOLS: ChatTool[] = [
 
 export const TOOL_NAMES = new Set(TOOLS.map((t) => t.function.name));
 
+/**
+ * Visual search as a tool. Offered only when the image index exists, so a
+ * Mac without it doesn't pay for a sixth tool description in every prompt.
+ */
+const FIND_MOMENTS: ChatTool = {
+  type: "function",
+  function: {
+    name: "find_moments",
+    description:
+      "Find photos and moments inside videos by what is visible in the picture: a place, clothing, a position, an act. Include a performer's name to search only their photos and videos.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "What the picture shows, e.g. 'in the shower' or 'Little Caprice in black lingerie'" },
+      },
+      required: ["query"],
+    },
+  },
+};
+
+/** The tools offered for this question. */
+export function activeTools(): ChatTool[] {
+  return visualSearchEnabled() ? [...TOOLS, FIND_MOMENTS] : TOOLS;
+}
+
+export function isTool(name: string): boolean {
+  return TOOL_NAMES.has(name) || (name === "find_moments" && visualSearchEnabled());
+}
+
 /** Runs one tool call. Never throws: a failure is a result the model can report. */
 export async function runTool(ctx: AskContext, name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
   try {
@@ -197,6 +230,8 @@ export async function runTool(ctx: AskContext, name: string, args: Record<string
         return await stashDb(ctx, args);
       case "suggest_action":
         return await suggestAction(ctx, args);
+      case "find_moments":
+        return await findMoments(ctx, args);
       default:
         return { result: { error: `There is no tool called ${name}.` } };
     }
@@ -802,4 +837,25 @@ export async function smartRuleFrom(
   }
   if (summary.length === 0) return { error: "Say what the collection should hold: tags, studio, rating, length, watched or resolution." };
   return { rule: { op: "AND", conditions }, summary };
+}
+
+// ── Visual search ──────────────────────────────────────────────────────────
+
+async function findMoments(ctx: AskContext, args: Record<string, unknown>): Promise<ToolOutcome> {
+  if (!visualSearchEnabled()) return { result: { error: "Searching by picture is off." } };
+  const query = str(args.query);
+  if (!query) return { result: { error: "Say what the picture should show." } };
+  const found = await visualSearch(query, ctx.profileId);
+  if (!found.photos.length && !found.moments.length) {
+    return { result: { found: 0, note: "Nothing in the photos or videos looks like that." } };
+  }
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return {
+    result: {
+      moments: found.moments.map((m) => ({ videoId: m.id, title: m.title, at: clock(m.atSeconds) })),
+      photos: found.photos.map((p) => ({ photoId: p.id, album: p.albumTitle })),
+      note: "The app shows these as rows under your answer; say briefly what was found.",
+    },
+    visual: { photos: found.photos.map((p) => p.id), moments: found.moments.map((m) => ({ id: m.id, at: m.atSeconds })) },
+  };
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ItemHit } from "@/components/searchRows";
+import type { MomentHit, PhotoHit } from "./visualApi";
 
 /**
  * Ask in ⌘K: the chatbot (server: api/ai.ts, ai/ask/).
@@ -10,7 +11,8 @@ import type { ItemHit } from "@/components/searchRows";
  * after it is confirmed, through the same calls the app's own buttons make.
  */
 
-export type AiStatus = { ask: boolean; model: string | null; saving: boolean };
+/** `visual`: visual search is on (photos and moments in ⌘K, More like this for photos). */
+export type AiStatus = { ask: boolean; model: string | null; saving: boolean; visual?: boolean };
 
 export type AskAction =
   | { type: "watchLater" | "queue" | "play"; videos: { id: number; title: string }[]; outcome?: Outcome }
@@ -33,6 +35,9 @@ export type AskMessage = {
   items: ItemHit[];
   actions: AskAction[];
   link: string | null;
+  /** Photos and video moments found by what's in the picture. */
+  photos?: PhotoHit[];
+  moments?: MomentHit[];
 };
 
 /** The conversation open in Ask: a saved chat's id (null until saved, or under private viewing). */
