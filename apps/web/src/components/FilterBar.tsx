@@ -366,7 +366,7 @@ export function FilterMenu({
               )}
 
               {(performerData?.performers.length ?? 0) > 0 && (
-                <Group label="Performers">
+                <Group label="Muses">
                   {performerData?.performers.slice(0, 24).map((performer) => (
                     <Choice
                       key={performer.id}

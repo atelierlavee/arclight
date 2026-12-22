@@ -153,7 +153,7 @@ function PerformerCards({ performers }: { performers: MediaItemDetail["performer
     queryKey: qk.performers.all,
     queryFn: async () => {
       const res = await fetch("/api/performers");
-      if (!res.ok) throw new Error(`Failed to load performers: ${res.status}`);
+      if (!res.ok) throw new Error(`Failed to load muses: ${res.status}`);
       return (await res.json()) as { performers: PerformerSummary[] };
     },
   });

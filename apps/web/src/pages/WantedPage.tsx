@@ -55,7 +55,7 @@ export function WantedPage() {
             </h1>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
               <span>
-                Hunted down on StashDB: every scene from the performers you follow, at the studios you collect.{" "}
+                Hunted down on StashDB: every scene from the muses you follow, at the studios you collect.{" "}
                 {data?.checkedAt ? `Checked ${timeAgo(data.checkedAt)}.` : data?.configured ? "Not checked yet." : ""}
               </span>
               {isOwner && data?.configured && (
@@ -83,8 +83,8 @@ export function WantedPage() {
           {data?.configured && groups.length === 0 && (
             <p className="max-w-xl text-muted-foreground">
               {data.checkedAt
-                ? "Gorged. You own every scene from the performers you follow at the studios you collect, or you've hidden the rest."
-                : "Nothing to hunt yet. Feed the obsession: follow the performers you can't stop thinking about and link them to StashDB from their page. Their scenes get tracked down daily."}
+                ? "Gorged. You own every scene from the muses you follow at the studios you collect, or you've hidden the rest."
+                : "Nothing to hunt yet. Feed the obsession: follow the muses you can't stop thinking about and link them to StashDB from their page. Their scenes get tracked down daily."}
             </p>
           )}
 

@@ -71,7 +71,7 @@ export function PerformerEditor({
     onError: (error) => {
       setPending(performers.map((p) => p.name));
       toast({
-        title: "Could not save performers",
+        title: "Could not save muses",
         description: error instanceof Error ? error.message : "Unknown error",
         variant: "error",
       });
@@ -136,7 +136,7 @@ export function PerformerEditor({
                 <button
                   type="button"
                   onClick={() => commit(pending.filter((n) => n !== name))}
-                  aria-label={`Remove performer ${name}`}
+                  aria-label={`Remove muse ${name}`}
                   className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-black/80 text-white opacity-0 ring-1 ring-white/30 transition-opacity hover:bg-black focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   <X className="size-3" />
@@ -147,7 +147,7 @@ export function PerformerEditor({
         })}
 
         {pending.length === 0 && !readOnly && (
-          <span className="text-xs text-muted-foreground">No performers yet</span>
+          <span className="text-xs text-muted-foreground">No muses yet</span>
         )}
         {pending.length === 0 && readOnly && (
           <span className="text-xs text-muted-foreground/60">—</span>
@@ -165,7 +165,7 @@ export function PerformerEditor({
               addPerformer();
             }
           }}
-          placeholder="Add performer…"
+          placeholder="Add muse…"
           className="w-28 border-b border-border bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
       </div>

@@ -360,7 +360,7 @@ function SearchResults({
   return (
     <>
       {performers.length > 0 && (
-        <Section title="Performers">
+        <Section title="Muses">
           {performers.map((performer) => {
             const portrait = performerPortraitUrl(performer);
             return (

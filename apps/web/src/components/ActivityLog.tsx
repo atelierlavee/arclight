@@ -48,7 +48,7 @@ const TYPE_CONFIG: Record<
   watch: { icon: Eye, label: "Watched", color: "text-blue-400" },
   edit: { icon: FileEdit, label: "Edited", color: "text-amber-400" },
   tag: { icon: Tag, label: "Tags", color: "text-purple-400" },
-  performer: { icon: User, label: "Performers", color: "text-pink-400" },
+  performer: { icon: User, label: "Muses", color: "text-pink-400" },
   scan: { icon: FolderSync, label: "Scans", color: "text-cyan-400" },
   backup: { icon: Archive, label: "Backups", color: "text-orange-400" },
   library: { icon: Database, label: "Library", color: "text-teal-400" },

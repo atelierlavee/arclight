@@ -196,7 +196,7 @@ export const QUESTS: QuestDef[] = [
     id: "new-face",
     group: "watch",
     title: "A new face",
-    description: "Watch a performer you've never watched before.",
+    description: "Watch a muse you've never watched before.",
     goal: 1,
     eligible: (ctx) =>
       exists(sql`select 1 from media_items mi where ${ctx.visible} and ${isVideo} and ${performerUnseen(ctx)}`),
@@ -280,7 +280,7 @@ export const QUESTS: QuestDef[] = [
     id: "follow-one",
     group: "curate",
     title: "Keep up",
-    description: "Follow a performer or a studio you don't follow yet.",
+    description: "Follow a muse or a studio you don't follow yet.",
     goal: 1,
     eligible: anyVideo,
     progress: async (ctx) =>

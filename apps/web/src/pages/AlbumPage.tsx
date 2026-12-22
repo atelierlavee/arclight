@@ -215,7 +215,7 @@ export function AlbumPage() {
                 })
               }
               onCancel={() => setReframing(false)}
-              note="Used on the albums page and on each performer's profile."
+              note="Used on the albums page and on each muse's profile."
             />
           )}
         </div>

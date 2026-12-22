@@ -150,7 +150,7 @@ export function Sidebar({
 
         <Link to="/performers" className={itemClass} activeProps={activeProps}>
           <Users className="size-4 shrink-0" />
-          Performers
+          Muses
         </Link>
         <Link to="/wanted" className={itemClass} activeProps={activeProps}>
           <Telescope className="size-4 shrink-0" />

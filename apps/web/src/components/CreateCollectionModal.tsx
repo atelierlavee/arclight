@@ -136,31 +136,31 @@ const FIELDS = {
     toApi: (value) => ({ field: "studio", op: "eq", value }),
   },
   performerAgeAbove: {
-    label: "a performer aged at least",
+    label: "a muse aged at least",
     input: "number",
     unit: "years, at release",
     toApi: (value) => ({ field: "performerAge", op: "gte", value: Number(value) }),
   },
   performerAgeBelow: {
-    label: "a performer aged at most",
+    label: "a muse aged at most",
     input: "number",
     unit: "years, at release",
     toApi: (value) => ({ field: "performerAge", op: "lte", value: Number(value) }),
   },
   performerTaller: {
-    label: "a performer at least",
+    label: "a muse at least",
     input: "number",
     unit: "cm tall",
     toApi: (value) => ({ field: "performerHeight", op: "gte", value: Number(value) }),
   },
   performerShorter: {
-    label: "a performer at most",
+    label: "a muse at most",
     input: "number",
     unit: "cm tall",
     toApi: (value) => ({ field: "performerHeight", op: "lte", value: Number(value) }),
   },
   performerGender: {
-    label: "a performer whose gender is",
+    label: "a muse whose gender is",
     input: (Object.keys(PERFORMER_GENDERS) as (keyof typeof PERFORMER_GENDERS)[]).map((gender) => ({
       value: gender,
       label: PERFORMER_GENDERS[gender].toLowerCase(),
@@ -168,22 +168,22 @@ const FIELDS = {
     toApi: (value) => ({ field: "performerAttribute", attribute: "gender", op: "eq", value }),
   },
   performerCountry: {
-    label: "a performer from",
+    label: "a muse from",
     input: "text",
     toApi: (value) => ({ field: "performerAttribute", attribute: "country", op: "eq", value }),
   },
   performerEthnicity: {
-    label: "a performer whose ethnicity is",
+    label: "a muse whose ethnicity is",
     input: "text",
     toApi: (value) => ({ field: "performerAttribute", attribute: "ethnicity", op: "eq", value }),
   },
   performerHair: {
-    label: "a performer with hair colour",
+    label: "a muse with hair colour",
     input: "text",
     toApi: (value) => ({ field: "performerAttribute", attribute: "hairColor", op: "eq", value }),
   },
   performerEyes: {
-    label: "a performer with eye colour",
+    label: "a muse with eye colour",
     input: "text",
     toApi: (value) => ({ field: "performerAttribute", attribute: "eyeColor", op: "eq", value }),
   },

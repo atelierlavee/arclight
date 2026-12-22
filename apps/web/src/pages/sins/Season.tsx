@@ -429,7 +429,7 @@ function GoalColumn({
 const RULES: [string, string][] = [
   ["Each minute you watch", "1 sin, up to 120 a day"],
   ["Finishing a video", "20 sin"],
-  ["A performer or studio you've never watched", "30 sin"],
+  ["A muse or studio you've never watched", "30 sin"],
   ["A weekly quest", "100 sin, plus 100 for all three"],
   ["A season trial", "500 sin"],
   ["A trophy", "150 bronze · 300 silver · 600 gold"],

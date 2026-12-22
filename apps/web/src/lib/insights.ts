@@ -512,9 +512,9 @@ export function achievements(data: Insights, today: string): Achievement[] {
       ["explorer-t3", "Cartographer", "Finish videos from 30 different studios.", 30],
     ]),
     ...tiers("people", performersSeen, count_, [
-      ["people-t1", "People person", "Watch videos with 10 different performers.", 10],
-      ["people-t2", "Social butterfly", "Watch videos with 25 different performers.", 25],
-      ["people-t3", "Who's who", "Watch videos with 50 different performers.", 50],
+      ["people-t1", "People person", "Watch videos with 10 different muses.", 10],
+      ["people-t2", "Social butterfly", "Watch videos with 25 different muses.", 25],
+      ["people-t3", "Who's who", "Watch videos with 50 different muses.", 50],
     ]),
     ...tiers("counter", data.oLog?.length ?? 0, count_, [
       ["counter-t1", "First count", "Use the counter ten times.", 10],
@@ -574,7 +574,7 @@ export function achievements(data: Insights, today: string): Achievement[] {
         title: kind === "performer" ? `All of ${closest.name}` : `${closest.name} completionist`,
         description:
           kind === "performer"
-            ? `Watch every video of a performer — ${closest.name} is closest.`
+            ? `Watch every video of a muse — ${closest.name} is closest.`
             : `Finish every video from a studio — ${closest.name} is closest.`,
         earned: false,
         progress: closest.finishedCount / closest.videoCount,

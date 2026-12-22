@@ -52,7 +52,7 @@ function LibrarySearch({ initial }: { initial?: string }) {
         type="search"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Search titles, performers, studios, tags"
+        placeholder="Search titles, muses, studios, tags"
         aria-label="Search the library"
         className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
       />
@@ -189,7 +189,7 @@ export function BrowsePage() {
     : studio
       ? `Studio: ${studio}`
       : performer
-        ? `Performer: ${performer}`
+        ? `Muse: ${performer}`
         : kind
           ? kind.charAt(0).toUpperCase() + kind.slice(1) + "s"
           : q

@@ -95,7 +95,7 @@ const CHAPTERS: Chapter[] = [
     light: ["#00c6ff", "#b026ff"],
     kicker: "02 / The faces you remember",
     title: ["Some faces are", "simply unforgettable."],
-    body: "The performers, studios, and scenes that keep finding their way back into your thoughts. Every name and detail, right where you need it.",
+    body: "The muses, studios, and scenes that keep finding their way back into your thoughts. Every name and detail, right where you need it.",
     callouts: [{ icon: Sparkles, text: "Matched in seconds" }, { icon: Check, text: "Cast and date filled in" }],
     view: InboxView,
   },
@@ -115,7 +115,7 @@ const CHAPTERS: Chapter[] = [
     light: ["#b026ff", "#ff7a45"],
     kicker: "04 / New temptations",
     title: ["There's always something", "worth coming back for."],
-    body: "A new release. Someone who catches your eye. Keep up with the performers and studios that deserve your attention.",
+    body: "A new release. Someone who catches your eye. Keep up with the muses and studios that deserve your attention.",
     callouts: [{ icon: Sparkles, text: "5 releases this week" }, { icon: Heart, text: "Following 24" }],
     view: FeedView,
   },
@@ -997,11 +997,11 @@ function Bento({ stills }: { stills: string[] }) {
     <div className="mt-16 grid gap-4 md:mt-20 md:grid-cols-3">
       <Card className="md:col-span-2" delay={0}>
         <SearchDemo stills={stills} />
-        <CardText icon={Search} title="Find your next fixation" text="Search your collection for the faces, scenes, and performers you're craving." />
+        <CardText icon={Search} title="Find your next fixation" text="Search your collection for the faces, scenes, and muses you're craving." />
       </Card>
       <Card delay={100}>
         <WantedDemo stills={stills} />
-        <CardText icon={Heart} title="Follow your favourites" text="Keep the performers and studios you love within reach." />
+        <CardText icon={Heart} title="Follow your favourites" text="Keep the muses and studios you love within reach." />
       </Card>
       <Card delay={0}>
         <PerformerDemo stills={stills} />
@@ -1043,7 +1043,7 @@ function SearchDemo({ stills }: { stills: string[] }) {
               <div className="h-2 rounded-full bg-white/50" style={{ width: `${55 - i * 12}%` }} />
               <div className="h-1.5 w-1/4 rounded-full bg-white/20" />
             </div>
-            <span className="text-[10px] text-zinc-500">{["Performer", "Scene", "Scene"][i]}</span>
+            <span className="text-[10px] text-zinc-500">{["Muse", "Scene", "Scene"][i]}</span>
           </div>
         ))}
       </div>

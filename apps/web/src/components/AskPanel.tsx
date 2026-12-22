@@ -42,7 +42,7 @@ import { ItemRowContent } from "./searchRows";
 const EXAMPLES = [
   "Something under 20 minutes with someone I follow that I haven't finished",
   "Who did I watch most this month?",
-  "What am I missing from my favourite performer?",
+  "What am I missing from my favourite muse?",
 ];
 
 export function AskPanel({

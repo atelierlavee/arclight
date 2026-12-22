@@ -232,7 +232,7 @@ export async function savePerformers(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ performerNames }),
   });
-  if (!res.ok) throw new Error(`Failed to save performers: ${res.status}`);
+  if (!res.ok) throw new Error(`Failed to save muses: ${res.status}`);
   return res.json();
 }
 

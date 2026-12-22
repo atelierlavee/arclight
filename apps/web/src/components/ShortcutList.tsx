@@ -60,7 +60,7 @@ export function ShortcutList() {
             turning it off asks for your privacy password, if you've set one.
           </Row>
           <Row keys={[SEARCH_SHORTCUT]}>
-            Search and jump from anywhere: performers, studios and titles as you type, and every
+            Search and jump from anywhere: muses, studios and titles as you type, and every
             page, action and setting by name. Arrow keys move through them, Enter opens the
             highlighted one.
           </Row>

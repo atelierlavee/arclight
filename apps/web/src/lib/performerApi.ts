@@ -307,7 +307,7 @@ export function withStudioCircles(network: PerformerNetwork): PerformerNetwork {
 
 export async function fetchPerformerNetwork(by: NetworkMode): Promise<PerformerNetwork> {
   const res = await fetch(`/api/performers/network?by=${by}`);
-  if (!res.ok) throw new Error(`Failed to load the performer network: ${res.status}`);
+  if (!res.ok) throw new Error(`Failed to load the muse network: ${res.status}`);
   return res.json();
 }
 
@@ -366,7 +366,7 @@ export async function fetchSharedVideos(
 
 export async function fetchPerformer(id: number): Promise<PerformerDetail> {
   const res = await fetch(`/api/performers/${id}`);
-  if (!res.ok) throw new Error(`Failed to load performer: ${res.status}`);
+  if (!res.ok) throw new Error(`Failed to load muse: ${res.status}`);
   return res.json();
 }
 

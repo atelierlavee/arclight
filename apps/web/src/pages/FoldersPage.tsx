@@ -1101,7 +1101,7 @@ function FileNotes({ file, onOpen }: { file: DiskFile; onOpen: (path: string) =>
         ) : (
           <span
             className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-muted-foreground"
-            title="Its name matches this performer, who has no folder yet"
+            title="Its name matches this muse, who has no folder yet"
           >
             <FolderInput className="size-3" />
             <span className="sensitive">A folder for {file.suggestion.name}?</span>

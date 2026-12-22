@@ -78,7 +78,7 @@ export function whyRelated(source: RelatedSource | undefined, item: MediaCardIte
     source.performers.some((own) => own.id === performer.id),
   );
   if (shared.length > 0) {
-    return `Same performer · ${shared
+    return `Same muse · ${shared
       .slice(0, 2)
       .map((performer) => performer.name)
       .join(", ")}`;

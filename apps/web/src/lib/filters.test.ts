@@ -53,7 +53,7 @@ describe("activeFilterChips", () => {
     const labels = activeFilterChips(filters).map((chip) => chip.label);
     expect(labels).toEqual([
       "Tag: indoor",
-      "Performer: Alice",
+      "Muse: Alice",
       "Studio: Acme",
       "Year: 2019",
       "Unwatched",

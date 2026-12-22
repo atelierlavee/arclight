@@ -48,7 +48,7 @@ const SWIPE_MS = 600;
 const KIND_LABELS: Record<Channel["kind"], string> = {
   mix: "Your mix",
   category: "Category",
-  performer: "Performer",
+  performer: "Muse",
   studio: "Studio",
   tag: "Tag",
 };
@@ -807,7 +807,7 @@ function OffAir() {
       <p className="relative max-w-md text-white/60">
         Nothing on, and you’re wide awake. Channels are your favourites, your top rated, what you haven't watched, each category, and up to a dozen
         performers and studios you follow. Rate, favourite or follow something and there'll be something on — or
-        open any performer, studio or tag and press Channel.
+        open any muse, studio or tag and press Channel.
       </p>
       <Link to="/" className="relative rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black">
         Back home

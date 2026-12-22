@@ -352,7 +352,7 @@ function MusePicker({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search your favourites and follows"
-        aria-label="Search performers"
+        aria-label="Search muses"
         className="mb-2 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
       />
       <ul className="max-h-56 overflow-y-auto text-sm">

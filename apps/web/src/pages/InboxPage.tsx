@@ -619,7 +619,7 @@ function InboxPageContent() {
               </div>
 
               <div key={item.id} className="mt-5 grid min-w-0 gap-4 md:grid-cols-2">
-                <Panel label="Performers">
+                <Panel label="Muses">
                   <PerformerEditor itemId={item.id} performers={item.performers} source="user" />
                 </Panel>
                 <Panel label="Tags">

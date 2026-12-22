@@ -42,7 +42,7 @@ export function Following({ stats }: { stats: FollowingStats }) {
         <Figure label="Following" value={String(stats.following.performers + stats.following.studios)} />
       </dl>
       <p className="-mt-6 max-w-prose text-sm text-muted-foreground">
-        How much of your watching belongs to the ones you follow, performers and studios alike.
+        How much of your watching belongs to the ones you follow, muses and studios alike.
       </p>
 
       <div className="grid gap-10 md:grid-cols-2">

@@ -26,7 +26,7 @@ const LABELS: Record<string, string> = {
   previews: "Hover previews",
   "scrub-sprites": "Seek-bar previews",
   thumbnails: "Thumbnails",
-  "performer-images": "Performer images",
+  "performer-images": "Muse images",
   "item-thumbnails": "Custom thumbnails",
   "kind-covers": "Category covers",
 };

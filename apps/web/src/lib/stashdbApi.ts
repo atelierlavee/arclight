@@ -43,7 +43,7 @@ export async function linkStashDbPerformer(performerId: number, stashdbId: strin
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ stashdbId, photo }),
   });
-  if (!res.ok) throw await failure(res, "Could not link the performer");
+  if (!res.ok) throw await failure(res, "Could not link the muse");
 }
 
 /** A name from a scene match, and whether the library already has it. */

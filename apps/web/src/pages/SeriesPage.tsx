@@ -85,7 +85,7 @@ function CastLine({ cast }: { cast: NonNullable<SeriesDetail["performers"]> }) {
     queryKey: qk.performers.all,
     queryFn: async () => {
       const res = await fetch("/api/performers");
-      if (!res.ok) throw new Error(`Failed to load performers: ${res.status}`);
+      if (!res.ok) throw new Error(`Failed to load muses: ${res.status}`);
       return (await res.json()) as { performers: PerformerSummary[] };
     },
   });
@@ -139,7 +139,7 @@ function EpisodeCast({ cast }: { cast: { id: number; name: string }[] }) {
     queryKey: qk.performers.all,
     queryFn: async () => {
       const res = await fetch("/api/performers");
-      if (!res.ok) throw new Error(`Failed to load performers: ${res.status}`);
+      if (!res.ok) throw new Error(`Failed to load muses: ${res.status}`);
       return (await res.json()) as { performers: PerformerSummary[] };
     },
   });
@@ -208,7 +208,7 @@ function RelatedSeriesRow({ seriesId }: { seriesId: number }) {
             <span className="-mt-1 block text-xs text-muted-foreground">
               {entry.episodeCount} {entry.episodeCount === 1 ? "episode" : "episodes"} ·{" "}
               {entry.sharedPerformers > 0
-                ? `${entry.sharedPerformers} shared ${entry.sharedPerformers === 1 ? "performer" : "performers"}`
+                ? `${entry.sharedPerformers} shared ${entry.sharedPerformers === 1 ? "muse" : "muses"}`
                 : "Same studio"}
             </span>
           </Link>

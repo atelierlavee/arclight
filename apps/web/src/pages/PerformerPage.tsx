@@ -959,7 +959,7 @@ function OwnerMenu({
             ) : (
               <Archive className="size-4 text-muted-foreground" />
             )}
-            {performer.archivedAt ? "Restore performer" : "Archive performer"}
+            {performer.archivedAt ? "Restore muse" : "Archive muse"}
           </button>
         </div>
       )}
@@ -1042,7 +1042,7 @@ export function PerformerPage() {
         title: next ? "Archived" : "Restored",
         description: next
           ? "Out of the home row, search and the network. Their videos are untouched."
-          : "Back on the performers page.",
+          : "Back on the Muses page.",
       });
     },
     onError: (error) =>
@@ -1060,9 +1060,9 @@ export function PerformerPage() {
 
   if (isError) {
     return (
-      <AppShell title="Performer not found">
+      <AppShell title="Muse not found">
         <p className="px-4 text-sm text-muted-foreground md:px-6">
-          That performer doesn’t exist — it may have been deleted.
+          That muse doesn’t exist — it may have been deleted.
         </p>
       </AppShell>
     );
@@ -1081,7 +1081,7 @@ export function PerformerPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[68px] md:px-6 md:pt-4">
             <Breadcrumbs
               overlay={!light}
-              items={[{ label: "Performers", to: "/performers" }, { label: performer.name }]}
+              items={[{ label: "Muses", to: "/performers" }, { label: performer.name }]}
             />
           </div>
           {/* The stage: their picture under a spotlight, the name beneath. */}
@@ -1315,7 +1315,7 @@ export function PerformerPage() {
                   saving={saveFraming.isPending}
                   onSave={(next) => saveFraming.mutate(next)}
                   onCancel={() => setReframing(null)}
-                  note="Used for the tiles on the performers page, the home row and elsewhere. The round picture has its own framing."
+                  note="Used for the tiles on the Muses page, the home row and elsewhere. The round picture has its own framing."
                 />
               </div>
             )}

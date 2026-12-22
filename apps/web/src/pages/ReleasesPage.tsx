@@ -206,7 +206,7 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
           )}
           {data?.configured && !data.following && (
             <p className="mx-auto max-w-xl text-center text-muted-foreground">
-              No one to wait up for. Follow performers or studios linked to StashDB and their releases show here.
+              No one to wait up for. Follow muses or studios linked to StashDB and their releases show here.
             </p>
           )}
 

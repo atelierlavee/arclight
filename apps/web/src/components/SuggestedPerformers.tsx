@@ -44,7 +44,7 @@ export function SuggestedPerformers() {
   return (
     <section className="space-y-8 border-t border-border/60 pt-16">
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Performers to follow</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Muses to follow</p>
         <h2 className="text-3xl font-black tracking-tight md:text-5xl">Often with who you follow</h2>
         <p className="text-sm text-muted-foreground">Counted from their scenes at studios you collect.</p>
       </div>

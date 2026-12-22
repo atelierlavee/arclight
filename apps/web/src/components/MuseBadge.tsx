@@ -5,7 +5,7 @@ import { Crown } from "lucide-react";
 import { useMuseId } from "@/lib/museApi";
 import { cn } from "@/lib/utils";
 
-/** A "Muse" mark on this week's muse, wherever they appear; nothing for anyone else. */
+/** A "This week" mark on this week's muse, wherever they appear; nothing for anyone else. */
 export function MuseBadge({ performerId, className }: { performerId: number; className?: string }) {
   const museId = useMuseId();
   if (museId !== performerId) return null;
@@ -18,7 +18,7 @@ export function MuseBadge({ performerId, className }: { performerId: number; cla
       )}
     >
       <Crown className="size-3" />
-      Muse
+      This week
     </span>
   );
 }

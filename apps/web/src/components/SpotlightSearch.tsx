@@ -104,7 +104,7 @@ function isVideoRow(row: Row): boolean {
  * "Search for …" row closes the list without a heading.
  */
 function sectionOf(row: Row): string | null {
-  if (row.kind === "performer") return "Performers";
+  if (row.kind === "performer") return "Muses";
   if (row.kind === "studio") return "Studios";
   if (isVideoRow(row)) return "Videos";
   if (row.kind === "moment") return "Moments";
@@ -246,7 +246,7 @@ export function SpotlightSearch() {
       },
       {
         id: "performers",
-        label: "Performers",
+        label: "Muses",
         group: "Navigate",
         icon: Users,
         run: () => void navigate({ to: "/performers" }),

@@ -462,7 +462,7 @@ export const CHALLENGES: ChallengeDef[] = [
   {
     id: "one-obsession",
     title: "One obsession",
-    description: "Finish 5 videos with the same performer.",
+    description: "Finish 5 videos with the same muse.",
     goal: 5,
     progress: (profile, season) =>
       scalar(sql`

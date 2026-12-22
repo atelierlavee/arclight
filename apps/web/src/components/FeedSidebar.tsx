@@ -198,7 +198,7 @@ function Suggested() {
                     {suggestion.name}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {suggestion.reason || (suggestion.kind === "studio" ? "Studio" : "Performer")}
+                    {suggestion.reason || (suggestion.kind === "studio" ? "Studio" : "Muse")}
                   </span>
                 </span>
               </Link>

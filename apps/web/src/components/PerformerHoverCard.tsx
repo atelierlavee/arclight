@@ -239,7 +239,7 @@ export function PerformerHoverCard({
             }
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-foreground px-3 py-2 text-sm font-semibold text-background transition-colors hover:bg-foreground/85"
           >
-            Open performer <ArrowRight className="size-4" />
+            Open muse <ArrowRight className="size-4" />
           </button>
         </div>
       </div>

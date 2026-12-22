@@ -138,7 +138,7 @@ export function FollowingManager() {
           <div className="max-w-prose space-y-1 text-sm text-muted-foreground">
             <p>No one has you hooked yet.</p>
             <p>
-              Follow a performer or a studio from their page, or from the suggestions below, and every
+              Follow a muse or a studio from their page, or from the suggestions below, and every
               new video they make lands here in the feed.
             </p>
           </div>
@@ -146,7 +146,7 @@ export function FollowingManager() {
 
         {performers.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-sm font-semibold tracking-tight">Performers</h2>
+            <h2 className="text-sm font-semibold tracking-tight">Muses</h2>
             <ul className="grid gap-2">
               {performers.map((performer) => (
                 <FollowedRow

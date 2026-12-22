@@ -130,7 +130,7 @@ export function activeFilterChips(filters: Filters): FilterChip[] {
   }
   for (const performer of filters.performers) {
     chips.push({
-      label: `Performer: ${performer}`,
+      label: `Muse: ${performer}`,
       without: {
         ...filters,
         performers: filters.performers.filter((p) => p !== performer),

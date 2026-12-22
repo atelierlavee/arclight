@@ -300,7 +300,7 @@ function FeedStream() {
                 <>
                   <p className="text-lg font-semibold">No one has their hooks in you yet.</p>
                   <p className="max-w-xs text-sm text-muted-foreground">
-                    Pick your obsessions. Follow performers and studios and every new video they make lands here.
+                    Pick your obsessions. Follow muses and studios and every new video they make lands here.
                   </p>
                   <Link
                     to="/feed"

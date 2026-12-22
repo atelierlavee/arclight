@@ -167,8 +167,8 @@ function SearchToggle({ value, onChange }: { value: string; onChange: (query: st
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Find a performer"
-        title="Find a performer"
+        aria-label="Find a muse"
+        title="Find a muse"
         className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <Search className="size-4" />
@@ -184,8 +184,8 @@ function SearchToggle({ value, onChange }: { value: string; onChange: (query: st
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.key === "Escape" && close()}
         onBlur={() => value === "" && setOpen(false)}
-        placeholder="Find a performer…"
-        aria-label="Find a performer"
+        placeholder="Find a muse…"
+        aria-label="Find a muse"
         className="w-40 rounded-full border border-border bg-secondary/80 py-1 pl-8 pr-7 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60 sm:w-56"
       />
       <button
@@ -388,10 +388,10 @@ export function PerformersPage() {
   return (
     <PageScope name="performers">
       <AppShell
-        title="Performers"
+        title="Muses"
         subtitle={
           performers.length > 0
-            ? `${performers.length} ${performers.length === 1 ? "performer" : "performers"} · Every one of them a weakness`
+            ? `${performers.length} ${performers.length === 1 ? "muse" : "muses"} · Every one of them a weakness`
             : undefined
         }
         actions={

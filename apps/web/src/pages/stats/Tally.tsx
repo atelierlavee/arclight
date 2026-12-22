@@ -27,7 +27,7 @@ export function Tally({
 
       <div className="grid gap-10 md:grid-cols-2">
         <Ranking title="Most counted videos" rows={summary.videos} onOpen={onOpenItem} />
-        <Ranking title="Most counted performers" rows={summary.performers} />
+        <Ranking title="Most counted muses" rows={summary.performers} />
       </div>
     </div>
   );

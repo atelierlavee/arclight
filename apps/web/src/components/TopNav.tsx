@@ -68,7 +68,7 @@ export function TopNav() {
           Library
         </Link>
         <Link to="/performers" className={linkClass}>
-          Performers
+          Muses
         </Link>
         <Link to="/channels" className={linkClass}>
           Channels

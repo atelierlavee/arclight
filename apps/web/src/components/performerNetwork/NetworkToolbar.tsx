@@ -70,7 +70,7 @@ export function NetworkToolbar({
         list="performer-network-names"
         value={search}
         onChange={(e) => onSearch(e.target.value)}
-        placeholder="Find a performer"
+        placeholder="Find a muse"
         className="h-8 w-48 rounded-md border border-input bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-ring"
       />
       <datalist id="performer-network-names">
@@ -86,7 +86,7 @@ export function NetworkToolbar({
           onChange={(e) => setShowIsolated(e.target.checked)}
           className="accent-foreground"
         />
-        Show performers with no connections
+        Show muses with no connections
       </label>
 
       {mode === "studios" && (

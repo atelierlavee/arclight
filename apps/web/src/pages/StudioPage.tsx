@@ -52,7 +52,7 @@ function StudioStats({ studio }: { studio: StudioDetail }) {
   if (duration) parts.push(duration);
   if (studio.performers.length > 0) {
     parts.push(
-      `${studio.performers.length} ${studio.performers.length === 1 ? "performer" : "performers"}`,
+      `${studio.performers.length} ${studio.performers.length === 1 ? "muse" : "muses"}`,
     );
   }
   if (studio.albumCount > 0) {

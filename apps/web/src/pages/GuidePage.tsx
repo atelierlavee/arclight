@@ -119,11 +119,11 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Sync", "Matches the video to its scene on StashDB and brings in the title, release date, description, cover and tags; the performers, with their photos and profiles; the studio, with its network; and the scene's chapters from ThePornDB."],
+            ["Sync", "Matches the video to its scene on StashDB and brings in the title, release date, description, cover and tags; the muses, with their photos and profiles; the studio, with its network; and the scene's chapters from ThePornDB."],
             ["Check before saving", "The match is shown before anything is written, so a wrong scene can be skipped. You can also fill in or correct any detail by hand."],
             ["Remembered", "Once a video is matched, the match is kept, so syncing it again later to pick up new details is one click."],
             ["Approve", "Marking a video done renames its file and moves it into the library. With the drive unplugged it still moves into the library, and the file is renamed at the next Sync library. Done too early? Move it back to the Inbox from its menu."],
-            ["File names", "Details are never read from file names. The File name field in the Inbox shows the name the file gets when you mark it done, built from the synced details as [Studio] Performers - date - Title; edit it first if you like, and a name you type is kept until the video's details change. The file stays in its folder, and subtitles beside it are renamed with it. A video with no studio keeps its name."],
+            ["File names", "Details are never read from file names. The File name field in the Inbox shows the name the file gets when you mark it done, built from the synced details as [Studio] Muses - date - Title; edit it first if you like, and a name you type is kept until the video's details change. The file stays in its folder, and subtitles beside it are renamed with it. A video with no studio keeps its name."],
           ]}
         />
         <Tip>
@@ -146,8 +146,8 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Search", "Searches titles, performers, studios and tags as you type."],
-            ["Filters", "The sliders icon opens them: watched or unwatched, organised or not, favourites, Watch Later, who you follow, a minimum star rating, length (under 10 minutes up to over an hour), resolution (SD to 4K), file format, when it was added (today, this week, month or year), and specific tags or performers. Filters combine, and each one shows as a chip you can remove on its own."],
+            ["Search", "Searches titles, muses, studios and tags as you type."],
+            ["Filters", "The sliders icon opens them: watched or unwatched, organised or not, favourites, Watch Later, who you follow, a minimum star rating, length (under 10 minutes up to over an hour), resolution (SD to 4K), file format, when it was added (today, this week, month or year), and specific tags or muses. Filters combine, and each one shows as a chip you can remove on its own."],
             ["Sort", "Newest release first by default. Also oldest release, recently added, oldest added, title A–Z or Z–A, longest or shortest, recently watched, most played, highest rated, saved for later, largest or smallest file, and random."],
             ["Layout", "Grid shows big tiles. List shows two records a row, each with its year, length and the start of its description; rest the pointer on one for the whole description. Your choice is remembered."],
             ["Studios and Moods", "Your busiest studios, each with how many videos it has, and your most-used tags. One click narrows the grid; click again to clear. Show all lists the rest."],
@@ -181,7 +181,7 @@ const SECTIONS: Section[] = [
             ["Seek bar", "Frame previews as you scrub, and a faint curve showing the parts you come back to most."],
             ["Hot moments", <>Press <Kbd>X</Kbd> or <Kbd>B</Kbd> to mark the moment hot. The marks glow on the seek bar, lead your Best bits, and are listed under Hot moments below the video, to jump back to or remove.</>],
             ["Chapters", "Scene chapters from ThePornDB appear as a row of frames that follows playback. [ and ] jump to the previous or next one."],
-            ["X-Ray", "Shows who's in the scene, with a link to each performer."],
+            ["X-Ray", "Shows who's in the scene, with a link to each muse."],
             ["Contact sheet", "The whole video laid out as a grid of frames; click one to play from there."],
             ["Queue", "Line up what plays next from any tile's menu, or start Play From Here on any grid to carry on through it."],
             ["Keeps playing", "Scroll down and the controls move into the top bar. Leave the page and a mini player carries on in the corner."],
@@ -215,10 +215,10 @@ const SECTIONS: Section[] = [
             ["Tags", <>Tags can sit inside families, so a broad tag covers its narrower ones, and can have aliases, so two spellings count as one. Manage them on <To to="/tags">Tags</To>.</>],
             ["Studios", <>Studios group into the networks they belong to. See them on <To to="/studios">Studios</To>.</>],
             ["Categories", "Broad shelves, filed by studio: Glamour, Cinematic, Hardcore, Raw, Amateur and Classics come ready, and you can make your own."],
-            ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a performer, a rating) and let them keep themselves up to date as the library grows."],
+            ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a muse, a rating) and let them keep themselves up to date as the library grows."],
             ["Stories", <>Series of related scenes, in order, with covers. See <To to="/series">Stories</To>.</>],
             ["Albums", <>Photo sets that came with your videos, with a slideshow and zoom. See <To to="/albums">Albums</To>.</>],
-            ["Notes", "Private notes on videos and performers."],
+            ["Notes", "Private notes on videos and muses."],
             ["Missing videos", <>Files the library can no longer find on disk are listed on <To to="/missing">Missing</To>. Everything you added to them is kept, ready for when the file comes back.</>],
           ]}
         />
@@ -232,18 +232,18 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <P>
-          Following a performer or studio does two things: it brings their videos forward in your own
+          Following a muse or studio does two things: it brings their videos forward in your own
           library, and it tells Arc Light whose new releases to look for on StashDB.
         </P>
         <Points
           items={[
-            ["Performers", <>Profiles, photos, a career timeline and everyone they've worked with. Find them on <To to="/performers">Performers</To>.</>],
-            ["Following", <>Follow performers and studios from their pages. <strong>Manage</strong> on <To to="/feed">Feed</To> lists them and suggests more from what you watch.</>],
+            ["Muses", <>Profiles, photos, a career timeline and everyone they've worked with. Find them on <To to="/performers">Muses</To>.</>],
+            ["Following", <>Follow muses and studios from their pages. <strong>Manage</strong> on <To to="/feed">Feed</To> lists them and suggests more from what you watch.</>],
             ["Feed", <>New videos from who you follow, as one stream to scroll. See <To to="/feed">Feed</To>.</>],
-            ["Wanted", <>Scenes on StashDB from performers you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
+            ["Wanted", <>Scenes on StashDB from muses you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>.</>],
             ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
-            ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any performer, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],
+            ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any muse, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],
             ["Moments", <>Your library as a feed of short stretches, one at a time, full screen: your best bits, chapters, the middle of videos you've never opened and the later parts of ones you gave up on early. Swipe, scroll or press ↓ for the next; Enter watches the whole video from there. What you stay on and what you swipe past re-orders what comes next, for as long as the feed is open; nothing is saved and nothing goes into your history. It's the <strong>Moments</strong> switch at the top of <To to="/channels">Channels</To>.</>],
           ]}
         />
@@ -263,7 +263,7 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite performers and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
+            ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite muses and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
             ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
             ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a couple of chapters to favourite. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
           ]}

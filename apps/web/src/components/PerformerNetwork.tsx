@@ -314,7 +314,7 @@ export function PerformerNetwork({
         ? "No one left standing. Loosen the filters."
         : mode === "studios"
           ? "No one has crossed paths at a studio yet."
-          : "No one has shared a scene yet. Links appear once a video credits more than one performer, from a StashDB sync or by hand.";
+          : "No one has shared a scene yet. Links appear once a video credits more than one muse, from a StashDB sync or by hand.";
 
   // No early return while loading: the canvas has to exist on the first
   // render, or the effects that attach to it (sizing, wheel zoom) run against
@@ -405,7 +405,7 @@ export function PerformerNetwork({
           }}
           onDoubleClick={onDoubleClick}
           onContextMenu={onContextMenu}
-          aria-label="Graph of how performers connect to each other"
+          aria-label="Graph of how muses connect to each other"
           role="img"
         />
 
