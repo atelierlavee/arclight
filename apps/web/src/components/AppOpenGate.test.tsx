@@ -180,3 +180,54 @@ describe("panic key and auto-lock", () => {
     expect(screen.getByText("Private library")).toBeInTheDocument();
   });
 });
+
+describe("in the Mac app", () => {
+  // The Mac app's bridge (desktop/src/preload.ts); nothing on it is needed here.
+  const asMacApp = () => vi.stubGlobal("arcDesktop", {});
+  const esc = () => fireEvent.keyDown(window, { key: "Escape" });
+  /** Quitting and reopening the app: the session (and its unlock) is gone, local storage stays. */
+  const quitAndReopen = (view: ReturnType<typeof renderGate>) => {
+    view.unmount();
+    sessionStorage.clear();
+    return renderGate();
+  };
+
+  it("locks as Arc Light, not Focus, in Arc Light mode", async () => {
+    asMacApp();
+    vi.mocked(fetchPrivacyStatus).mockResolvedValue({ hasPassword: true });
+    vi.mocked(fetchPasskeys).mockResolvedValue([]);
+    renderGate();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    expect(document.title).toBe("Arc Light");
+    vi.unstubAllGlobals();
+  });
+
+  it("reopens in whichever mode it was left in", async () => {
+    asMacApp();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notes: null, city: null }) }));
+    vi.mocked(fetchPrivacyStatus).mockResolvedValue({ hasPassword: true });
+    vi.mocked(fetchPasskeys).mockResolvedValue([]);
+    let view = renderGate();
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock" }));
+    await screen.findByText("Private library");
+
+    // Panic: Focus.
+    esc();
+    esc();
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
+    view = quitAndReopen(view);
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
+    expect(document.title).toBe("Focus");
+
+    // Escape twice out of the timer: Arc Light, at its own lock screen.
+    esc();
+    esc();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    view = quitAndReopen(view);
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    view.unmount();
+    vi.unstubAllGlobals();
+  });
+});

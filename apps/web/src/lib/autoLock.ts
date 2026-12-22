@@ -171,12 +171,15 @@ const NEUTRAL_ICON = FOCUS.icon;
  * While `on`, the tab wears the disguise: "Focus", with its timer icon
  * (lib/disguise.ts). What it was comes back after.
  */
-export function useNeutralTab(on: boolean): void {
+export function useNeutralTab(on: boolean, look?: { name: string; icon: string }): void {
+  const lookName = look?.name;
+  const lookIcon = look?.icon;
   useEffect(() => {
     if (!on) return;
     const disguise = readDisguise();
-    const neutralTitle = disguise.id === "none" ? NEUTRAL_TITLE : disguise.name;
-    const neutralIcon = disguise.id === "none" ? NEUTRAL_ICON : disguise.icon;
+    // A look given by the caller wins: the Mac app's Arc Light mode.
+    const neutralTitle = lookName ?? (disguise.id === "none" ? NEUTRAL_TITLE : disguise.name);
+    const neutralIcon = lookIcon ?? (disguise.id === "none" ? NEUTRAL_ICON : disguise.icon);
     const icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
     document.title = neutralTitle;
     if (icon) {
@@ -194,5 +197,5 @@ export function useNeutralTab(on: boolean): void {
       // Back to whatever the disguise says now.
       applyToTab();
     };
-  }, [on]);
+  }, [on, lookName, lookIcon]);
 }

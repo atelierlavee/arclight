@@ -18,7 +18,8 @@ import {
   reportShellState,
   type ShellState,
 } from "./desktopBridge";
-import { onDisguiseChange, readDisguise } from "./disguise";
+import { onDisguiseChange, readDisguise, REAL } from "./disguise";
+import { onScreenModeChange, readScreenMode } from "./screenMode";
 import { pinsChangedEvent, readPins } from "./pinned";
 import { setPrivateViewing } from "./privateViewing";
 import { useIsOwner } from "./profile";
@@ -170,10 +171,15 @@ export function useDesktopShell(): void {
 export function installDesktopLook(): void {
   const bridge = desktop();
   if (!bridge?.reportLook) return;
+  // In Arc Light mode (lib/screenMode.ts) the app is itself: the Dock and
+  // menu bar show Arc Light, even at its lock screen. In Focus mode they
+  // wear the disguise.
   const send = () => {
     const disguise = readDisguise();
-    bridge.reportLook?.({ disguised: disguise.id !== "none", name: disguise.name });
+    if (readScreenMode() === "arclight") bridge.reportLook?.({ disguised: false, name: REAL.name });
+    else bridge.reportLook?.({ disguised: disguise.id !== "none", name: disguise.name });
   };
   send();
   onDisguiseChange(send);
+  onScreenModeChange(send);
 }

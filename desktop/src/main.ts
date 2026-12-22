@@ -375,11 +375,11 @@ ipcMain.handle("touch-id", async (event, purpose: unknown, challenge: unknown) =
  */
 
 /**
- * The Dock icon follows what's on screen: Arc Light's only while the library
- * itself is showing (the main window reports it open), the Focus timer's
- * otherwise, so the cover, the lock and sign-in screens (all dressed as
- * Focus), and a closed window never put Arc Light's icon in the Dock or the
- * ⌘Tab switcher. A running app can't change its name or its icon in Finder,
+ * The Dock icon follows the mode the window reports (apps/web
+ * src/lib/screenMode.ts): Arc Light's in Arc Light mode, lock screen
+ * included, and while the library itself is showing; the Focus timer's in
+ * Focus mode, so the cover and a closed window never put Arc Light's icon in
+ * the Dock or the ⌘Tab switcher. A running app can't change its name or its icon in Finder,
  * Launchpad or the Dock while it's closed: those come from the bundle.
  */
 let dockLibrary: boolean | null = null;
@@ -394,7 +394,7 @@ function syncDockIcon(library: boolean): void {
 function setShellState(next: ShellState): void {
   const previous = shellState;
   shellState = next;
-  syncDockIcon(next.open);
+  syncDockIcon(next.open || !look.disguised);
   panel?.webContents.send("shell:state", shellState);
   if (!next.open) setNowPlaying(null);
   updateTrayTitle();
@@ -452,6 +452,7 @@ ipcMain.on("shell:look", (event, raw: unknown) => {
   if (next.disguised === look.disguised && next.name === look.name) return;
   look = next;
   buildTray();
+  syncDockIcon(shellState.open || !look.disguised);
 });
 
 ipcMain.handle("shell:state", (event) => (sentBy(event, panel) ? shellState : CLOSED));

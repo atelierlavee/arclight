@@ -20,11 +20,16 @@ import {
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
 import { onDesktopPanic } from "@/lib/desktopBridge";
-import { DEFAULT_COVER, useDisguise } from "@/lib/disguise";
+import { DEFAULT_COVER, REAL, useDisguise } from "@/lib/disguise";
+import { inMacApp, readScreenMode, setScreenMode } from "@/lib/screenMode";
 import { CoverApp } from "./cover/CoverApp";
 
 const UNLOCK_KEY = "media-server:app-open-unlocked";
-/** Set by the panic key: the cover app is up, until its icon is held down. */
+/**
+ * Set by the panic key in a browser: the cover app is up for this tab's
+ * session, until Escape twice. The Mac app keeps it across quitting instead
+ * (lib/screenMode.ts).
+ */
 const COVERED_KEY = "media-server:app-covered";
 
 function readCovered(): boolean {
@@ -61,11 +66,25 @@ export function clearAppOpenUnlock(): void {
 }
 
 export function AppOpenGate({ children }: { children: React.ReactNode }) {
+  // The Mac app remembers Focus or Arc Light across quitting (lib/screenMode.ts);
+  // a browser keeps the cover for the tab's session only.
+  const mac = inMacApp();
   const [unlocked, setUnlocked] = useState(readUnlocked);
-  const [covered, setCovered] = useState(readCovered);
-  // With a disguise set, the lock screen wears it: its name and icon, no logo.
+  const [covered, setCovered] = useState(() => (mac ? readScreenMode() === "focus" : readCovered()));
+  const cover = useCallback(
+    (on: boolean) => {
+      if (mac) setScreenMode(on ? "focus" : "arclight");
+      else writeCovered(on);
+      setCovered(on);
+    },
+    [mac],
+  );
+  // In a browser the lock screen wears the disguise: its name and icon, no
+  // logo. In the Mac app it's only ever seen in Arc Light mode (Focus mode
+  // shows the timer instead), so it's Arc Light's.
   const disguise = useDisguise();
-  const disguised = disguise.id !== "none";
+  const disguised = !mac && disguise.id !== "none";
+  const lockLook = disguised ? disguise : { name: REAL.name, icon: REAL.icon };
   const privacy = useQuery({ queryKey: qk.privacy, queryFn: fetchPrivacyStatus });
   const passkeys = useOwnPasskeys();
   const guarded = Boolean(privacy.data?.hasPassword) || (passkeys.data?.length ?? 0) > 0;
@@ -90,13 +109,10 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
       setUnlocked(false);
       // The panic key puts up the cover app, not a screen that says "Unlock":
       // what's on screen should be the disguise, not a door.
-      if (panic) {
-        writeCovered(true);
-        setCovered(true);
-      }
+      if (panic) cover(true);
       void lockPrivacy();
     },
-    [guarded],
+    [guarded, cover],
   );
   useLockTriggers({
     active: privacy.isSuccess && passkeys.isSuccess && showing,
@@ -136,7 +152,9 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     };
   }, [guarded]);
   // The tab says nothing about what is behind the lock screen.
-  useNeutralTab(guarded && !unlocked);
+  // In the Mac app, the window's title follows the mode: Focus under the
+  // timer, Arc Light at Arc Light's lock screen.
+  useNeutralTab(guarded && !unlocked, mac && !covered ? REAL : undefined);
 
   if (privacy.isPending || passkeys.isPending) {
     return (
@@ -176,10 +194,7 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
       <CoverApp
         disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
         // Escape twice again: the password lock, never the library.
-        onExit={() => {
-          writeCovered(false);
-          setCovered(false);
-        }}
+        onExit={() => cover(false)}
       />
     );
   }
@@ -201,11 +216,11 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
             className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ff2d95]/70 to-transparent"
           />
         )}
-        {disguised ? <img src={disguise.icon} alt="" className="size-12" /> : <BrandLogo size="md" />}
+        {disguised ? <img src={lockLook.icon} alt="" className="size-12" /> : <BrandLogo size="md" />}
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <Lock className={disguised ? "size-5 text-muted-foreground" : "size-5 text-[#ff2d95]"} />
-            Unlock {disguise.name}
+            Unlock {lockLook.name}
           </h1>
           <p className="text-sm text-muted-foreground">
             Use your fingerprint or password to open the app.
