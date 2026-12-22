@@ -3,8 +3,9 @@
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { aiChatMessages, aiChats, mediaItems, type AiChatAction } from "../../db/schema.js";
+import { aiChatMessages, aiChats, mediaItems, type AiChatAction, type AiChatVisual } from "../../db/schema.js";
 import { getProfileSetting, setProfileSetting } from "../../library/profileSettings.js";
+import { visibleItems } from "../../library/visibility.js";
 import type { Turn } from "./agent.js";
 
 /**
@@ -69,14 +70,15 @@ export async function recentTurns(profileId: number, chatId: number): Promise<Tu
   const turns: Turn[] = [...rows].reverse().map((r) => ({ role: r.role, text: r.text.slice(0, HISTORY_CHARS) }));
 
   // The last answer's videos, by title, for "play the second one" (rows are
-  // newest first). Those deleted since simply drop out.
+  // newest first). Those deleted, hidden or sent back to the inbox since
+  // simply drop out: the model never sees a title the profile can't.
   const lastAnswer = rows.find((r) => r.role === "assistant");
   const ids = (lastAnswer?.itemIds ?? []).filter((id) => Number.isInteger(id)).slice(0, SHOWN_VIDEOS);
   if (lastAnswer && ids.length) {
     const found = await db
       .select({ id: mediaItems.id, title: mediaItems.title })
       .from(mediaItems)
-      .where(inArray(mediaItems.id, ids));
+      .where(and(inArray(mediaItems.id, ids), visibleItems(profileId)));
     const byId = new Map(found.map((v) => [v.id, v.title]));
     const shown = ids.flatMap((id) => (byId.has(id) ? [{ id, title: byId.get(id)! }] : []));
     const turn = [...turns].reverse().find((t) => t.role === "assistant");
@@ -93,7 +95,7 @@ export async function saveExchange(
   profileId: number,
   chatId: number | null,
   question: string,
-  answer: { text: string; itemIds: number[]; actions: AiChatAction[]; link: string | null },
+  answer: { text: string; itemIds: number[]; actions: AiChatAction[]; link: string | null; visual?: AiChatVisual },
 ): Promise<{ chatId: number; messageId: number }> {
   return db.transaction(async (tx) => {
     let id = chatId;
@@ -113,6 +115,7 @@ export async function saveExchange(
         itemIds: answer.itemIds,
         actions: answer.actions.map((a) => ({ ...a, outcome: null })),
         link: answer.link,
+        visual: answer.visual ?? { photos: [], moments: [] },
       })
       .returning({ id: aiChatMessages.id });
     return { chatId: id, messageId: message.id };

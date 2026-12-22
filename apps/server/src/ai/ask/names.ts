@@ -94,23 +94,30 @@ const MAX_MENTIONED = 3;
  * describing them from memory (ai/ask/agent.ts).
  */
 export async function performersIn(message: string): Promise<{ id: number; name: string }[]> {
-  const text = ` ${message.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const text = ` ${words(message)} `;
   if (text.trim().length < 3) return [];
-  const result = await db.execute<{ id: number; name: string }>(sql`
-    select id, name from performers
-    where length(name) >= 3
-      and position(lower(name) in ${text}) > 0
-    order by length(name) desc, id asc
-    limit 50
-  `);
-  const found: { id: number; name: string }[] = [];
-  for (const row of result.rows) {
-    const words = ` ${row.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-    if (words.trim().length < 3 || !text.includes(words)) continue;
+  // Matched here rather than in SQL, so the question and the names go
+  // through the same normalising: punctuation ("A.J. Applegate",
+  // "Mary-Jane") and accents compare the same way whatever the database's
+  // locale makes of lower() and regex classes. A few thousand short names
+  // is a millisecond's work.
+  const rows = await db.execute<{ id: number; name: string }>(sql`select id, name from performers`);
+  const candidates = rows.rows
+    .map((row) => ({ id: Number(row.id), name: row.name, words: words(row.name) }))
+    .filter((p) => p.words.length >= 3 && text.includes(` ${p.words} `))
+    .sort((a, b) => b.words.length - a.words.length || a.id - b.id);
+
+  const found: { id: number; name: string; words: string }[] = [];
+  for (const p of candidates) {
     // "Riley" inside an already found "Riley Reid" is the same mention.
-    if (found.some((f) => f.name.toLowerCase().includes(row.name.toLowerCase()))) continue;
-    found.push({ id: Number(row.id), name: row.name });
+    if (found.some((f) => ` ${f.words} `.includes(` ${p.words} `))) continue;
+    found.push(p);
     if (found.length === MAX_MENTIONED) break;
   }
-  return found;
+  return found.map(({ id, name }) => ({ id, name }));
+}
+
+/** Lower case, with everything but letters and digits turned into single spaces. */
+export function words(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
