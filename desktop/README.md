@@ -41,6 +41,10 @@ at Login, network access, the backup folder, and Quit.
 Arc Light behind its cover (or signs out when no privacy password or Touch ID is set) and
 hides every window.
 
+The app reopens on the screen it was left on: quit while it is showing its cover (Focus)
+and it comes back as Focus, Touch ID screen included; switch back to Arc Light and it opens
+as Arc Light from then on. In the browser the cover lasts only for that session.
+
 **New-drop notifications** say only how many new videos there are, never what or who, and
 never appear under a disguise or while the app is locked.
 
@@ -73,7 +77,9 @@ time with right-click → **Open**.
 ### Local AI
 
 Search by meaning, More like this by meaning, and Ask in ⌘K run on
-[Ollama](https://ollama.com), on this Mac. To use them:
+[Ollama](https://ollama.com), on this Mac. The taste engine and the library map also use
+what it learns (the map names its regions with Ask's model), and fall back to tags, muses
+and studios without it. To use them:
 
 1. Install Ollama and open it.
 2. Pull the two models:
