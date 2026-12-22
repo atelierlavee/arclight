@@ -152,7 +152,7 @@ export function MediaPlayer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const playerAreaRef = useRef<HTMLDivElement>(null);
 
-  const { markers, scrubSprite, heatmapBuckets, categories, fireMarks, addFireMark } =
+  const { markers, scrubSprite, heatmapBuckets, predictedHeat, categories, fireMarks, addFireMark } =
     usePlayerData({ viewingId, item, mode, mini, videoRef });
   const { updateKind, toggleFavorite, saveFraming, toggleWatched, toggleOrganised, countO } =
     useItemActions({
@@ -252,8 +252,12 @@ export function MediaPlayer({
     }
   }
 
+  // Real replays when there are some; until then, the guess read from the
+  // picture and sound.
+  const replayed = (heatmapBuckets ?? []).some((count) => count > 1);
+  const guessedHeat = replayed ? undefined : predictedHeat;
   const bestPart = bestPartSeconds(
-    heatmapBuckets,
+    replayed ? heatmapBuckets : guessedHeat,
     item?.durationSeconds ?? videoRef.current?.duration ?? 0,
   );
 
@@ -640,6 +644,7 @@ export function MediaPlayer({
                   fireMarks={fireMarks}
                   markers={markers}
                   heatmap={heatmapBuckets}
+                  predicted={guessedHeat}
                   fire={fireDensity(
                     fireMarks,
                     item.durationSeconds ?? videoRef.current?.duration ?? 0,

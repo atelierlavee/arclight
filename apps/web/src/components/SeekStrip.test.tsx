@@ -45,6 +45,26 @@ describe("SeekStrip best part", () => {
   });
 });
 
+describe("SeekStrip predicted heat", () => {
+  const guess = () => flat().map((_, i) => (i > 30 ? 90 : 10));
+
+  it("offers a likely best part and a dashed guess before anything is replayed", async () => {
+    const onJumpToBest = vi.fn();
+    strip({ heatmap: flat(), predicted: guess(), onJumpToBest });
+    await userEvent.click(screen.getByRole("button", { name: "Likely best part" }));
+    expect(onJumpToBest).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("predicted-heat")).toBeInTheDocument();
+  });
+
+  it("gives way to real replays", () => {
+    const heatmap = flat();
+    heatmap[20] = 5;
+    strip({ heatmap, predicted: guess(), onJumpToBest: () => {} });
+    expect(screen.getByRole("button", { name: "Best part" })).toBeInTheDocument();
+    expect(screen.queryByTestId("predicted-heat")).toBeNull();
+  });
+});
+
 describe("SeekStrip heatmap curve", () => {
   /** The curve's points, read back from the end of each segment of its path. */
   function curvePoints(container: HTMLElement): [number, number][] {

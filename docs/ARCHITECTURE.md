@@ -225,6 +225,30 @@ the For you channel, and a nudge of up to about three places in More like
 this. Under three clearly liked videos it reports `ready: false` and every
 surface stays as it was. The decoy gets empty answers.
 
+## Scene reading
+
+`library/sceneReading.ts`, stored in `video_readings` (and the chapter names'
+image vectors in `scene_label_vectors`; both left out of backups). A pass
+every 20 minutes, never while the visual index is working, and, like it, only
+while `busyReason()` is clear.
+
+- **Chapters**: from a video's frame vectors (`video_frame_embeddings`). A new
+  piece starts where a frame is unlike the piece so far (cosine < 0.82);
+  pieces shorter than 40 s (or a thirtieth of the video) fold into the more
+  alike neighbour, alike neighbours merge, at most ten. One piece is no
+  chapters. Each is named from `SCENE_LABELS` when CLIP gives one place at
+  least 60% after softmax, else numbered. Re-read when the frames change
+  (`frames_key`). `/markers` serves them, with negative ids, only when
+  ThePornDB has none (`source: "read"`), so the chapter row, `[`/`]`, seek
+  labels and chapter favourites need nothing new.
+- **Heat**: loudness per fiftieth, from one niced ffmpeg read of the sound at
+  4 kHz mono (killed if the machine gets busy; a missing drive is retried),
+  works without local AI. `/heatmap` adds `predicted` (0–100) while the
+  profile has no real replays: frames against the centre of the frames at the
+  profile's 40 newest fire marks (since a taste reset; needs three), blended
+  0.6/0.4 with loudness, each spread between its own percentiles. The seek bar
+  draws it dashed and Best part becomes Likely best part.
+
 ## Library map
 
 `library/map.ts`, routes in `api/map.ts`, page `/map` drawn on a canvas

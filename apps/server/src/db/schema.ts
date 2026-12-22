@@ -936,6 +936,40 @@ export const mapMeta = pgTable("map_meta", {
 });
 
 /**
+ * Scene reading (library/sceneReading.ts): what was read from a video's
+ * pictures and sound, so every video has chapters and a guess at its hot
+ * stretches before anyone has watched it. Rebuilt from other data, so left
+ * out of backups.
+ */
+export const videoReadings = pgTable("video_readings", {
+  mediaItemId: integer("media_item_id")
+    .primaryKey()
+    .references(() => mediaItems.id, { onDelete: "cascade" }),
+  /** Chapters cut from the frame vectors: `{ start, end, label }`, label null when unsure. */
+  chapters: jsonb("chapters").$type<{ start: number; end: number; label: string | null }[]>(),
+  /** Which frames the chapters were read from (model, count, newest row), to notice a re-index. */
+  framesKey: text("frames_key"),
+  /** Loudness in dBFS per fiftieth of the video; null when there's no sound to read. */
+  loudness: jsonb("loudness").$type<number[]>(),
+  /** The sound has been read (or found missing), so it isn't tried again. */
+  loudnessDone: boolean("loudness_done").notNull().default(false),
+  readAt: timestamp("read_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** The chapter names as image-model vectors, worked out once per model and kept. */
+export const sceneLabelVectors = pgTable(
+  "scene_label_vectors",
+  {
+    model: text("model").notNull(),
+    label: text("label").notNull(),
+    /** The description the vector was made from; a new wording makes a new vector. */
+    prompt: text("prompt").notNull(),
+    embedding: jsonb("embedding").$type<number[]>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.model, table.label] })],
+);
+
+/**
  * Sin: the points behind ranks and seasons, one row per award.
  *
  * Unique on (profile, kind, ref) so an award can only ever be paid once —

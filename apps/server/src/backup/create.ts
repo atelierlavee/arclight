@@ -267,6 +267,9 @@ export async function createBackup(
         "--exclude-table-data=map_points",
         "--exclude-table-data=map_clusters",
         "--exclude-table-data=map_meta",
+        // Scene reading: read again from the frames and the sound.
+        "--exclude-table-data=video_readings",
+        "--exclude-table-data=scene_label_vectors",
         "--file",
         path.join(workDir, "db.sql"),
       ],

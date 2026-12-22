@@ -44,8 +44,9 @@ export function usePlayerData({
     queryKey: qk.heatmap(viewingId),
     queryFn: async () => {
       const res = await fetch(`/api/media-items/${viewingId}/heatmap`);
-      if (!res.ok) return { buckets: [] as number[] };
-      return res.json() as Promise<{ buckets: number[] }>;
+      if (!res.ok) return { buckets: [] as number[], predicted: null };
+      // `predicted`: a guess from the picture and sound, while there are no replays yet.
+      return res.json() as Promise<{ buckets: number[]; predicted?: number[] | null }>;
     },
     enabled: isVideo && mode === "playing",
     staleTime: 60_000,
@@ -83,6 +84,7 @@ export function usePlayerData({
     markers: markerData ?? [],
     scrubSprite,
     heatmapBuckets: heatmapData?.buckets,
+    predictedHeat: heatmapData?.predicted ?? undefined,
     categories,
     accent,
   };

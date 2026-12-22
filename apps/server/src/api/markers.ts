@@ -5,6 +5,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { mediaItemMarkers, mediaItems, profileChapterFavorites, studios } from "../db/schema.js";
+import { readChapterMarkers } from "../library/sceneReading.js";
 import { itemReachable, viewerProfile } from "../library/visibility.js";
 import {
   fetchTpdbMarkers,
@@ -153,7 +154,11 @@ export async function markerRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(mediaItemMarkers.mediaItemId, id))
       .orderBy(asc(mediaItemMarkers.startSeconds), asc(mediaItemMarkers.id))
       .limit(MAX_MARKERS_PER_ITEM);
-    return { markers };
+    // ThePornDB's chapters when it has them; otherwise the ones read from
+    // the picture (library/sceneReading.ts), if the video has been read.
+    if (markers.length > 0) return { markers, source: "tpdb" };
+    const read = await readChapterMarkers(id, profile);
+    return { markers: read, source: read.length > 0 ? "read" : null };
   });
 
   // Favourites a chapter for this profile, or takes it back. Named by the
@@ -176,14 +181,16 @@ export async function markerRoutes(app: FastifyInstance): Promise<void> {
         .from(mediaItemMarkers)
         .where(and(eq(mediaItemMarkers.mediaItemId, id), eq(mediaItemMarkers.startSeconds, startSeconds)));
       const profile = viewerProfile(request);
+      // No ThePornDB chapter there: perhaps one read from the picture.
+      const chapter = marker ?? (await readChapterMarkers(id, profile)).find((c) => c.startSeconds === startSeconds);
       if (favorite) {
-        if (!marker) {
+        if (!chapter) {
           reply.code(404);
           return { error: "No chapter starts there" };
         }
         await db
           .insert(profileChapterFavorites)
-          .values({ profileId: profile, mediaItemId: id, startSeconds, title: marker.title })
+          .values({ profileId: profile, mediaItemId: id, startSeconds, title: chapter.title })
           .onConflictDoNothing();
       } else {
         await db

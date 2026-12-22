@@ -8,6 +8,7 @@ import { db } from "../db/client.js";
 import { mediaItems, playbackHeatmap, playbackStates, profileItemState, watchLog } from "../db/schema.js";
 import { logActivity } from "../activity/log.js";
 import { decoyGate, itemReachable } from "../library/visibility.js";
+import { predictedHeatFor } from "../library/sceneReading.js";
 import { profileId } from "../auth/profileContext.js";
 import { PG_INT_MAX, parseId } from "./mediaItemQueries.js";
 
@@ -235,7 +236,10 @@ export async function playbackRoutes(app: FastifyInstance): Promise<void> {
           buckets[row.bucket] = row.count;
         }
       }
-      return { buckets };
+      // No real replays yet: a guess from the picture and sound
+      // (library/sceneReading.ts), drawn faintly until replays take over.
+      const predicted = Math.max(...buckets) > 1 ? null : await predictedHeatFor(mediaItemId, profileId(request));
+      return { buckets, predicted };
     },
   );
 

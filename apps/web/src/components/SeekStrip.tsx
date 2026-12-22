@@ -72,6 +72,7 @@ export function SeekStrip({
   fireMarks = [],
   markers = [],
   heatmap,
+  predicted,
   fire,
   visible,
   onSeek,
@@ -89,6 +90,11 @@ export function SeekStrip({
   /** Named positions, shown by name in the hover label. */
   markers?: Marker[];
   heatmap?: number[];
+  /**
+   * Where it probably heats up, 0–100 over the same buckets, read from the
+   * picture and sound before there are replays. Drawn faintly, dashed.
+   */
+  predicted?: number[];
   /**
    * Fire-mark density over the same buckets as the heatmap (see
    * fireDensity). Drawn as an orange swell under the replay curve, and kept
@@ -108,6 +114,8 @@ export function SeekStrip({
   const [dragging, setDragging] = useState(false);
 
   const heatmapMax = heatmap ? Math.max(...heatmap) : 0;
+  const guess = heatmapMax > 1 ? undefined : predicted;
+  const guessMax = guess ? Math.max(...guess) : 0;
   const fireMax = fire ? Math.max(...fire) : 0;
   // Not drawn on the line; only named in the hover label.
   const segments = layoutMarkers(markers, duration);
@@ -173,15 +181,15 @@ export function SeekStrip({
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
     >
-      {onJumpToBest && heatmapMax > 1 && (
+      {onJumpToBest && (heatmapMax > 1 || guessMax > 0) && (
         <button
           type="button"
           onClick={onJumpToBest}
-          title="Jump to the most replayed part (H)"
+          title={heatmapMax > 1 ? "Jump to the most replayed part (H)" : "Jump to where it probably heats up (H)"}
           className="absolute bottom-full right-0 mb-8 flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-black/85"
         >
           <Flame className="size-3 text-orange-400" />
-          Best part
+          {heatmapMax > 1 ? "Best part" : "Likely best part"}
         </button>
       )}
 
@@ -254,6 +262,25 @@ export function SeekStrip({
               vectorEffect="non-scaling-stroke"
               className="stroke-white/45"
               strokeWidth={1.25}
+            />
+          </svg>
+        )}
+        {guessMax > 0 && guess && (
+          // The guess: a dashed line only, so it never reads as real history.
+          <svg
+            aria-hidden
+            data-testid="predicted-heat"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-x-0 bottom-1/2 h-8 w-full opacity-0 transition-opacity group-hover:opacity-100"
+          >
+            <path
+              d={heatmapLine(guess, guessMax)}
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+              className="stroke-orange-300/50"
+              strokeWidth={1.25}
+              strokeDasharray="3 3"
             />
           </svg>
         )}

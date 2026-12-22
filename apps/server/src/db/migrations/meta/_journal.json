@@ -547,6 +547,13 @@
       "when": 1797936693925,
       "tag": "0077_library_map",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797941064379,
+      "tag": "0078_scene_reading",
+      "breakpoints": true
     }
   ]
 }

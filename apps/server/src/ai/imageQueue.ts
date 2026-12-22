@@ -51,6 +51,11 @@ export function enableImageQueue(): void {
   setInterval(kickImageQueue, SAFETY_INTERVAL_MS).unref();
 }
 
+/** Whether a pass is working now (scene reading waits for it). */
+export function imageQueueRunning(): boolean {
+  return running !== null;
+}
+
 /** Asks for a pass a little later, folding a burst of changes into one. */
 export function scheduleImageCheck(): void {
   if (enabled) later(CHECK_DELAY_MS);
