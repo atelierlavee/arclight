@@ -81,3 +81,36 @@ export function nameList(value: unknown): string[] {
     .filter(Boolean)
     .slice(0, 5);
 }
+
+/** Performers named in a question, at most this many. */
+const MAX_MENTIONED = 3;
+
+/**
+ * The performers a question names, as the library spells them: "tell me
+ * about little caprice" → Little Caprice. Whole words only, so "Ana" isn't
+ * found inside "banana", and a longer name wins over one inside it.
+ *
+ * Told to the model with the question, so it looks the person up instead of
+ * describing them from memory (ai/ask/agent.ts).
+ */
+export async function performersIn(message: string): Promise<{ id: number; name: string }[]> {
+  const text = ` ${message.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  if (text.trim().length < 3) return [];
+  const result = await db.execute<{ id: number; name: string }>(sql`
+    select id, name from performers
+    where length(name) >= 3
+      and position(lower(name) in ${text}) > 0
+    order by length(name) desc, id asc
+    limit 50
+  `);
+  const found: { id: number; name: string }[] = [];
+  for (const row of result.rows) {
+    const words = ` ${row.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    if (words.trim().length < 3 || !text.includes(words)) continue;
+    // "Riley" inside an already found "Riley Reid" is the same mention.
+    if (found.some((f) => f.name.toLowerCase().includes(row.name.toLowerCase()))) continue;
+    found.push({ id: Number(row.id), name: row.name });
+    if (found.length === MAX_MENTIONED) break;
+  }
+  return found;
+}

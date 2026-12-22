@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Check, History, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -66,8 +66,14 @@ export function AskPanel({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  useEffect(() => inputRef.current?.focus(), [showRecent]);
-  useEffect(() => endRef.current?.scrollIntoView?.({ block: "end" }), [thread.messages.length]);
+  // Braces, not an arrow returning the call: React takes an effect's return
+  // value as its cleanup, and Chrome's scrollIntoView now returns a Promise.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [showRecent]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [thread.messages.length]);
 
   const send = useMutation({
     mutationFn: (message: string) => ask(thread.chatId, message),
@@ -208,7 +214,7 @@ export function AskPanel({
                 </div>
               ) : (
                 <div key={index} className="space-y-2">
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.text}</p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{withBold(message.text)}</p>
                   {message.items.length > 0 && (
                     <ul className="space-y-0.5">
                       {message.items.map((item) => (
@@ -546,4 +552,21 @@ function ActionCard({
 function summary(result: unknown): string | undefined {
   const r = result as { failed?: number } | null;
   return r?.failed ? `${r.failed} couldn't be added` : undefined;
+}
+
+/**
+ * The model writes titles in **bold**, Markdown style. Only that is turned
+ * into bold text; everything else stays plain, and nothing it writes becomes
+ * markup.
+ */
+export function withBold(text: string): ReactNode[] {
+  return text.split(/\*\*([^*\n]+)\*\*/g).map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="font-semibold text-foreground">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  );
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { ChatFn, ChatMessage, ThinkMode } from "../ollama.js";
-import { ANSWER_NOW, systemPrompt } from "./prompt.js";
+import { ANSWER_NOW, LOOK_IT_UP, systemPrompt } from "./prompt.js";
 import { TOOL_NAMES, TOOLS, type AskContext, type ProposedAction, type ToolOutcome, type VideoSummary } from "./tools.js";
 
 /**
@@ -27,7 +27,8 @@ const MAX_TOOL_CHARS = 3_500;
 /** Rows shown under one answer. */
 export const MAX_ROWS = 8;
 
-export type Turn = { role: "user" | "assistant"; text: string };
+/** An earlier turn of the chat; an answer also carries the videos it showed. */
+export type Turn = { role: "user" | "assistant"; text: string; shown?: { id: number; title: string }[] };
 
 export type AskResult = {
   answer: string;
@@ -43,6 +44,7 @@ export async function runAsk({
   message,
   think,
   runTool,
+  mentioned = [],
 }: {
   chat: ChatFn;
   ctx: AskContext;
@@ -50,11 +52,12 @@ export async function runAsk({
   message: string;
   think: ThinkMode;
   runTool: (ctx: AskContext, name: string, args: Record<string, unknown>) => Promise<ToolOutcome>;
+  /** Performers the question names, found by the server (ai/ask/names.ts). */
+  mentioned?: { id: number; name: string }[];
 }): Promise<AskResult> {
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(ctx.today, ctx.isOwner) },
-    ...history.map((t) => ({ role: t.role, content: t.text }) as ChatMessage),
-    { role: "user", content: message },
+    { role: "user", content: withContext(message, history, mentioned) },
   ];
   const useThinking = think === "on" || (think === "auto" && needsThought(message));
 
@@ -62,6 +65,8 @@ export async function runAsk({
   const actions: ProposedAction[] = [];
   let link: string | null = null;
   let answer = "";
+  let looked = false;
+  let nudged = false;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -78,9 +83,17 @@ export async function runAsk({
       });
       const calls = last ? [] : reply.toolCalls.slice(0, 3);
       if (calls.length === 0) {
+        // Facts without a single lookup are made up, and so is anything said
+        // about a named performer: send it back once.
+        if (!last && !looked && !nudged && (mentioned.length > 0 || soundsLikeFacts(reply.content))) {
+          nudged = true;
+          messages.push({ role: "assistant", content: reply.content }, { role: "user", content: LOOK_IT_UP });
+          continue;
+        }
         answer = clean(reply.content);
         break;
       }
+      looked = true;
       messages.push({ role: "assistant", content: reply.content, tool_calls: calls });
       for (const call of calls) {
         // A small model sometimes invents a tool. It's told so, and gets
@@ -112,6 +125,52 @@ export async function runAsk({
   return { answer, itemIds: rowsFor(answer, seen), actions, link };
 }
 
+/** Earlier questions passed back with a follow-up, newest last. */
+const CONTEXT_QUESTIONS = 3;
+const CONTEXT_CHARS = 200;
+
+/**
+ * The question, with what came before it folded in as a note.
+ *
+ * Earlier answers are not sent back as chat turns. A 4B model that sees
+ * itself answer without tools copies that, and from then on writes videos
+ * and performers from memory. Once one answer is made up, every later one
+ * in the chat is too. So the model gets the earlier questions (to work out
+ * "her" or "that one") and the videos the last answer showed, by id and
+ * title, which a tool really returned. It never sees an earlier answer's
+ * wording.
+ */
+export function withContext(message: string, history: Turn[], mentioned: { id: number; name: string }[] = []): string {
+  const named = mentioned.length
+    ? `${mentioned.map((p) => `${p.name} is a performer in the library (id ${p.id})`).join("; ")}. Look them up before saying anything about them: about (kind performer) for who they are, find_videos for their videos.\n\n`
+    : "";
+  return named + earlier(message, history);
+}
+
+function earlier(message: string, history: Turn[]): string {
+  const questions = history
+    .filter((t) => t.role === "user")
+    .map((t) => t.text.replace(/\s+/g, " ").trim().slice(0, CONTEXT_CHARS))
+    .filter(Boolean)
+    .slice(-CONTEXT_QUESTIONS);
+  const shown = [...history].reverse().find((t) => t.role === "assistant")?.shown ?? [];
+  if (!questions.length && !shown.length) return message;
+
+  const lines = [
+    "Earlier in this chat. Use it only to work out what words like \"her\", \"them\" or \"the second one\" mean; look every fact up again with the tools.",
+  ];
+  if (questions.length) {
+    lines.push(`- The previous question: "${questions.at(-1)}"`);
+    if (questions.length > 1) {
+      lines.push(`- Before that: ${questions.slice(0, -1).map((q) => `"${q}"`).join(", ")}`);
+    }
+  }
+  if (shown.length) {
+    lines.push(`- Videos the last answer showed: ${shown.map((v, i) => `${i + 1}. ${v.title} (id ${v.id})`).join("; ")}`);
+  }
+  return `${lines.join("\n")}\n\nThe question now: ${message}`;
+}
+
 /**
  * The videos to show under the answer. When the answer names some of the
  * videos the tools found, those, in the order named; otherwise everything
@@ -135,6 +194,20 @@ export function needsThought(message: string): boolean {
   if (/\b(add|put|queue|play|follow|make|create|collection)\b/.test(text)) return true;
   const cues = text.match(/\b(under|over|less|more|than|minutes?|mins?|not|haven'?t|never|with|from|rated|stars?|and|but|only)\b/g);
   return (cues?.length ?? 0) >= 4;
+}
+
+/**
+ * Whether an answer states things only a lookup could know: a bold or quoted
+ * title, a running time, a year, or a list. "I can find videos for you"
+ * doesn't; "**Hot in the Bedroom** (28 min, 2013)" and "1. "The Night Shift""
+ * do. A list of what Ask can do is caught too, and costs one needless lookup:
+ * cheaper than an invented video.
+ */
+export function soundsLikeFacts(text: string): boolean {
+  const body = clean(text);
+  if (/\*\*[^*]+\*\*|\b\d+\s?(min|mins|minutes)\b|\b(19|20)\d{2}\b/i.test(body)) return true;
+  if (/["“][^"”\n]{3,}["”]/.test(body.replace(/["“](her|him|them|that|it)["”]/gi, ""))) return true;
+  return (body.match(/^\s*(\d+[.)]|[-*•])\s+\S/gm)?.length ?? 0) >= 2;
 }
 
 /** Thinking a model wrote into its answer, and stray whitespace, removed. */

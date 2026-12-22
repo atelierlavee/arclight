@@ -8,6 +8,7 @@ import { aiEnabled, chat, chatReady, chatThinkMode, CHAT_MODEL } from "../ai/oll
 import { vectorsReady } from "../ai/vectorStore.js";
 import { searchByMeaning } from "../ai/semanticSearch.js";
 import { runAsk } from "../ai/ask/agent.js";
+import { performersIn } from "../ai/ask/names.js";
 import { runTool, type AskContext } from "../ai/ask/tools.js";
 import {
   chatExists,
@@ -167,6 +168,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
         message,
         think: chatThinkMode(),
         runTool,
+        mentioned: await performersIn(message),
       });
     } catch (err) {
       request.log.warn({ err }, "ask failed");

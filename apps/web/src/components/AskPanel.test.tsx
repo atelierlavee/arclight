@@ -16,7 +16,7 @@ vi.mock("./searchRows", () => ({
   ItemRowContent: ({ item }: { item: { title: string } }) => <span>{item.title}</span>,
 }));
 
-import { AskPanel } from "./AskPanel";
+import { AskPanel, withBold } from "./AskPanel";
 import { EMPTY_THREAD, type AskThread } from "@/lib/aiApi";
 
 afterEach(() => {
@@ -124,4 +124,10 @@ describe("AskPanel", () => {
     renderPanel(false);
     expect(screen.getByText(/this chat isn't saved/)).toBeInTheDocument();
   });
+});
+
+it("shows the model's **bold** titles as bold text, not asterisks", () => {
+  render(<p>{withBold("1. **Time for myself** (21 min)")}</p>);
+  expect(screen.getByText("Time for myself").tagName).toBe("STRONG");
+  expect(screen.queryByText(/\*\*/)).toBeNull();
 });

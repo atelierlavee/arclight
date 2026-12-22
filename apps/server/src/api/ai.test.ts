@@ -10,7 +10,8 @@ import { db } from "../db/client.js";
 import { aiChats, mediaItems, profiles } from "../db/schema.js";
 import type { ChatReply } from "../ai/ollama.js";
 import { pruneChats } from "../ai/ask/chats.js";
-import { runTool } from "../ai/ask/tools.js";
+import { ageOn, runTool } from "../ai/ask/tools.js";
+import { performersIn } from "../ai/ask/names.js";
 
 /**
  * Ask's routes against the real database, with the chat model replaced by a
@@ -178,6 +179,32 @@ describe("asking", () => {
     expect(asOwner.videos).toEqual([expect.objectContaining({ id: short, file: "/videos/riley/poolside.mp4" })]);
     const asGuest = await find({ cookie: guest.cookie, profileId: guest.profileId, isOwner: false });
     expect(asGuest.videos?.[0]).not.toHaveProperty("file");
+  });
+});
+
+describe("performers in a question", () => {
+  it("finds whole names as the library spells them, longest first", async () => {
+    const caprice = await makePerformer("Little Caprice");
+    await makePerformer("Riley");
+    await makePerformer("Riley Reid");
+    await makePerformer("Ana");
+    expect(await performersIn("tell me about LITTLE caprice?")).toEqual([{ id: caprice, name: "Little Caprice" }]);
+    expect((await performersIn("riley reid videos")).map((p) => p.name)).toEqual(["Riley Reid"]);
+    expect(await performersIn("banana split")).toEqual([]);
+  });
+
+  it("sends kind=video with a performer's exact name to the performer", async () => {
+    const id = await makePerformer("Little Caprice");
+    const { ownerProfileId } = await testAccount();
+    const ctx = { app, cookie, profileId: ownerProfileId, isOwner: true, today: "2026-12-22" };
+    const out = await runTool(ctx, "about", { kind: "video", name: "little caprice" });
+    expect(out.link).toBe(`/performer/${id}`);
+  });
+
+  it("works out ages", () => {
+    expect(ageOn("1988-10-26", "2026-12-22")).toBe(38);
+    expect(ageOn("1988-12-23", "2026-12-22")).toBe(37);
+    expect(ageOn(null, "2026-12-22")).toBeNull();
   });
 });
 

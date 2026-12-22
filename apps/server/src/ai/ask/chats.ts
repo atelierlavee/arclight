@@ -1,9 +1,9 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { aiChatMessages, aiChats, type AiChatAction } from "../../db/schema.js";
+import { aiChatMessages, aiChats, mediaItems, type AiChatAction } from "../../db/schema.js";
 import { getProfileSetting, setProfileSetting } from "../../library/profileSettings.js";
 import type { Turn } from "./agent.js";
 
@@ -20,6 +20,8 @@ import type { Turn } from "./agent.js";
 export const HISTORY_TURNS = 4;
 /** Each earlier turn is cut to this before it goes back to the model. */
 const HISTORY_CHARS = 500;
+/** The last answer's videos named back to the model, at most. */
+const SHOWN_VIDEOS = 8;
 const TITLE_CHARS = 60;
 
 export const KEEP_CHOICES = [7, 30, 90, 0] as const;
@@ -59,12 +61,28 @@ export async function chatExists(profileId: number, chatId: number): Promise<boo
 export async function recentTurns(profileId: number, chatId: number): Promise<Turn[]> {
   if (!(await owned(profileId, chatId))) return [];
   const rows = await db
-    .select({ role: aiChatMessages.role, text: aiChatMessages.text })
+    .select({ role: aiChatMessages.role, text: aiChatMessages.text, itemIds: aiChatMessages.itemIds })
     .from(aiChatMessages)
     .where(eq(aiChatMessages.chatId, chatId))
     .orderBy(desc(aiChatMessages.id))
     .limit(HISTORY_TURNS * 2);
-  return rows.reverse().map((r) => ({ role: r.role, text: r.text.slice(0, HISTORY_CHARS) }));
+  const turns: Turn[] = [...rows].reverse().map((r) => ({ role: r.role, text: r.text.slice(0, HISTORY_CHARS) }));
+
+  // The last answer's videos, by title, for "play the second one" (rows are
+  // newest first). Those deleted since simply drop out.
+  const lastAnswer = rows.find((r) => r.role === "assistant");
+  const ids = (lastAnswer?.itemIds ?? []).filter((id) => Number.isInteger(id)).slice(0, SHOWN_VIDEOS);
+  if (lastAnswer && ids.length) {
+    const found = await db
+      .select({ id: mediaItems.id, title: mediaItems.title })
+      .from(mediaItems)
+      .where(inArray(mediaItems.id, ids));
+    const byId = new Map(found.map((v) => [v.id, v.title]));
+    const shown = ids.flatMap((id) => (byId.has(id) ? [{ id, title: byId.get(id)! }] : []));
+    const turn = [...turns].reverse().find((t) => t.role === "assistant");
+    if (turn && shown.length) turn.shown = shown;
+  }
+  return turns;
 }
 
 /**

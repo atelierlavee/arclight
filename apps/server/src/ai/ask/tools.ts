@@ -267,6 +267,8 @@ async function filesFor(ctx: AskContext, ids: number[]): Promise<Map<number, str
   return out;
 }
 
+const PRONOUN = /^(her|him|them|it|that|this|those|these|she|he|they|hers|his|their)$/i;
+
 async function findVideos(ctx: AskContext, args: Record<string, unknown>): Promise<ToolOutcome> {
   const notes: string[] = [];
   const params = new URLSearchParams({ type: "video", pageSize: "50" });
@@ -304,7 +306,10 @@ async function findVideos(ctx: AskContext, args: Record<string, unknown>): Promi
   if (sort) params.set("sort", sort);
 
   const hasFilters = [...params.keys()].some((k) => !["type", "pageSize", "sort"].includes(k));
-  const query = str(args.query);
+  // "videos of her" comes through as query "her" beside the performer the
+  // model worked out; a pronoun describes nothing.
+  const rawQuery = str(args.query);
+  const query = rawQuery && !PRONOUN.test(rawQuery) ? rawQuery : undefined;
 
   // A name the model couldn't place shouldn't turn into "no filter at all"
   // and answer with the whole library.
@@ -388,6 +393,17 @@ async function findVideoId(ctx: AskContext, args: Record<string, unknown>): Prom
 
 async function about(ctx: AskContext, args: Record<string, unknown>): Promise<ToolOutcome> {
   if (args.kind === "performer") return aboutPerformer(ctx, args);
+  // A small model asks for kind=video with a performer's name when the chat
+  // so far was about videos ("tell me about little caprice"). A name that is
+  // exactly a performer's means the performer; a title that only contains a
+  // name ("Little Caprice, Private Babe") still means the video.
+  const name = str(args.name);
+  if (name && num(args.id) === undefined) {
+    const person = await resolveName("performer", name);
+    if (person && person.name.toLowerCase() === name.replace(/\s+/g, " ").toLowerCase()) {
+      return aboutPerformer(ctx, { id: person.id });
+    }
+  }
 
   const id = await findVideoId(ctx, args);
   if (!id) return { result: { error: "No video by that name or id." } };
@@ -445,7 +461,10 @@ async function aboutPerformer(ctx: AskContext, args: Record<string, unknown>): P
   ]);
   if (detail.status !== 200) return { result: { error: "No performer by that name in the library." } };
   const p = detail.body;
-  const facts = pick(p, ["name", "gender", "birthdate", "country", "ethnicity", "hairColor", "eyeColor", "heightCm", "careerStart", "careerEnd", "videoCount"]);
+  const facts = pick(p, ["name", "gender", "birthdate", "country", "ethnicity", "hairColor", "eyeColor", "heightCm", "careerStart", "careerEnd", "measurements", "tattoos", "piercings", "videoCount"]);
+  // Worked out here: a 4B model gets birthday arithmetic wrong.
+  const age = ageOn(p.birthdate, ctx.today);
+  if (age !== null) facts.age = age;
   if (p.bio) facts.bio = String(p.bio).slice(0, 400);
   if (p.followedAt) facts.following = true;
   const careerRows: any[] = career.body?.items ?? [];
@@ -462,6 +481,15 @@ async function aboutPerformer(ctx: AskContext, args: Record<string, unknown>): P
     videos,
     link: `/performer/${found.id}`,
   };
+}
+
+/** Whole years from a YYYY-MM-DD birthdate to today (YYYY-MM-DD). */
+export function ageOn(birthdate: unknown, today: string): number | null {
+  const born = typeof birthdate === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(birthdate) : null;
+  const now = /^(\d{4})-(\d{2})-(\d{2})/.exec(today);
+  if (!born || !now) return null;
+  const age = Number(now[1]) - Number(born[1]) - (`${now[2]}${now[3]}` < `${born[2]}${born[3]}` ? 1 : 0);
+  return age >= 0 && age < 130 ? age : null;
 }
 
 function pick(obj: any, keys: string[]): Record<string, unknown> {

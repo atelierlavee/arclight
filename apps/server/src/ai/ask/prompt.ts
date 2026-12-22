@@ -23,3 +23,11 @@ export function systemPrompt(today: string, isOwner: boolean): string {
 
 /** Said when the step limit is reached, so the model answers with what it has. */
 export const ANSWER_NOW = "Answer now from what the tools returned. Don't call more tools.";
+
+/**
+ * Said once when the model answers with library facts but looked nothing up:
+ * a small model sometimes lists videos and performers from memory, and those
+ * are invented.
+ */
+export const LOOK_IT_UP =
+  "You answered without looking anything up. Call a tool now to get the real answer; don't write titles, names or numbers from memory. If no tool can help, say so.";
