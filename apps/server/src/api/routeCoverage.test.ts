@@ -206,6 +206,7 @@ const GATED_DELETES: Record<string, string> = {
 /** DELETEs that need no privacy credential, each with why. */
 const UNGATED_DELETES: Record<string, string> = {
   "/api/fire-marks/:id": "one fire mark the user made; no library record or history goes",
+  "/api/taste/dismissals/:id": "takes back a Not for me; only a suggestion comes back, nothing is removed",
   "/api/collections/:id": "a hand-made grouping; the items themselves are untouched",
   "/api/collections/:id/items/:mediaItemId": "takes an item out of a collection, not the library",
   "/api/performers/:id/image": "custom artwork; the performer and their links stay",

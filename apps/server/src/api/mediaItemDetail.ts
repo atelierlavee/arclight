@@ -31,6 +31,7 @@ import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill
 import { itemNote } from "../library/profileState.js";
 import { aiEnabled, EMBED_MODEL } from "../ai/ollama.js";
 import { vectorsReady } from "../ai/vectorStore.js";
+import { tasteFor } from "../library/taste.js";
 export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id", async (request, reply) => {
     const profile = profileId(request);
@@ -339,7 +340,20 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
         .limit(RELATED_LIMIT);
     }
 
+    // Nudged by your taste (library/taste.ts): still the videos most like
+    // this one, but among close calls the one that's more your thing comes
+    // first. Nothing changes until the taste engine knows you.
+    const taste = await tasteFor(profile);
+    if (taste.ready && rows.length > 1) {
+      const place = new Map(rows.map((r, i) => [r.id, i / RELATED_LIMIT]));
+      const keyOf = (id: number) => (place.get(id) ?? 1) - TASTE_NUDGE * (taste.scores.get(id) ?? 0);
+      rows = [...rows].sort((a, b) => keyOf(a.id) - keyOf(b.id));
+    }
+
     const related = await fetchRelated(rows.map((r) => r.id));
     return { items: rows.map((r) => withComputedFields(r, related)) };
   });
 }
+
+/** How far taste may move a video up "More like this", in rows: about three places. */
+const TASTE_NUDGE = 0.35;

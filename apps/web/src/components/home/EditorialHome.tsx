@@ -8,6 +8,7 @@ import type { MediaCardItem } from "../MediaCard";
 import { PreviewClip } from "../PreviewClip";
 import { BecauseYouWatched, MoodPicker } from "./DiscoverScenes";
 import { LibraryScene } from "./LibraryScenes";
+import { MadeForTonight } from "./MadeForTonight";
 import { BrandLogo } from "../BrandLogo";
 import { useAppearance, useLightTheme } from "@/lib/appearance";
 import { framingStyle, backdropSize, thumbnailUrl, type ThumbnailSize } from "@/lib/mediaItemApi";
@@ -149,6 +150,9 @@ export function EditorialHome({
           />
         </Reveal>
       )}
+      <Reveal>
+        <MadeForTonight onOpen={onOpen} preview={previews} skip={lead ? [lead.id] : []} />
+      </Reveal>
       {fresh.length > 0 && (
         <Reveal>
           <NewArrivals

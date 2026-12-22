@@ -43,6 +43,7 @@ import { NightShiftSection } from "@/components/NightShiftSection";
 import { ScreensaverSection } from "@/components/ScreensaverSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { HomeOpeningSection } from "@/components/HomeOpeningSection";
+import { TasteSettingsSection } from "@/components/TasteSettingsSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -208,6 +209,12 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     title: "Accent colour",
     anchor: settingsAnchor("Accent colour"),
     words: "accent color colour theme hue pink tint highlight appearance",
+  },
+  {
+    tab: "personal",
+    title: "Your taste",
+    anchor: settingsAnchor("Your taste"),
+    words: "taste recommendations made for tonight for you suggestions not for me reset learned",
   },
   {
     tab: "home",
@@ -566,6 +573,7 @@ function Chapter({
           <AccountSettingsSection />
           <PrivacySettingsSection />
           <AskChatsSettingsSection />
+          <TasteSettingsSection />
           {isOwner && <AuthenticatorSettingsSection />}
           <ProfilesSettingsSection />
         </SettingsGroup>

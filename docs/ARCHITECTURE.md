@@ -207,6 +207,24 @@ Both are off unless their API key is set, and both run only when the user asks.
   stored on the item (`tpdb_scene_id`, `tpdb_checked_at`), so each video is
   looked up only once.
 
+## Taste engine
+
+`library/taste.ts`, routes in `api/taste.ts`. Per profile, nothing new stored
+but "Not for me" (`profile_taste_dismissals`) and the reset time
+(`profile_taste`). Each video you did something with gets a weight: rating
+(undated, never fades), o's, fire marks, finishes and plays, heat-map replays,
+a small minus for bailing early; behaviour fades with a 120-day half-life and
+only counts after the last reset. Every visible video is then scored on three
+parts, each turned into a percentile before blending: people (muse, studio and
+rarity-weighted tag affinity), meaning (text vectors against the weighted
+centre of what you like) and picture (frame vectors against what was on screen
+at your fire marks). Vector parts drop out when pgvector or the vectors are
+missing. The model is cached per profile and rebuilt when a cheap signature of
+its inputs changes. It feeds Home's Made for tonight, Surprise me's For you,
+the For you channel, and a nudge of up to about three places in More like
+this. Under three clearly liked videos it reports `ready: false` and every
+surface stays as it was. The decoy gets empty answers.
+
 ## Local AI
 
 Off unless `OLLAMA_URL` is set; every model runs in Ollama on the same machine

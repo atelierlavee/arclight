@@ -30,7 +30,12 @@ ThePornDB) are optional, use your own API keys, and run only when you ask.
 - **Discovery.** Performer and studio pages, a feed of new videos from who you
   follow (plus their new scenes on StashDB that you don't have yet), Best bits
   (your favourite chapters and most replayed moments, played hands-free), and
-  personal stats.
+  personal stats. A **taste engine** learns what each profile goes for from
+  ratings, o's, fire marks, finishes and rewatches (and, with local AI, what's
+  on screen when you mark it) and picks for you: a Made for tonight row on
+  Home with a reason on each, a For you choice in Surprise me, a For you
+  channel, and More like this nudged towards your taste. "Not for me" teaches
+  it; Settings shows what it learned and can start it over.
 - **Local AI (optional).** With Ollama running on the same machine, search
   finds videos by what they're about, not only their words, and **Ask** (Tab
   in ⌘K) answers questions about your library, your history and StashDB, and

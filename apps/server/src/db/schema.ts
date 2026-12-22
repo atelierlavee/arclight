@@ -867,6 +867,38 @@ export const fireMarks = pgTable(
 );
 
 /**
+ * The taste engine (library/taste.ts): videos this profile said "Not for me"
+ * to. A strong signal against the video and what it shares with others, and
+ * never suggested again until taken back.
+ */
+export const profileTasteDismissals = pgTable(
+  "profile_taste_dismissals",
+  {
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.profileId, table.mediaItemId] })],
+);
+
+/**
+ * When this profile last reset its taste. Watching, fire marks and "o"s from
+ * before it are no longer learned from. Ratings stay: they are deliberate,
+ * carry no date, and are yours to change. "Not for me" choices are cleared
+ * by the reset itself.
+ */
+export const profileTaste = pgTable("profile_taste", {
+  profileId: integer("profile_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
+/**
  * Sin: the points behind ranks and seasons, one row per award.
  *
  * Unique on (profile, kind, ref) so an award can only ever be paid once —

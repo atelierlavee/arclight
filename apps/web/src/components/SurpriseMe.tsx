@@ -11,10 +11,13 @@ import { cn } from "@/lib/utils";
 import { Portal } from "./Portal";
 import type { MediaCardItem } from "./MediaCard";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { fetchTasteSurprise, reasonLine } from "@/lib/tasteApi";
 
-type Source = "any" | "unwatched" | "favourites";
+type Source = "forYou" | "any" | "unwatched" | "favourites";
 
 const SOURCES: { value: Source; label: string }[] = [
+  // Drawn from the taste engine's best picks (lib/tasteApi.ts).
+  { value: "forYou", label: "For you" },
   { value: "any", label: "Anything" },
   { value: "unwatched", label: "Unwatched" },
   { value: "favourites", label: "Favourites" },
@@ -44,6 +47,8 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState<MediaCardItem | null>(null);
   const [rolling, setRolling] = useState(false);
   const [empty, setEmpty] = useState(false);
+  const [reason, setReason] = useState<string | null>(null);
+  const [notReady, setNotReady] = useState(false);
   const { discreet, discreetBlurPercent } = useAppearance();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -64,8 +69,29 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
   async function roll() {
     setRolling(true);
     setEmpty(false);
+    setNotReady(false);
+    setReason(null);
 
     const band = DURATION_OPTIONS.find((option) => option.value === duration);
+    if (source === "forYou") {
+      try {
+        const result = await fetchTasteSurprise({
+          minDuration: band?.min,
+          maxDuration: band?.max,
+          exclude: excludeRecent ? readRecent("played").map((entry) => entry.id) : [],
+        });
+        setPick(result.item);
+        setReason(result.item ? reasonLine(result.item.reason) : null);
+        setNotReady(!result.ready);
+        setEmpty(result.ready && result.item === null);
+      } catch {
+        setPick(null);
+        setEmpty(true);
+      } finally {
+        setRolling(false);
+      }
+      return;
+    }
     const filters: Filters = {
       tags: [],
       performers: [],
@@ -217,12 +243,23 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
                 }}
                 className="aspect-video w-full rounded object-cover"
               />
+              {reason && (
+                <p className="sensitive truncate text-[10px] font-bold uppercase tracking-[0.2em] text-primary/90">
+                  {reason}
+                </p>
+              )}
               <p className="sensitive truncate text-sm font-medium">
                 {pick.title}
               </p>
             </div>
           )}
 
+          {notReady && (
+            <p className="text-xs text-muted-foreground">
+              It doesn&rsquo;t know you yet. Rate a few, mark what&rsquo;s hot,
+              and it will learn what you crave.
+            </p>
+          )}
           {empty && (
             <p className="text-xs text-muted-foreground">
               Too picky, even for you. Widen the length, or allow things

@@ -7,6 +7,7 @@ import { db } from "../db/client.js";
 import { profileId } from "../auth/profileContext.js";
 import { visibleItemsSql } from "../library/visibility.js";
 import { studioIdsUnder, tagIdsUnderName } from "../library/hierarchy.js";
+import { pickCandidates, tasteFor } from "../library/taste.js";
 
 /**
  * Channels: the library as television.
@@ -202,6 +203,14 @@ async function channelDefs(profile: number): Promise<ChannelDef[]> {
       where: sql`not exists (select 1 from playback_states ps where ps.media_item_id = mi.id and ps.profile_id = ${profile} and ps.completed_at is not null)`,
     },
   ];
+
+  // Your taste (library/taste.ts): its best picks, once it knows you well
+  // enough to have any. Left off until then rather than shown empty.
+  const taste = await tasteFor(profile);
+  const forYou = (await pickCandidates(profile, taste)).slice(0, LINEUP_MAX);
+  if (forYou.length > 0) {
+    defs.push({ key: "for-you", label: "For you", kind: "mix", where: sql`mi.id in ${forYou}` });
+  }
 
   const categories = await db.execute<{ slug: string; label: string }>(
     sql`select slug, label from categories order by position, id`,

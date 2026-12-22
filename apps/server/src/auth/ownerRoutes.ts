@@ -120,6 +120,9 @@ export const OWNER_ONLY_ROUTES: ReadonlySet<string> = new Set([
  * thought about it".
  */
 export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
+  "POST /api/taste/dismissals": "per profile: this profile's own \"Not for me\" on a suggestion",
+  "DELETE /api/taste/dismissals/:id": "per profile: takes back this profile's own \"Not for me\"",
+  "POST /api/taste/reset": "per profile: starts this profile's own taste over",
   "POST /api/progress/ack": "per profile: marks this profile's rank and season moments as seen",
   "POST /api/progress/finish": "per profile: chooses one of this profile's unlocked accent finishes",
   "POST /api/auth/setup": "public: first-run setup, before any profile exists",
@@ -239,6 +242,9 @@ export const DECOY_ROUTES: ReadonlySet<string> = new Set([
   "GET /api/search/meaning",
   "GET /api/search/visual",
   "GET /api/photos/:id/similar",
+  "GET /api/taste",
+  "GET /api/taste/picks",
+  "GET /api/taste/surprise",
   // Answered "no Ask" below: the decoy never reaches the chatbot or any chat.
   "GET /api/ai/status",
   "GET /api/categories",
@@ -317,6 +323,18 @@ export const DECOY_EMPTY_RESPONSES: Readonly<Record<string, unknown>> = {
   // No Ask tab for the decoy; every other /api/ai route is a 404 for it.
   "GET /api/search/visual": { photos: [], moments: [] },
   "GET /api/photos/:id/similar": { photos: [] },
+  "GET /api/taste": {
+    ready: false,
+    signals: { rated: 0, os: 0, fired: 0, finished: 0, dismissed: 0 },
+    muses: [],
+    tags: [],
+    studios: [],
+    parts: { meaning: false, picture: false },
+    dismissed: [],
+    resetAt: null,
+  },
+  "GET /api/taste/picks": { ready: false, items: [] },
+  "GET /api/taste/surprise": { ready: false, item: null },
   "GET /api/ai/status": { ask: false, model: null, saving: false, visual: false },
 };
 
