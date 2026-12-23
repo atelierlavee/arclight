@@ -8,6 +8,6 @@
     "test-clip": "node clip-test.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "^3.7.0"
+    "@huggingface/transformers": "^4.3.2"
   }
 }
