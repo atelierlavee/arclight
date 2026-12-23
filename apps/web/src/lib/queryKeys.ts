@@ -98,6 +98,7 @@ export const qk = {
     chats: ["ai", "chats"] as const,
     chat: (id: Id) => ["ai", "chat", id] as const,
     settings: ["ai", "settings"] as const,
+    positions: ["ai", "positions"] as const,
   },
   continueWatching: ["continue-watching"] as const,
   /** Following, managed from the feed: who is followed, and who might be. */

@@ -10,6 +10,7 @@ import { searchByMeaning } from "../ai/semanticSearch.js";
 import { runAsk } from "../ai/ask/agent.js";
 import { beginAsk, endAsk } from "../ai/busy.js";
 import { visualSearchEnabled } from "../ai/clip.js";
+import { positionStatus } from "../library/positionChapters.js";
 import { similarPhotos, visualByIds, visualSearch, type VisualResults } from "../ai/visualSearch.js";
 import { performersIn } from "../ai/ask/names.js";
 import { runTool, type AskContext } from "../ai/ask/tools.js";
@@ -133,6 +134,16 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     // Visual search (photos and moments in ⌘K, More like this in the photo
     // viewer): local AI on and pgvector there. Results appear as the index fills.
     visual: visualSearchEnabled(),
+  }));
+
+  /**
+   * Position chapters (library/positionChapters.ts): how many videos with
+   * ThePornDB chapters are indexed to learn from, and which positions the
+   * self-check lets it name, with how often each was right. Read-only; null
+   * when visual search is off. The decoy never reaches it (auth/ownerRoutes.ts).
+   */
+  app.get("/api/ai/positions", async () => ({
+    positions: visualSearchEnabled() ? await positionStatus() : null,
   }));
 
   /**

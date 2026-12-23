@@ -6,21 +6,24 @@ import { access } from "node:fs/promises";
 import { setPriority } from "node:os";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { profileChapterFavorites, sceneLabelVectors, videoReadings } from "../db/schema.js";
+import { profileChapterFavorites, videoReadings } from "../db/schema.js";
 import { busyReason } from "../ai/busy.js";
-import { embedText, IMAGE_MODEL, visualSearchEnabled } from "../ai/clip.js";
+import { IMAGE_MODEL, visualSearchEnabled } from "../ai/clip.js";
 import { imageQueueRunning } from "../ai/imageQueue.js";
+import { positionReader } from "./positionChapters.js";
 
 /**
  * Scene reading: chapters and a guess at the hot stretches for every video,
  * read from what the app already knows about it, before anyone has watched.
  *
  * - Chapters: the visual-search index keeps a vector for each distinct
- *   moment of a video (ai/imageQueue.ts). Where the picture changes sharply
- *   the video is cut; short pieces are folded into their neighbours. Each
- *   chapter is named from a fixed list of places when the image model is
- *   sure, and left unnamed when it isn't. Shown only where ThePornDB has no
- *   chapters for the video.
+ *   moment of a video (ai/imageQueue.ts). Chapters are named by sex position,
+ *   learned from the library's own ThePornDB chapters
+ *   (library/positionChapters.ts). Where no position is recognised, the
+ *   video is cut where the picture changes sharply, short pieces folded into
+ *   their neighbours, and those chapters are left unnamed ("Part N"): never
+ *   a room or a guess. Shown only where ThePornDB has no chapters for the
+ *   video.
  * - Heat: what's on screen against what was on screen at this profile's fire
  *   marks, and how loud each stretch is (one low-priority ffmpeg read of the
  *   sound per video). Drawn faintly on the seek bar, and behind Best part,
@@ -31,26 +34,6 @@ import { imageQueueRunning } from "../ai/imageQueue.js";
  * is quiet, and (on a Mac) the machine is plugged in and idle.
  */
 
-/** The places a chapter can be named after, each with what the image model is shown. */
-export const SCENE_LABELS: { label: string; prompt: string }[] = [
-  { label: "Titles", prompt: "a black screen with white title text" },
-  { label: "Interview", prompt: "a fully clothed person sitting and talking to the camera" },
-  { label: "Bedroom", prompt: "a photo of a bedroom with a bed" },
-  { label: "Sofa", prompt: "a photo of a sofa in a living room" },
-  { label: "Shower", prompt: "a photo of people in a shower" },
-  { label: "Bath", prompt: "a photo of a bathtub" },
-  { label: "Pool", prompt: "a photo of people by a swimming pool" },
-  { label: "Beach", prompt: "a photo of a sandy beach by the sea" },
-  { label: "Outdoors", prompt: "a photo taken outdoors, with trees and grass" },
-  { label: "Kitchen", prompt: "a photo of a kitchen" },
-  { label: "Office", prompt: "a photo of an office with a desk" },
-  { label: "Car", prompt: "a photo taken inside a car" },
-  { label: "Gym", prompt: "a photo of a gym with exercise equipment" },
-  { label: "Massage", prompt: "a photo of a massage table" },
-  { label: "Stairs", prompt: "a photo of a staircase" },
-  { label: "Close-up", prompt: "an extreme close-up of skin" },
-];
-
 /** Heat is read in fiftieths of the video, like the replay heatmap. */
 export const HEAT_BUCKETS = 50;
 /** A frame less like the chapter so far than this starts a new one. */
@@ -58,10 +41,6 @@ const CUT = 0.82;
 /** Chapters shorter than this (or a thirtieth of the video) are folded in. */
 const MIN_CHAPTER_SECONDS = 40;
 const MAX_CHAPTERS = 10;
-/** CLIP's scale for turning similarities into odds. */
-const LOGIT_SCALE = 100;
-/** How sure the model has to be before a chapter takes a name. */
-const NAME_SURE = 0.6;
 /** Fire marks the heat guess learns from, newest first; it needs a few. */
 const FIRE_FRAMES = 40;
 const MIN_FIRES = 3;
@@ -162,17 +141,6 @@ export function cutChapters(frames: Frame[], duration: number): (ReadChapter & {
   return pieces.map((p) => ({ start: p.start, end: p.end, label: null, centre: unit(p.sum) }));
 }
 
-/** The place a chapter shows, when the model is sure enough; otherwise null. */
-export function nameChapter(centre: number[], labels: { label: string; v: number[] }[]): string | null {
-  if (labels.length === 0) return null;
-  const logits = labels.map((l) => LOGIT_SCALE * dot(centre, l.v));
-  const top = Math.max(...logits);
-  const weights = logits.map((x) => Math.exp(x - top));
-  const total = weights.reduce((a, b) => a + b, 0);
-  const best = weights.indexOf(1);
-  return weights[best] / total >= NAME_SURE ? labels[best].label : null;
-}
-
 /**
  * Loudness across a video, from its sound as 16-bit mono samples: dBFS per
  * fiftieth, fed in whatever chunks the pipe delivers.
@@ -269,31 +237,6 @@ async function framesOf(mediaItemId: number): Promise<Frame[]> {
   return rows.map((r) => ({ at: Number(r.at), v: parseVector(r.v) }));
 }
 
-let labelCache: { model: string; labels: { label: string; v: number[] }[] } | null = null;
-
-/** The chapter names as vectors: worked out once per model, then read back. */
-async function labelVectors(): Promise<{ label: string; v: number[] }[]> {
-  if (labelCache?.model === IMAGE_MODEL) return labelCache.labels;
-  const stored = await db.select().from(sceneLabelVectors).where(eq(sceneLabelVectors.model, IMAGE_MODEL));
-  const byLabel = new Map(stored.map((r) => [r.label, r]));
-  const labels: { label: string; v: number[] }[] = [];
-  for (const { label, prompt } of SCENE_LABELS) {
-    const kept = byLabel.get(label);
-    if (kept && kept.prompt === prompt) {
-      labels.push({ label, v: kept.embedding });
-      continue;
-    }
-    const v = await embedText(prompt);
-    await db
-      .insert(sceneLabelVectors)
-      .values({ model: IMAGE_MODEL, label, prompt, embedding: v })
-      .onConflictDoUpdate({ target: [sceneLabelVectors.model, sceneLabelVectors.label], set: { prompt, embedding: v } });
-    labels.push({ label, v });
-  }
-  labelCache = { model: IMAGE_MODEL, labels };
-  return labels;
-}
-
 /** Reads one video's sound into a loudness curve, at low priority, stopping if the machine gets busy. */
 function readLoudness(file: string, duration: number): Promise<{ loudness: number[] | null } | { busy: string }> {
   return new Promise((resolve) => {
@@ -338,22 +281,27 @@ type Candidate = {
   path: string | null;
   framesKey: string | null;
   readKey: string | null;
+  positionsKey: string | null;
   loudnessDone: boolean | null;
 };
 
-/** Videos with new frames to read chapters from, or sound not yet read. */
-async function candidates(): Promise<Candidate[]> {
+/**
+ * Videos with new frames to read chapters from, chapters named by an older
+ * position check (`positionsKey`), or sound not yet read.
+ */
+async function candidates(positionsKey: string | null): Promise<Candidate[]> {
   const { rows } = await db.execute<{
     id: number;
     duration: number | null;
     path: string | null;
     frames_key: string | null;
     read_key: string | null;
+    positions_key: string | null;
     loudness_done: boolean | null;
   }>(sql`
     select mi.id, mi.duration_seconds as duration,
       (select mf.path from media_files mf where mf.media_item_id = mi.id order by mf.id limit 1) as path,
-      fk.key as frames_key, r.frames_key as read_key, r.loudness_done
+      fk.key as frames_key, r.frames_key as read_key, r.positions_key, r.loudness_done
     from media_items mi
     join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
     left join video_readings r on r.media_item_id = mi.id
@@ -362,7 +310,11 @@ async function candidates(): Promise<Candidate[]> {
       from video_frame_embeddings where model = ${IMAGE_MODEL} group by 1
     ) fk on fk.media_item_id = mi.id
     where mi.in_scope and mi.missing_since is null
-      and ((fk.key is not null and fk.key is distinct from r.frames_key) or r.loudness_done is not true)
+      and (
+        (fk.key is not null and (fk.key is distinct from r.frames_key
+          or (${positionsKey}::text is not null and r.positions_key is distinct from ${positionsKey}::text)))
+        or r.loudness_done is not true
+      )
     order by mi.id`);
   return rows.map((r) => ({
     id: Number(r.id),
@@ -370,6 +322,7 @@ async function candidates(): Promise<Candidate[]> {
     path: r.path,
     framesKey: r.frames_key,
     readKey: r.read_key,
+    positionsKey: r.positions_key,
     loudnessDone: r.loudness_done,
   }));
 }
@@ -399,16 +352,18 @@ async function readAll(): Promise<ReadingOutcome> {
   if (imageQueueRunning()) return { ...outcome, stoppedBecause: "the visual index is working" };
   const first = await busyReason();
   if (first) return { ...outcome, stoppedBecause: first };
-  const todo = await candidates();
+  // The position check runs here when it's due; it only reads stored data.
+  const positions = visualSearchEnabled() ? await positionReader() : null;
+  const todo = await candidates(positions?.key ?? null);
 
   // Chapters first: arithmetic on stored vectors, quick for the whole library.
-  const withFrames = todo.filter((c) => c.framesKey && c.framesKey !== c.readKey && c.duration);
-  if (withFrames.length > 0 && visualSearchEnabled()) {
-    const labels = await labelVectors();
+  const withFrames = todo.filter(
+    (c) => c.framesKey && (c.framesKey !== c.readKey || c.positionsKey !== positions?.key) && c.duration,
+  );
+  if (withFrames.length > 0 && positions) {
     for (const c of withFrames) {
-      const cut = cutChapters(await framesOf(c.id), c.duration!);
-      const chapters = cut.map(({ start, end, centre }) => ({ start, end, label: nameChapter(centre, labels) }));
-      await save(c.id, { chapters, framesKey: c.framesKey });
+      const chapters = positions.read(await framesOf(c.id), c.duration!, c.id, cutChapters);
+      await save(c.id, { chapters, framesKey: c.framesKey, positionsKey: positions.key });
       outcome.chapters++;
     }
   }
@@ -441,7 +396,7 @@ export function enableSceneReading(): void {
 
 /**
  * A video's read chapters as markers for the seek bar, named after their
- * place or numbered, with this profile's favourites. Empty when unread.
+ * position or numbered, with this profile's favourites. Empty when unread.
  */
 export async function readChapterMarkers(mediaItemId: number, profileId: number) {
   const [row] = await db

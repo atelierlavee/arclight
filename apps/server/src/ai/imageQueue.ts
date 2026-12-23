@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { mediaFiles, mediaItems, mediaItemTypes, photoEmbeddings, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
+import { mediaFiles, mediaItemMarkers, mediaItems, mediaItemTypes, photoEmbeddings, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
 import { ensureScrubSprite, spritePathFor } from "../media/scrubSprite.js";
 import { getOrCreatePhotoThumbnail } from "../media/thumbnails.js";
 import { busyReason } from "./busy.js";
@@ -16,7 +16,8 @@ import { embedImages, IMAGE_MODEL, visualSearchEnabled, type ImageSource } from 
  *
  * - Photos: their generated thumbnail (never the full original).
  * - Videos: the seek-bar sprite's frames, one every ~10 s, the sprite built
- *   first if the video was never scrubbed. Runs of near-identical frames are
+ *   first if the video was never scrubbed. Videos with ThePornDB chapters
+ *   go first: position chapters learn from them. Runs of near-identical frames are
  *   kept once: a long static shot is one moment, not twenty.
  *
  * Polite on a small Mac: it checks busyReason() before every item and stops
@@ -145,7 +146,18 @@ async function staleItems(): Promise<Candidate[]> {
     if (r.model !== IMAGE_MODEL || r.sourceHash !== sourceHashOf(c)) stale.push(c);
   }
   // Photos first: each is one cheap picture, so they're searchable soon.
-  return [...stale.filter((c) => c.type === "photo"), ...stale.filter((c) => c.type === "video")];
+  // Then videos with ThePornDB chapters, the examples position chapters
+  // learn from (library/positionChapters.ts), so they can start after one
+  // evening rather than once the whole library is done.
+  const chaptered = new Set(
+    (await db.selectDistinct({ id: mediaItemMarkers.mediaItemId }).from(mediaItemMarkers)).map((r) => r.id),
+  );
+  const videos = stale.filter((c) => c.type === "video");
+  return [
+    ...stale.filter((c) => c.type === "photo"),
+    ...videos.filter((c) => chaptered.has(c.id)),
+    ...videos.filter((c) => !chaptered.has(c.id)),
+  ];
 }
 
 async function markDone(c: Candidate, ok: boolean, tx: Pick<typeof db, "insert"> = db): Promise<void> {

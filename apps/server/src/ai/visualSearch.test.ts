@@ -11,7 +11,7 @@ import sharp from "sharp";
 import { resetDatabase, sessionCookie, signIn, testAccount, testApp } from "../test/harness.js";
 import { attachFile, linkPerformer, makeItem, makeLibrary, makePerformer, makePhoto } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { albums, mediaItems, photoEmbeddings, profiles, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
+import { albums, mediaItemMarkers, mediaItems, photoEmbeddings, profiles, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
 import { APP_DATA_ROOT, cacheFilename, SPRITES_DIR } from "../media/cache.js";
 import { notePlayback, resetBusyForTest } from "./busy.js";
 import { IMAGE_MODEL } from "./clip.js";
@@ -158,6 +158,16 @@ describe("the index", () => {
     fake.imageCalls = 0;
     expect(await runImagePass()).toEqual({ photos: 0, videos: 0, stoppedBecause: null });
     expect(fake.imageCalls).toBe(0);
+  });
+
+  it("indexes videos with ThePornDB chapters first: position chapters learn from them", async () => {
+    const plain = await videoWithSprite("Plain");
+    const chaptered = await videoWithSprite("Chaptered");
+    await db.insert(mediaItemMarkers).values({ mediaItemId: chaptered, title: "Missionary", startSeconds: 0, endSeconds: 20 });
+    await runImagePass();
+    const rows = await db.select().from(visualIndex);
+    const when = (id: number) => rows.find((r) => r.mediaItemId === id)!.indexedAt.getTime();
+    expect(when(chaptered)).toBeLessThan(when(plain));
   });
 
   it("waits while a video is playing", async () => {

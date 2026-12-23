@@ -227,8 +227,7 @@ surface stays as it was. The decoy gets empty answers.
 
 ## Scene reading
 
-`library/sceneReading.ts`, stored in `video_readings` (and the chapter names'
-image vectors in `scene_label_vectors`; both left out of backups). A pass
+`library/sceneReading.ts`, stored in `video_readings` (left out of backups). A pass
 every 20 minutes, never while the visual index is working, and, like it, only
 while `busyReason()` is clear.
 
@@ -236,9 +235,10 @@ while `busyReason()` is clear.
   piece starts where a frame is unlike the piece so far (cosine < 0.82);
   pieces shorter than 40 s (or a thirtieth of the video) fold into the more
   alike neighbour, alike neighbours merge, at most ten. One piece is no
-  chapters. Each is named from `SCENE_LABELS` when CLIP gives one place at
-  least 60% after softmax, else numbered. Re-read when the frames change
-  (`frames_key`). `/markers` serves them, with negative ids, only when
+  chapters. Chapters are named by position (below), never by place; where no
+  position is recognised the cut pieces stay unnamed ("Part N"). Re-read when
+  the frames change (`frames_key`) or the position check does
+  (`positions_key`). `/markers` serves them, with negative ids, only when
   ThePornDB has none (`source: "read"`), so the chapter row, `[`/`]`, seek
   labels and chapter favourites need nothing new.
 - **Heat**: loudness per fiftieth, from one niced ffmpeg read of the sound at
@@ -248,6 +248,34 @@ while `busyReason()` is clear.
   profile's 40 newest fire marks (since a taste reset; needs three), blended
   0.6/0.4 with loudness, each spread between its own percentiles. The seek bar
   draws it dashed and Best part becomes Likely best part.
+
+### Position chapters
+
+`library/positionChapters.ts`, plan in
+[position-chapters-plan.md](position-chapters-plan.md); the self-check's
+result in `position_checks` (left out of backups).
+
+- **Examples**: videos with ThePornDB markers and indexed frames. Titles map
+  to positions by their sorted words, word aliases (Spooning → Spoon, Riding
+  → Cowgirl) and an allowed list; acts (Blowjob, Facial, Anal…) and "Sex"
+  are not labels, and their frames are left out. Frames within 5 s of a
+  marker's edge, or inside two positions, are skipped. A marker with no end
+  runs to the next one, capped at its position's median ended length (300 s
+  without three of them). A position needs 40 frames from 5 videos.
+- **Vote**: in memory, not through HNSW (labelled frames are ~1% of the frame
+  table, which HNSW's post-filtering would starve). The 20 most similar
+  examples from other videos vote, weighted `exp(20·(sim − top))`; a frame
+  takes a position at ≥ 60% of the weight, if the position is recognised. A
+  lone disagreeing frame takes its neighbours' answer; runs under 30 s fold
+  into the longer neighbour; unrecognised stretches are cut by
+  `cutChapters` and left unnamed.
+- **Self-check**: each example frame predicted with its video left out, and
+  with its studio left out (videos without one stand alone). A position is
+  recognised at ≥ 0.7 precision in both, over ≥ 10 confident guesses.
+  Needs 30 chaptered, indexed videos; redone weekly or when they grow by a
+  tenth, during a reading pass. A new check changes `positions_key`, so
+  every reading is redone. `GET /api/ai/positions` reports it for Settings ›
+  Library. The visual index indexes chaptered videos first.
 
 ## Library map
 

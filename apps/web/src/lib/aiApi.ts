@@ -57,6 +57,24 @@ async function json<T>(res: Response, what: string): Promise<T> {
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 /** Never throws: with AI unreachable, Ask is simply not offered. */
+/**
+ * Position chapters (server: library/positionChapters.ts): how many videos
+ * with ThePornDB chapters it learns from, and which positions it names.
+ * Null when visual search is off.
+ */
+export type PositionStatus = {
+  chapteredVideos: number;
+  needed: number;
+  checkedAt: string | null;
+  positions: { name: string; precision: number; examples: number; videos: number; recognised: boolean }[];
+};
+
+export async function fetchPositionStatus(): Promise<PositionStatus | null> {
+  const res = await fetch("/api/ai/positions");
+  if (!res.ok) return null;
+  return ((await res.json()) as { positions: PositionStatus | null }).positions;
+}
+
 export async function fetchAiStatus(): Promise<AiStatus> {
   try {
     const res = await fetch("/api/ai/status");

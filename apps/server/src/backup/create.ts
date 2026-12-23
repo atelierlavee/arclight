@@ -267,9 +267,10 @@ export async function createBackup(
         "--exclude-table-data=map_points",
         "--exclude-table-data=map_clusters",
         "--exclude-table-data=map_meta",
-        // Scene reading: read again from the frames and the sound.
+        // Scene reading and position chapters: read and checked again from
+        // the frames, the sound and ThePornDB's chapters.
         "--exclude-table-data=video_readings",
-        "--exclude-table-data=scene_label_vectors",
+        "--exclude-table-data=position_checks",
         "--file",
         path.join(workDir, "db.sql"),
       ],

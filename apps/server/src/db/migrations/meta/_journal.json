@@ -554,6 +554,20 @@
       "when": 1797941064379,
       "tag": "0078_scene_reading",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797995154541,
+      "tag": "0079_position_chapters",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797995155117,
+      "tag": "0080_drop_scene_labels",
+      "breakpoints": true
     }
   ]
 }

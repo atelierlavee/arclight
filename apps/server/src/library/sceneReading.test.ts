@@ -8,7 +8,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../db/client.js";
 import { fireMarks, mediaItemMarkers, videoFrameEmbeddings, videoReadings } from "../db/schema.js";
 import { notePlayback, resetBusyForTest } from "../ai/busy.js";
@@ -19,28 +19,18 @@ import {
   cutChapters,
   HEAT_BUCKETS,
   LoudnessMeter,
-  nameChapter,
   predictHeat,
   runReadingPass,
-  SCENE_LABELS,
   type Frame,
 } from "./sceneReading.js";
+import { resetPositionsForTest } from "./positionChapters.js";
 
 const axis = (n: number) => Array.from({ length: 512 }, (_, i) => (i === n ? 1 : 0));
 
-// The image model, faked: each chapter name's description lands on its own
-// axis, in list order, so a frame on axis 2 is plainly "Bedroom".
-const fake = vi.hoisted(() => ({ prompts: [] as string[] }));
-vi.mock("../ai/clip.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../ai/clip.js")>();
-  const unitAxis = (n: number) => Array.from({ length: 512 }, (_, i) => (i === n ? 1 : 0));
-  return { ...real, embedText: async (prompt: string) => unitAxis(fake.prompts.indexOf(prompt)) };
-});
-fake.prompts = SCENE_LABELS.map((l) => l.prompt);
-
 const run = promisify(execFile);
 const at = (seconds: number, n: number): Frame => ({ at: seconds, v: axis(n) });
-const label = (name: string) => SCENE_LABELS.findIndex((l) => l.label === name);
+// Distinct pictures, each on its own axis: what they show doesn't matter here.
+const look = { bedroom: 2, shower: 4, pool: 6, kitchen: 9 };
 
 describe("cutting chapters", () => {
   it("cuts where the picture changes", () => {
@@ -73,19 +63,6 @@ describe("cutting chapters", () => {
     expect(chapters.length).toBeGreaterThan(1);
     expect(chapters[0].start).toBe(0);
     expect(chapters.at(-1)!.end).toBe(3600);
-  });
-});
-
-describe("naming a chapter", () => {
-  const labels = [0, 1, 2, 3].map((n) => ({ label: `Place ${n}`, v: axis(n) }));
-
-  it("names it when the model is sure", () => {
-    expect(nameChapter(axis(1), labels)).toBe("Place 1");
-  });
-
-  it("leaves it unnamed when two places fit as well", () => {
-    const between = axis(0).map((x, i) => (x + axis(1)[i]) / Math.SQRT2);
-    expect(nameChapter(between, labels)).toBeNull();
   });
 });
 
@@ -155,6 +132,7 @@ describe("reading the library", () => {
     ({ libraryId, rootId } = await makeLibrary());
     process.env.OLLAMA_URL = "http://127.0.0.1:1";
     resetBusyForTest();
+    resetPositionsForTest();
   });
   afterEach(() => {
     delete process.env.OLLAMA_URL;
@@ -173,21 +151,21 @@ describe("reading the library", () => {
   async function twoRoomVideo(title = "Two Rooms"): Promise<number> {
     const id = await makeItem(libraryId, { title, durationSeconds: 600 });
     await framesFor(id, [
-      ...[0, 60, 120, 180, 240].map((s) => at(s, label("Bedroom"))),
-      ...[300, 360, 420, 480, 540].map((s) => at(s, label("Shower"))),
+      ...[0, 60, 120, 180, 240].map((s) => at(s, look.bedroom)),
+      ...[300, 360, 420, 480, 540].map((s) => at(s, look.shower)),
     ]);
     return id;
   }
 
-  it("names chapters from the picture and serves them where ThePornDB has none", async () => {
+  it("cuts chapters from the picture, unnamed without positions, where ThePornDB has none", async () => {
     const id = await twoRoomVideo();
     expect((await runReadingPass()).chapters).toBe(1);
 
     const res = await get(`/api/media-items/${id}/markers`);
     expect(res.json().source).toBe("read");
     expect(res.json().markers.map((m: { title: string; startSeconds: number }) => [m.title, m.startSeconds])).toEqual([
-      ["Bedroom", 0],
-      ["Shower", 270],
+      ["Part 1", 0],
+      ["Part 2", 270],
     ]);
 
     // A read chapter can be a favourite like any other.
@@ -217,7 +195,7 @@ describe("reading the library", () => {
     const id = await twoRoomVideo();
     await runReadingPass();
     await db.delete(videoFrameEmbeddings).where(eq(videoFrameEmbeddings.mediaItemId, id));
-    await framesFor(id, [0, 100, 200, 300, 400, 500].map((s) => at(s, label("Pool"))));
+    await framesFor(id, [0, 100, 200, 300, 400, 500].map((s) => at(s, look.pool)));
     expect((await runReadingPass()).chapters).toBe(1);
     expect((await get(`/api/media-items/${id}/markers`)).json().markers).toEqual([]);
   });
@@ -257,11 +235,11 @@ describe("reading the library", () => {
     // Three marks on other videos, each on a pool shot.
     for (const title of ["A", "B", "C"]) {
       const other = await makeItem(libraryId, { title, durationSeconds: 300 });
-      await framesFor(other, [at(0, label("Pool"))]);
+      await framesFor(other, [at(0, look.pool)]);
       await db.insert(fireMarks).values({ profileId: profile, mediaItemId: other, positionSeconds: 5 });
     }
     const id = await makeItem(libraryId, { title: "Ends By The Pool", durationSeconds: 1000 });
-    await framesFor(id, [at(0, label("Kitchen")), at(500, label("Pool"))]);
+    await framesFor(id, [at(0, look.kitchen), at(500, look.pool)]);
 
     const heat = (await get(`/api/media-items/${id}/heatmap`)).json();
     expect(heat.predicted[45]).toBe(100);

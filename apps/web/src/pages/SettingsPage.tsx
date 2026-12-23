@@ -44,6 +44,7 @@ import { ScreensaverSection } from "@/components/ScreensaverSection";
 import { HomeBannerSection } from "@/components/HomeBannerSection";
 import { HomeOpeningSection } from "@/components/HomeOpeningSection";
 import { TasteSettingsSection } from "@/components/TasteSettingsSection";
+import { PositionChaptersSection } from "@/components/PositionChaptersSection";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { ProfilesSettingsSection } from "@/components/ProfilesSettingsSection";
@@ -608,6 +609,7 @@ function Chapter({
             <DuplicatesSection />
           </QuietWhenClear>
           <LibrarySettingsSection />
+          <PositionChaptersSection />
           <DangerZone>
             <LibraryCleanupSection />
           </DangerZone>

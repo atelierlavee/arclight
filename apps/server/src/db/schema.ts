@@ -949,6 +949,8 @@ export const videoReadings = pgTable("video_readings", {
   chapters: jsonb("chapters").$type<{ start: number; end: number; label: string | null }[]>(),
   /** Which frames the chapters were read from (model, count, newest row), to notice a re-index. */
   framesKey: text("frames_key"),
+  /** Which position check the chapters were named with (library/positionChapters.ts). */
+  positionsKey: text("positions_key"),
   /** Loudness in dBFS per fiftieth of the video; null when there's no sound to read. */
   loudness: jsonb("loudness").$type<number[]>(),
   /** The sound has been read (or found missing), so it isn't tried again. */
@@ -956,18 +958,26 @@ export const videoReadings = pgTable("video_readings", {
   readAt: timestamp("read_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-/** The chapter names as image-model vectors, worked out once per model and kept. */
-export const sceneLabelVectors = pgTable(
-  "scene_label_vectors",
-  {
-    model: text("model").notNull(),
-    label: text("label").notNull(),
-    /** The description the vector was made from; a new wording makes a new vector. */
-    prompt: text("prompt").notNull(),
-    embedding: jsonb("embedding").$type<number[]>().notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.model, table.label] })],
-);
+/**
+ * The position-chapter self-check (library/positionChapters.ts): for each
+ * position learned from ThePornDB chapters, how often a guess of it was right
+ * with its video and with its studio left out, and whether it is named.
+ * Rebuilt whole on every check; left out of backups.
+ */
+export const positionChecks = pgTable("position_checks", {
+  position: text("position").primaryKey(),
+  /** Example frames and the videos they came from. */
+  examples: integer("examples").notNull(),
+  videos: integer("videos").notNull(),
+  /** Confident held-out guesses of this position. */
+  support: integer("support").notNull(),
+  precisionVideo: real("precision_video").notNull(),
+  precisionStudio: real("precision_studio").notNull(),
+  recognised: boolean("recognised").notNull(),
+  /** Chaptered videos the check learned from, to notice when there are a tenth more. */
+  exampleVideos: integer("example_videos").notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+});
 
 /**
  * Sin: the points behind ranks and seasons, one row per award.
