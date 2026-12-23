@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { APP_DATA_ROOT } from "../media/cache.js";
@@ -64,6 +65,24 @@ async function load(): Promise<Models> {
   return { processor, tokenizer, vision, text, RawImage: t.RawImage };
 }
 
+/**
+ * A download cut short (the app quit, the network dropped) leaves a partial
+ * file in the cache, which the library then reuses for ever: every load fails
+ * with "Protobuf parsing failed" and nothing is indexed. Throwing the cached
+ * model away makes the next attempt download it again.
+ */
+async function discardIfCorrupt(err: unknown): Promise<void> {
+  const message = err instanceof Error ? err.message : String(err);
+  if (!/protobuf parsing failed|invalid (onnx )?model|unexpected end/i.test(message)) return;
+  const dir = path.join(APP_DATA_ROOT, "models", ...IMAGE_MODEL.split("/"));
+  try {
+    await rm(dir, { recursive: true, force: true });
+    console.warn(`ai: image model files were damaged; removed ${dir} so the next use downloads them again`);
+  } catch {
+    // Left as is; the next failure tries again.
+  }
+}
+
 /** Runs fn with the model loaded, and schedules the unload after. */
 async function withModels<T>(fn: (m: Models) => Promise<T>): Promise<T> {
   if (idleTimer) {
@@ -72,8 +91,9 @@ async function withModels<T>(fn: (m: Models) => Promise<T>): Promise<T> {
   }
   inUse++;
   try {
-    loading ??= load().catch((err) => {
+    loading ??= load().catch(async (err) => {
       loading = null;
+      await discardIfCorrupt(err);
       throw err;
     });
     return await fn(await loading);
