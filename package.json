@@ -18,6 +18,9 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.28.2"
+    },
+    "@huggingface/transformers": {
+      "sharp": "^0.35.4"
     }
   },
   "license": "Apache-2.0",
