@@ -19,6 +19,7 @@ import {
   Inbox,
   Library,
   ListVideo,
+  Map as MapIcon,
   Newspaper,
   Search as SearchIcon2,
   Tag,
@@ -277,6 +278,7 @@ export function SpotlightSearch() {
       // launcher used to list.
       ...(
         [
+          { id: "map", label: "Map", icon: MapIcon, keywords: "library map regions similar explore unexplored", link: { to: "/map" } },
           { id: "albums", label: "Albums", icon: Images, keywords: "photos pictures", link: { to: "/albums" } },
           { id: "series", label: "Series", icon: ListVideo, keywords: "episodes", link: { to: "/series" } },
           { id: "tags", label: "Tags", icon: Tag, keywords: "categories moods", link: { to: "/tags" } },
