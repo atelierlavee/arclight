@@ -4,7 +4,7 @@ Agreed 2026-12-24. The app grew one page per feature. This plan makes it calmer
 without removing any feature: it settles the names, gives every page a home, and trims
 the overlap. There are six steps, one commit each, and old URLs keep working.
 
-Status: [x] 1 · [x] 2 · [x] 3 · [ ] 4 · [ ] 5 · [ ] 6
+Status: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [ ] 5 · [ ] 6
 
 ## 1. One name per idea
 | Idea | Name |
@@ -49,6 +49,11 @@ URLs stay as they are (`/series`, `/diary`, `/sins`).
   Photos, Series, Stats ("you and them") and Wanted.
 - **Video menu:** about six items (play, queue, Watch Later, add to collection, edit, more
   like this). Admin actions (Move back to Inbox, rename, sync) move to the Edit screen.
+- As built: the muse's Series and Wanted were already views on their video wall, so the
+  tabs under the wall are About (career, often with, sizzle reel), Photos and Stats. The
+  watch page's More menu keeps queue, contact sheet, watched, count, Hall of fame and Edit
+  details. Sync, copying the file name, organised and back to Inbox show as buttons while
+  editing, and stay in the menu on a phone, where Edit can't open.
 
 ## 5. Consistent keys, simpler Settings
 - One meaning per key everywhere. **F is fullscreen**, and favourite moves to another key,

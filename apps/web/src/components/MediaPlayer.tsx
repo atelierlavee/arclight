@@ -438,6 +438,8 @@ export function MediaPlayer({
       onSetHallOfFamePin={(id) => setAppearance({ hallOfFamePin: id })}
       onCountO={countO}
       onToggleOrganised={(next) => toggleOrganised.mutate(next)}
+      onEdit={() => setEditing(true)}
+      canEdit={!isMobile && isOwner}
     />
   );
 

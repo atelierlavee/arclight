@@ -16,11 +16,12 @@ import {
   ListEnd,
   ListStart,
   MoreHorizontal,
+  Pencil,
   Play,
   Trophy,
 } from "lucide-react";
 import { Breadcrumbs, type Breadcrumb } from "../Breadcrumbs";
-import { ContextMenu, type ContextMenuState } from "../ContextMenu";
+import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "../ContextMenu";
 import { EditableTitle } from "../EditableTitle";
 import { SyncDialog } from "../SyncDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,6 +88,8 @@ export function WatchMasthead({
   onSetHallOfFamePin,
   onCountO,
   onToggleOrganised,
+  onEdit,
+  canEdit,
 }: {
   item: MediaItemDetail;
   seriesName: string | null;
@@ -106,6 +109,10 @@ export function WatchMasthead({
   onSetHallOfFamePin: (id: number) => void;
   onCountO: () => void;
   onToggleOrganised: (next: boolean) => void;
+  /** Opens Edit details, where the library's own actions live. */
+  onEdit: () => void;
+  /** Whether Edit details can open here (the owner, not on a phone). */
+  canEdit: boolean;
 }) {
   const isVideo = item.itemType === "video";
   const pinned = hallOfFamePin === item.id;
@@ -194,48 +201,54 @@ export function WatchMasthead({
         },
         { separator: true },
         {
-          label: suggestion
-            ? "Copy filename"
-            : canSync
-              ? "Copy filename (sync first)"
-              : "Copy filename (missing a studio or title)",
-          icon: Copy,
-          disabled: !suggestion && !canSync,
-          onSelect: copyFileName,
-        },
-        ...(canSync
-          ? [
-              {
-                label: item.stashdbSceneId ? "Re-sync with StashDB" : "Sync with StashDB",
-                icon: DatabaseZap,
-                checked: Boolean(item.stashdbSceneId),
-                onSelect: () => setSyncing(true),
-              },
-            ]
-          : []),
-        { separator: true },
-        {
           label: pinned ? "Unpin from Hall of fame" : "Pin to Hall of fame as #1",
           icon: Trophy,
           checked: pinned,
           onSelect: () => onSetHallOfFamePin(pinned ? 0 : item.id),
         },
-        ...(isOwner
-          ? [
-              {
-                label: item.organisedAt === null ? "Mark organised" : "Mark not organised",
-                icon: CircleCheck,
-                checked: item.organisedAt !== null,
-                disabled: organisedPending,
-                onSelect: () => onToggleOrganised(item.organisedAt === null),
-              },
-              ...(isVideo
-                ? [{ label: "Move back to Inbox", icon: Inbox, onSelect: () => void backToInbox() }]
-                : []),
-            ]
-          : []),
+        // The library's own actions live in Edit details; on a phone, where
+        // that can't open, they stay here.
+        ...(isOwner && canEdit
+          ? [{ separator: true as const }, { label: "Edit details", icon: Pencil, onSelect: onEdit }]
+          : isOwner
+            ? [{ separator: true as const }, ...adminEntries()]
+            : []),
       ],
     });
+  }
+
+  /** Sync, file name, organised and Inbox: managing the library, not watching. */
+  function adminEntries(): ContextMenuEntry[] {
+    return [
+      {
+        label: suggestion
+          ? "Copy filename"
+          : canSync
+            ? "Copy filename (sync first)"
+            : "Copy filename (missing a studio or title)",
+        icon: Copy,
+        disabled: !suggestion && !canSync,
+        onSelect: copyFileName,
+      },
+      ...(canSync
+        ? [
+            {
+              label: item.stashdbSceneId ? "Re-sync with StashDB" : "Sync with StashDB",
+              icon: DatabaseZap,
+              checked: Boolean(item.stashdbSceneId),
+              onSelect: () => setSyncing(true),
+            },
+          ]
+        : []),
+      {
+        label: item.organisedAt === null ? "Mark organised" : "Mark not organised",
+        icon: CircleCheck,
+        checked: item.organisedAt !== null,
+        disabled: organisedPending,
+        onSelect: () => onToggleOrganised(item.organisedAt === null),
+      },
+      ...(isVideo ? [{ label: "Move back to Inbox", icon: Inbox, onSelect: () => void backToInbox() }] : []),
+    ];
   }
 
   return (
@@ -258,6 +271,24 @@ export function WatchMasthead({
           <h1 className="sensitive text-3xl font-bold leading-[1.1] tracking-[-0.025em] text-balance md:text-[2.5rem]">
             {item.title}
           </h1>
+        )}
+        {editing && isOwner && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {adminEntries().map((entry) =>
+              "separator" in entry ? null : (
+                <button
+                  key={entry.label}
+                  type="button"
+                  onClick={entry.onSelect}
+                  disabled={entry.disabled}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                >
+                  {entry.icon && <entry.icon className="size-3.5" />}
+                  {entry.label}
+                </button>
+              ),
+            )}
+          </div>
         )}
       </div>
 

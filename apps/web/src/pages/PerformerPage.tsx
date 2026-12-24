@@ -71,6 +71,7 @@ import { useAppearance, useLightTheme, BANNER_VH } from "@/lib/appearance";
 import { PageRibbon } from "@/components/PageRibbon";
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { cn, formatDuration } from "@/lib/utils";
+import { fetchPerformerPhotos } from "@/lib/stillsApi";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { PreviewClip } from "@/components/PreviewClip";
 import { PerformerCard } from "@/components/PerformerCard";
@@ -782,6 +783,78 @@ function FeaturedWall({
   );
 }
 
+type MoreTab = "about" | "photos" | "stats";
+
+/**
+ * Everything about them that isn't a video, as tabs under the wall: About
+ * (career, who they work with, the sizzle reel), Photos, and Stats (their
+ * collection in numbers, and you and them). Photos only when there are some.
+ */
+function MuseMore({
+  performer,
+  onSelect,
+}: {
+  performer: PerformerDetail;
+  onSelect: (id: number, autoPlay: boolean) => void;
+}) {
+  const [tab, setTab] = useState<MoreTab>("about");
+  // The same query the photos read, so it loads once.
+  const { data: photoData } = useInfiniteQuery({
+    queryKey: qk.stills.performer(performer.id),
+    queryFn: ({ pageParam }) => fetchPerformerPhotos(performer.id, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+  });
+  const hasPhotos = (photoData?.pages[0]?.photos.length ?? 0) > 0;
+  const tabs: { key: MoreTab; label: string }[] = [
+    { key: "about", label: "About" },
+    ...(hasPhotos ? [{ key: "photos" as const, label: "Photos" }] : []),
+    { key: "stats", label: "Stats" },
+  ];
+  const current = tab === "photos" && !hasPhotos ? "about" : tab;
+  return (
+    <section className="space-y-12">
+      <div className="flex justify-center">
+        <div role="tablist" aria-label={`More about ${performer.name}`} className="flex rounded-full bg-secondary p-0.5 ring-1 ring-border">
+          {tabs.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={current === key}
+              onClick={() => setTab(key)}
+              className={cn(
+                "rounded-full px-4 py-1 text-sm transition-colors",
+                current === key ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {current === "about" && (
+        <div className="space-y-20">
+          <div className="mx-auto max-w-5xl">
+            <PerformerCareer performerId={performer.id} onSelect={onSelect} />
+          </div>
+          {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
+          <SizzleReel performerId={performer.id} name={performer.name} />
+        </div>
+      )}
+      {current === "photos" && <PerformerPhotos performerId={performer.id} name={performer.name} />}
+      {current === "stats" && (
+        <div className="space-y-20">
+          <div className="mx-auto max-w-5xl">
+            <PerformerStats performer={performer} />
+          </div>
+          <PerformerYouAndThem performerId={performer.id} name={performer.name} onSelect={onSelect} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
  * Who they appear with most: a small centred heading, then the co-stars as
  * small performer cards in one row that scrolls sideways. A click opens
@@ -1322,29 +1395,15 @@ export function PerformerPage() {
             )}
           </header>
 
-          {/* The wall: every video. Then, quietly, the rest. */}
+          {/* Their videos first: where you left off, then the wall. The rest
+              waits behind tabs underneath. */}
           <div className="relative isolate space-y-20 px-6 md:px-14">
             <PageRibbon />
-            {/* The shape of their collection. */}
-            <div className="mx-auto max-w-5xl">
-              <PerformerStats performer={performer} />
-            </div>
-
-            <PerformerYouAndThem performerId={performer.id} name={performer.name} onSelect={openItem} />
-
-            {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
-
-            <div className="mx-auto max-w-5xl">
-              <PerformerCareer performerId={performer.id} onSelect={openItem} />
-            </div>
-
-            <SizzleReel performerId={performer.id} name={performer.name} />
-
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
 
-            <PerformerPhotos performerId={performer.id} name={performer.name} />
+            <MuseMore performer={performer} onSelect={openItem} />
           </div>
         </div>
       )}
