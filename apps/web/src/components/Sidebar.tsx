@@ -15,6 +15,7 @@ import {
   ChevronDown,
   TriangleAlert,
   Users,
+  Building2,
   X,
   Rss,
 } from "lucide-react";
@@ -137,7 +138,7 @@ export function Sidebar({
         </div>
         {libraryShown && (
           <div className="ml-4 border-l border-border pl-1.5">
-            {LIBRARY_LINKS.map(({ to, label, icon: Icon }) => (
+            {LIBRARY_LINKS.filter((link) => link.to !== "/folders" || isOwner).map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} className={itemClass} activeProps={activeProps}>
                 <Icon className="size-4 shrink-0" />
                 {label}
@@ -149,6 +150,10 @@ export function Sidebar({
         <Link to="/performers" className={itemClass} activeProps={activeProps}>
           <Users className="size-4 shrink-0" />
           Muses
+        </Link>
+        <Link to="/studios" className={itemClass} activeProps={activeProps}>
+          <Building2 className="size-4 shrink-0" />
+          Studios
         </Link>
         <Link to="/wanted" className={itemClass} activeProps={activeProps}>
           <Telescope className="size-4 shrink-0" />

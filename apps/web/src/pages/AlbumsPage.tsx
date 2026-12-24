@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { PhotosSwitch } from "@/components/PhotosSwitch";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ export function AlbumsPage() {
 
   return (
     <PageScope name="albums">
-      <AppShell title="Albums" subtitle="Stills too hot to keep moving. The photo sets that came with your videos.">
+      <AppShell title="Photos" subtitle="Stills too hot to keep moving. The photo sets that came with your videos." actions={<PhotosSwitch current="albums" />}>
         <PageBody>
           {isLoading ? (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">

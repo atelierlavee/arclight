@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef, useState } from "react";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import {
   ChevronDown,
   ChevronRight,
@@ -21,6 +21,7 @@ import {
   Lock,
   X,
   type LucideIcon,
+  Tag,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BackupSettingsSection } from "@/components/BackupSettingsSection";
@@ -609,6 +610,7 @@ function Chapter({
             <DuplicatesSection />
           </QuietWhenClear>
           <LibrarySettingsSection />
+          <TagsLinkSection />
           <PositionChaptersSection />
           <DangerZone>
             <LibraryCleanupSection />
@@ -799,5 +801,23 @@ function DangerZone({ children }: { children: React.ReactNode }) {
       </div>
       <div className="rounded-xl ring-1 ring-destructive/30 [&>section]:border-destructive/20">{children}</div>
     </div>
+  );
+}
+
+/** Tags are managed, not browsed, so they live here rather than in Library. */
+function TagsLinkSection() {
+  return (
+    <SettingsSection
+      title="Tags"
+      description="Families, so a broad tag covers its narrower ones, and aliases, so two spellings count as one."
+    >
+      <Link
+        to="/tags"
+        className="inline-flex min-h-9 w-fit items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-accent"
+      >
+        <Tag className="size-4" />
+        Manage tags
+      </Link>
+    </SettingsSection>
   );
 }

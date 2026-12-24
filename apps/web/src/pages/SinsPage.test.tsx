@@ -10,7 +10,6 @@ import { SinsPage } from "./SinsPage";
 vi.mock("@/components/AppShell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/YouTabs", () => ({ YouTabs: () => null }));
 // Each draws from its own query; this file is about the game half.
 vi.mock("./sins/History", () => ({ History: () => null }));
 // No router in this test: the page only reads the hash from it.

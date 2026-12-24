@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
  * In discreet mode the rank's name never appears, only the season level: a
  * title like "Depraved" over someone's shoulder says too much.
  */
-export function RankBadge() {
+export function RankBadge({ badge = true }: { badge?: boolean } = {}) {
   const { data } = useProgress();
   const { discreet, motion } = useAppearance();
   const progress = isProgress(data) ? data : null;
@@ -33,6 +33,7 @@ export function RankBadge() {
   const moment = useAnnouncements(progress, discreet);
 
   if (!progress) return null;
+  if (!badge) return <>{moment}</>;
   const { level, name, number } = progress.season;
   const ember = progress.rewards.some((r) => r.id === "ring-ember" && r.unlockedAt);
   const label = discreet

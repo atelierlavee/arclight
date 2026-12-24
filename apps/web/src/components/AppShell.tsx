@@ -22,7 +22,8 @@ import { PrivacyUnlockPrompt } from "./PrivacyUnlockPrompt";
 import { SpotlightSearch, openSpotlight } from "./SpotlightSearch";
 import { AppFooter } from "./AppFooter";
 import { Sidebar } from "./Sidebar";
-import { HealthIndicator, TopNav } from "./TopNav";
+import { TopNav } from "./TopNav";
+import { SectionTabs } from "./SectionTabs";
 import { DiscreetToggle, QueueButton, ScanLine, ScanPill } from "./NavExtras";
 import { useMasthead } from "./useMasthead";
 import { UserMenu } from "./UserMenu";
@@ -341,11 +342,13 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <div data-flip className="masthead-actions flex shrink-0 items-center gap-1.5 md:gap-3">
               {/* The current page's actions are portalled in here. `contents`
                   so they sit in this row's flex layout as if written inline. */}
+              {!isMobile && <SectionTabs />}
               <div ref={setActionsSlot} className="contents" />
               <ScanPill />
               <QueueButton />
-              {!isMobile && <HealthIndicator />}
-              <RankBadge />
+              {/* Rank and library health live in the profile menu; this only
+                  keeps the level-up announcements and the finish working. */}
+              <RankBadge badge={false} />
               <NotificationCenter />
               {/* Only while it's on, so you can see it is; it's switched on
                   from the account menu or the shortcut. */}

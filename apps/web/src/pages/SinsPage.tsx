@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
-import { YouTabs } from "@/components/YouTabs";
 import { openDetails } from "@/lib/appEvents";
 import { isProgress, useProgress } from "@/lib/progressApi";
 import { cn } from "@/lib/utils";
@@ -23,7 +22,7 @@ import { Goals, Opening, Seasons } from "./sins/Season";
 export function SinsPage() {
   return (
     // No shell title: the rank is the title.
-    <AppShell actions={<YouTabs />}>
+    <AppShell>
       <SinsView />
     </AppShell>
   );

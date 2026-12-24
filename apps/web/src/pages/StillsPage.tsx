@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { PhotosSwitch } from "@/components/PhotosSwitch";
 import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { PageBody } from "@/components/PageBody";
@@ -14,7 +15,7 @@ import { qk } from "@/lib/queryKeys";
  */
 export function StillsPage() {
   return (
-    <AppShell title="Stills" subtitle="The frames you couldn't let go of. Every photo you've hearted, on one wall.">
+    <AppShell title="Photos" subtitle="The frames you couldn't let go of. Every photo you've hearted, on one wall." actions={<PhotosSwitch current="stills" />}>
       <PageBody>
         <StillsWall
           label="Favourite stills"

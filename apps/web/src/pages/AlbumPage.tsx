@@ -120,7 +120,7 @@ export function AlbumPage() {
       <div className="space-y-6 px-4 pb-6 pt-[68px] md:px-6 md:py-8">
         <Breadcrumbs
           items={[
-            { label: "Albums", to: "/albums", viewTransition: true },
+            { label: "Photos", to: "/albums", viewTransition: true },
             ...(album?.performer ? [{ label: album.performer }] : []),
             ...(album?.studio ? [{ label: album.studio }] : []),
             ...(album ? [{ label: album.title }] : []),

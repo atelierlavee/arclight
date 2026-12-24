@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Loader2, RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { FeedTabs } from "@/components/feed/FeedTabs";
 import { PageBody } from "@/components/PageBody";
 import { PageRibbon } from "@/components/PageRibbon";
 import { StashDbSceneReel } from "@/components/StashDbSceneReel";
@@ -41,6 +42,7 @@ export function WantedPage() {
         <PageRibbon />
         <PageBody className="space-y-20 pb-24">
           <header className="space-y-5 pt-6 md:pt-12">
+            <FeedTabs view="wanted" className="justify-start pt-[56px]" />
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Wanted</p>
             <h1 className="text-5xl font-black leading-[0.92] tracking-tighter md:text-8xl">
               {isLoading ? (

@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Lock, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { needsOwnHistoryButtons, useHistoryReach } from "@/lib/navHistory";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { BrandLogo, BrandMark } from "./BrandLogo";
-import {
-  isLibrarySubpage,
-  useLibraryHealth,
-} from "@/lib/navData";
+import { isLibrarySubpage } from "@/lib/navData";
 
 /**
  * Plain words, no boxes: the current page is the brighter one, with a short
@@ -123,27 +120,5 @@ export function HistoryButtons() {
         <ChevronRight className="size-5" />
       </button>
     </div>
-  );
-}
-
-/**
- * A warning in the bar when the library has missing files or duplicates.
- * Quiet when all is well: a tick on every page would be noise. The owner's.
- */
-export function HealthIndicator() {
-  const isOwner = useIsOwner();
-  const health = useLibraryHealth();
-  if (!isOwner || health.issues === 0) return null;
-  return (
-    <Link
-      {...health.link}
-      aria-label={health.label}
-      title={health.missing ? `${health.label} — asks for the privacy password` : health.label}
-      className="flex h-9 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-amber-500 transition-colors hover:bg-accent"
-    >
-      <TriangleAlert className="size-4" />
-      <span className="tabular-nums">{health.issues}</span>
-      {health.missing && <Lock className="size-3 text-muted-foreground/60" />}
-    </Link>
   );
 }

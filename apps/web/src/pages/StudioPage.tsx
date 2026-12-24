@@ -234,6 +234,7 @@ export function StudioPage() {
       {studio && (
         <div className="px-4 pt-5 md:px-6">
           <Breadcrumbs
+            section="muses"
             items={[
               { label: "Studios", to: "/studios" },
               { label: studio.name },

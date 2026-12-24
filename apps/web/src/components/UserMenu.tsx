@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Contrast, EyeOff, Flame, FolderTree, LogOut, Settings, VenetianMask, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Contrast, EyeOff, Flame, Lock, LogOut, Settings, TriangleAlert, VenetianMask, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -16,6 +16,8 @@ import { notePrivateViewing, setPrivateViewing } from "@/lib/privateViewing";
 import { DISCREET_SHORTCUT, resolveTheme, useAppearance } from "@/lib/appearance";
 import { cn } from "@/lib/utils";
 import { useAppActions } from "./appActions";
+import { useLibraryHealth } from "@/lib/navData";
+import { isProgress, useProgress } from "@/lib/progressApi";
 
 
 /**
@@ -170,7 +172,9 @@ export function UserMenu() {
             >
               <Flame className="size-4" />
               You
+              <RankLine />
             </Link>
+            {isOwner && <HealthLine onOpen={() => setOpen(false)} />}
           </div>
 
           {/* Switches, side by side rather than a line each. */}
@@ -209,18 +213,6 @@ export function UserMenu() {
               <Settings className="size-4" />
               Settings
             </Link>
-            {/* Now and then, not every visit. */}
-            {isOwner && (
-              <Link
-                to="/folders"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <FolderTree className="size-4" />
-                Folders on disk
-              </Link>
-            )}
           </div>
 
           <div className="border-t border-border py-1">
@@ -287,5 +279,37 @@ function MenuSwitch({
       <Icon className="size-4" />
       {label}
     </button>
+  );
+}
+
+/** Your rank and level, beside You (it used to be a badge in the top bar). */
+function RankLine() {
+  const { data } = useProgress();
+  const { discreet } = useAppearance();
+  if (!isProgress(data)) return null;
+  const level = data.season.level;
+  return (
+    <span className="ml-auto truncate text-[11px] text-muted-foreground/80">
+      {discreet ? `Level ${level}` : `${data.rank.name} · ${level}`}
+    </span>
+  );
+}
+
+/** Missing files or duplicates, when there are any. The owner's. */
+function HealthLine({ onOpen }: { onOpen: () => void }) {
+  const health = useLibraryHealth();
+  if (health.issues === 0) return null;
+  return (
+    <Link
+      {...health.link}
+      role="menuitem"
+      onClick={onOpen}
+      title={health.missing ? `${health.label} — asks for the privacy password` : health.label}
+      className="flex items-center gap-2 px-3 py-2 text-sm text-amber-500 transition-colors hover:bg-accent"
+    >
+      <TriangleAlert className="size-4" />
+      {health.label}
+      {health.missing && <Lock className="ml-auto size-3 text-muted-foreground/60" />}
+    </Link>
   );
 }

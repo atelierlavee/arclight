@@ -4,7 +4,7 @@ Agreed 2026-12-24. The app grew one page per feature. This plan makes it calmer
 without removing any feature: it settles the names, gives every page a home, and trims
 the overlap. There are six steps, one commit each, and old URLs keep working.
 
-Status: [x] 1 · [ ] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6
+Status: [x] 1 · [x] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6
 
 ## 1. One name per idea
 | Idea | Name |
@@ -28,6 +28,10 @@ URLs stay as they are (`/series`, `/diary`, `/sins`).
   progress and the discreet toggle move into the profile menu. Discreet mode keeps its
   shortcut.
 - Old URLs redirect to the new tabs, and breadcrumbs follow.
+- As built: the tabs sit in the top bar on wider screens (`SectionTabs`, defined in
+  `lib/navData.ts`), while phones use the drawer and Feed's in-page tabs. No redirects were
+  needed because every page kept its URL. The scan pill and the discreet indicator stay in
+  the bar, since each shows only while something is happening.
 
 ## 3. Fewer ways to pick, a shorter Home
 - Four ways to pick: Made for tonight (Home), Surprise me, Channels (with Wall and Moments),
