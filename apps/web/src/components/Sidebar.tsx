@@ -27,7 +27,6 @@ import {
   LIBRARY_LINKS,
   isLibrarySubpage,
   isYouPage,
-  useInboxCount,
   useLibraryHealth,
 } from "@/lib/navData";
 
@@ -70,7 +69,6 @@ export function Sidebar({
   }
   // Inbox, library health and collection management are the owner's.
   const isOwner = useIsOwner();
-  const inboxCount = useInboxCount();
   const health = useLibraryHealth();
 
   // Roomy rows: the pointer here is a fingertip.
@@ -160,11 +158,6 @@ export function Sidebar({
           <Link to="/inbox" className={itemClass} activeProps={activeProps}>
             <Inbox className="size-4 shrink-0" />
             Inbox
-            {inboxCount > 0 && (
-              <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-                {inboxCount > 99 ? "99+" : inboxCount}
-              </span>
-            )}
           </Link>
         )}
 

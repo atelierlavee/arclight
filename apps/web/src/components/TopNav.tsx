@@ -8,7 +8,6 @@ import { useIsOwner } from "@/lib/profile";
 import { BrandLogo, BrandMark } from "./BrandLogo";
 import {
   isLibrarySubpage,
-  useInboxCount,
   useLibraryHealth,
 } from "@/lib/navData";
 
@@ -30,7 +29,6 @@ const lit = "text-foreground after:opacity-100";
 export function TopNav() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isOwner = useIsOwner();
-  const inboxCount = useInboxCount();
 
   return (
     // `contents`: the logo and the links are each placed by the bar's own
@@ -58,6 +56,9 @@ export function TopNav() {
         data-flip
         className="masthead-nav flex min-w-0 items-center gap-4 lg:gap-6"
       >
+        <Link to="/" className={linkClass} activeOptions={{ exact: true }}>
+          Home
+        </Link>
         <Link to="/feed" className={linkClass}>
           Feed
         </Link>
@@ -74,13 +75,8 @@ export function TopNav() {
           Channels
         </Link>
         {isOwner && (
-          <Link to="/inbox" className={cn(linkClass, "gap-1.5")}>
+          <Link to="/inbox" className={linkClass}>
             Inbox
-            {inboxCount > 0 && (
-              <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-                {inboxCount > 99 ? "99+" : inboxCount}
-              </span>
-            )}
           </Link>
         )}
       </nav>

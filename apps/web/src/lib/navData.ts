@@ -3,13 +3,11 @@
 
 /**
  * What the top bar's navigation and the phone drawer share besides
- * components: the library's links, the inbox count and library health.
+ * components: the library's links and library health.
  */
 
-import { useQuery } from "@tanstack/react-query";
 import { Heart, Images, Map as MapIcon, Tag, Tv } from "lucide-react";
 import { useLibraryStats } from "@/lib/statsApi";
-import { qk } from "@/lib/queryKeys";
 
 /** The ways into the library besides Browse, folded under it. */
 export const LIBRARY_LINKS = [
@@ -28,19 +26,6 @@ export function isLibrarySubpage(pathname: string): boolean {
 /** Sins and Diary are one place with two tabs. */
 export function isYouPage(pathname: string): boolean {
   return ["/sins", "/diary"].includes(pathname);
-}
-
-export function useInboxCount(): number {
-  const { data } = useQuery({
-    queryKey: qk.inboxCount,
-    queryFn: async () => {
-      const res = await fetch("/api/inbox/count");
-      if (!res.ok) return { count: 0 };
-      return res.json() as Promise<{ count: number }>;
-    },
-    refetchInterval: 60_000,
-  });
-  return data?.count ?? 0;
 }
 
 /**
