@@ -19,6 +19,7 @@ import {
   Play,
   Trophy,
 } from "lucide-react";
+import { Breadcrumbs, type Breadcrumb } from "../Breadcrumbs";
 import { ContextMenu, type ContextMenuState } from "../ContextMenu";
 import { EditableTitle } from "../EditableTitle";
 import { SyncDialog } from "../SyncDialog";
@@ -160,6 +161,17 @@ export function WatchMasthead({
     formatDuration(item.durationSeconds),
   ].filter(Boolean);
 
+  // Where the video lives: its series, or else its first muse.
+  const lead = item.performers[0];
+  const trail: Breadcrumb[] = [
+    ...(seriesName != null && item.seriesId != null
+      ? [{ label: seriesName, to: "/series/$seriesId" as const, params: { seriesId: String(item.seriesId) } }]
+      : lead
+        ? [{ label: lead.name, to: "/performer/$performerId" as const, params: { performerId: String(lead.id) } }]
+        : []),
+    { label: item.title },
+  ];
+
   function openMore(event: React.MouseEvent<HTMLButtonElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     setMenu({
@@ -231,6 +243,7 @@ export function WatchMasthead({
     // the actions drop beneath the title once the two no longer fit.
     <section className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
       <div className="min-w-0 flex-[1_1_24rem] space-y-3">
+        <Breadcrumbs items={trail} />
         {facts.length > 0 && (
           <p className="sensitive text-sm font-medium text-muted-foreground">{facts.join(" · ")}</p>
         )}

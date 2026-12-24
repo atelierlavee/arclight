@@ -1081,7 +1081,8 @@ export function PerformerPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[68px] md:px-6 md:pt-4">
             <Breadcrumbs
               overlay={!light}
-              items={[{ label: "Muses", to: "/performers" }, { label: performer.name }]}
+              section="muses"
+              items={[{ label: performer.name }]}
             />
           </div>
           {/* The stage: their picture under a spotlight, the name beneath. */}

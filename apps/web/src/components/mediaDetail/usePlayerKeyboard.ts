@@ -76,6 +76,9 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
         return;
       }
       if (isTypingTarget(e.target)) return;
+      // ⌘[ and ⌘] are Back and Forward (the Mac app's History menu), not the
+      // position jumps on plain [ and ].
+      if ((e.metaKey || e.ctrlKey) && (e.key === "[" || e.key === "]")) return;
 
       // Handled above the guard below because the queue is worth seeing while
       // the preview is still running — that is when you are deciding what to

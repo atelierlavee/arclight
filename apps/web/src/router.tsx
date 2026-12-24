@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { AppLayout } from "@/components/AppShell";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { trackHistory } from "@/lib/navHistory";
 import { AlbumPage } from "@/pages/AlbumPage";
 import { AlbumsPage } from "@/pages/AlbumsPage";
 import { StillsPage } from "@/pages/StillsPage";
@@ -471,6 +472,9 @@ export const router = createRouter({
    */
   scrollRestoration: true,
 });
+
+// The top bar's back and forward arrows follow this (lib/navHistory.ts).
+trackHistory(router.history);
 
 declare module "@tanstack/react-router" {
   interface Register {

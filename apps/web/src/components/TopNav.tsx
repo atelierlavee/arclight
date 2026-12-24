@@ -1,8 +1,9 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Lock, TriangleAlert } from "lucide-react";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight, Lock, TriangleAlert } from "lucide-react";
+import { needsOwnHistoryButtons, useHistoryReach } from "@/lib/navHistory";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { BrandLogo, BrandMark } from "./BrandLogo";
@@ -34,22 +35,25 @@ export function TopNav() {
     // `contents`: the logo and the links are each placed by the bar's own
     // layout, which moves them between its two shapes.
     <div className="contents">
-      <Link to="/" aria-label="Home" data-flip className="masthead-logo flex shrink-0 items-center">
-        {/* Folded into the slim bar, the wordmark alone, scaled down from its
-            left edge so it has room above and below inside the 60px bar
-            rather than filling it edge to edge. */}
-        <span className="flex origin-left scale-[0.78] transition-[scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[expanded]/bar:scale-100 motion-reduce:transition-none">
-          {/* The full wordmark where there's room for it beside the links:
-              always as the masthead, from `lg` in the slim bar. */}
-          <span className="flex lg:hidden group-data-[expanded]/bar:hidden">
-            <BrandMark animated />
+      <div className="masthead-logo flex shrink-0 items-center gap-3">
+        <HistoryButtons />
+        <Link to="/" aria-label="Home" data-flip className="flex shrink-0 items-center">
+          {/* Folded into the slim bar, the wordmark alone, scaled down from its
+              left edge so it has room above and below inside the 60px bar
+              rather than filling it edge to edge. */}
+          <span className="flex origin-left scale-[0.78] transition-[scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[expanded]/bar:scale-100 motion-reduce:transition-none">
+            {/* The full wordmark where there's room for it beside the links:
+                always as the masthead, from `lg` in the slim bar. */}
+            <span className="flex lg:hidden group-data-[expanded]/bar:hidden">
+              <BrandMark animated />
+            </span>
+            <span className="hidden lg:flex group-data-[expanded]/bar:flex">
+              {/* The tagline under the wordmark as the masthead only. */}
+              <BrandLogo size="masthead" animated taglineClassName="mb-2 hidden group-data-[expanded]/bar:block" />
+            </span>
           </span>
-          <span className="hidden lg:flex group-data-[expanded]/bar:flex">
-            {/* The tagline under the wordmark as the masthead only. */}
-            <BrandLogo size="masthead" animated taglineClassName="mb-2 hidden group-data-[expanded]/bar:block" />
-          </span>
-        </span>
-      </Link>
+        </Link>
+      </div>
 
       <nav
         aria-label="Main"
@@ -80,6 +84,44 @@ export function TopNav() {
           </Link>
         )}
       </nav>
+    </div>
+  );
+}
+
+const arrowClass =
+  "flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
+
+/**
+ * Back and forward, for where there is no browser around the app to give
+ * them: the Mac app's window and a home-screen install. ⌘[ and ⌘] do the
+ * same in the Mac app (its History menu).
+ */
+export function HistoryButtons() {
+  const router = useRouter();
+  const { canGoBack, canGoForward } = useHistoryReach();
+  if (!needsOwnHistoryButtons()) return null;
+  return (
+    <div className="masthead-history flex shrink-0 items-center gap-0.5">
+      <button
+        type="button"
+        onClick={() => router.history.back()}
+        disabled={!canGoBack}
+        aria-label="Back"
+        title="Back (⌘[)"
+        className={arrowClass}
+      >
+        <ChevronLeft className="size-5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => router.history.forward()}
+        disabled={!canGoForward}
+        aria-label="Forward"
+        title="Forward (⌘])"
+        className={arrowClass}
+      >
+        <ChevronRight className="size-5" />
+      </button>
     </div>
   );
 }

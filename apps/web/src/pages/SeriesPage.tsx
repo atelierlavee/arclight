@@ -4,8 +4,9 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Film, ImagePlus, Play } from "lucide-react";
+import { Check, Film, ImagePlus, Play } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { PerformerAvatar } from "@/components/PerformerAvatar";
 import type { PerformerSummary } from "@/components/PerformerCard";
 import { PageRibbon } from "@/components/PageRibbon";
@@ -397,13 +398,7 @@ export function SeriesPage() {
 
         {/* The header. */}
         <section className="mx-auto w-full max-w-[1276px] space-y-8 px-4 pb-8 pt-[84px] md:px-12">
-          <Link
-            to="/series"
-            className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            All stories
-          </Link>
+          <Breadcrumbs items={[{ label: "Series", to: "/series" }, { label: data.name }]} />
 
           {/* The poster on the left, the title and facts beside it. */}
           <div className="flex flex-wrap items-center gap-x-12 gap-y-10">

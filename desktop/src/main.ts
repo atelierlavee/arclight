@@ -315,6 +315,23 @@ function showMain(): void {
   // cross-document only.
   mainWindow.webContents.on("did-navigate", () => setShellState(CLOSED));
   mainWindow.webContents.on("render-process-gone", () => setShellState(CLOSED));
+
+  // Back and forward, as in a browser. The page moves between its own pages
+  // in place, so in-page navigations count too.
+  mainWindow.webContents.on("did-navigate", syncHistoryMenu);
+  mainWindow.webContents.on("did-navigate-in-page", syncHistoryMenu);
+  mainWindow.on("focus", syncHistoryMenu);
+  // A three-finger swipe (when the trackpad is set to swipe between pages
+  // with three fingers), and a mouse's side buttons on other systems.
+  // Fingers moving right go back, as in Safari.
+  mainWindow.on("swipe", (_event, direction) => {
+    if (direction === "right") goBack();
+    else if (direction === "left") goForward();
+  });
+  mainWindow.on("app-command", (_event, command) => {
+    if (command === "browser-backward") goBack();
+    else if (command === "browser-forward") goForward();
+  });
   void mainWindow.loadURL(pageOrigin());
 }
 
@@ -498,6 +515,49 @@ ipcMain.on("companion:open", (event, path: unknown) => {
 ipcMain.on("companion:panic", (event) => {
   if (sentBy(event, panel)) panic();
 });
+
+function goBack(): void {
+  const history = mainWindow?.webContents.navigationHistory;
+  if (history?.canGoBack()) history.goBack();
+}
+
+function goForward(): void {
+  const history = mainWindow?.webContents.navigationHistory;
+  if (history?.canGoForward()) history.goForward();
+}
+
+/** Dims Back and Forward in the History menu when there's nowhere to go. */
+function syncHistoryMenu(): void {
+  const menu = Menu.getApplicationMenu();
+  const history = mainWindow?.webContents.navigationHistory;
+  const back = menu?.getMenuItemById("history-back");
+  const forward = menu?.getMenuItemById("history-forward");
+  if (back) back.enabled = !!history?.canGoBack();
+  if (forward) forward.enabled = !!history?.canGoForward();
+}
+
+/**
+ * The menu bar's menus: the standard ones the default menu had, plus History
+ * with Back (⌘[) and Forward (⌘]). Nothing in it names the library, so it is
+ * safe under the disguise.
+ */
+function buildAppMenu(): void {
+  const template: MenuItemConstructorOptions[] = [
+    { role: "appMenu" },
+    { role: "fileMenu" },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    {
+      label: "History",
+      submenu: [
+        { id: "history-back", label: "Back", accelerator: "CommandOrControl+[", enabled: false, click: goBack },
+        { id: "history-forward", label: "Forward", accelerator: "CommandOrControl+]", enabled: false, click: goForward },
+      ],
+    },
+    { role: "windowMenu" },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
 
 /**
  * Hides everything at once. The page locks itself (or signs out when there
@@ -791,6 +851,7 @@ app.on("before-quit", (event) => {
 app.whenReady().then(async () => {
   // Focus from the start, before the window has said anything.
   syncDockIcon(false);
+  buildAppMenu();
   const paths = dataPaths();
   for (const dir of [paths.root, paths.appData, paths.backups, paths.logs]) {
     mkdirSync(dir, { recursive: true });

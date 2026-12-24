@@ -68,6 +68,10 @@ export function ShortcutList() {
             Close whatever is open — the appearance panel, a video, the photo viewer, a menu.
             Layer by layer, innermost first.
           </Row>
+          <Row keys={["⌘[", "⌘]"]}>
+            Back or forward a page in the Mac app, as in a browser. So do the arrows beside the
+            logo and a three-finger swipe.
+          </Row>
         </Group>
 
         <Group title="In a grid of items">

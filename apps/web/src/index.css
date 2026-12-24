@@ -1099,6 +1099,14 @@ video.custom-seek::-webkit-media-controls-timeline {
   .masthead[data-expanded] .masthead-slot {
     display: none;
   }
+  /* The back and forward arrows (Mac app) keep to the left edge of the tall
+     masthead, so the centred wordmark stays centred. */
+  .masthead[data-expanded] .masthead-history {
+    position: absolute;
+    left: 1.5rem;
+    top: 52px;
+    transform: translateY(-50%);
+  }
   /* Fades out toward the edges rather than ruling the full width. */
   .masthead-rule {
     position: absolute;

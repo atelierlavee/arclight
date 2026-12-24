@@ -3,8 +3,8 @@
 
 import { pkey } from "@/lib/profileStorage";
 import { useEffect, useState } from "react";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronRight, Search, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MediaGrid, type GridSource } from "@/components/MediaGrid";
 import { PageScope } from "@/lib/appearance";
@@ -271,6 +271,15 @@ export function BrowsePage() {
                   </button>
                 ) : (
                   <span>Library</span>
+                )}
+                {/* A tag sits under Tags as well as the library. */}
+                {tag && collectionId == null && (
+                  <>
+                    <ChevronRight aria-hidden className="size-3 opacity-60" />
+                    <Link to="/tags" className="transition-opacity hover:opacity-70">
+                      Tags
+                    </Link>
+                  </>
                 )}
               </nav>
 
