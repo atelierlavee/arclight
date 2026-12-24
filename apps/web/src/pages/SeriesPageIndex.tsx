@@ -163,7 +163,7 @@ function Suggestions() {
                   type="button"
                   onClick={() => dismiss(suggestion.key)}
                   aria-label={`Dismiss ${suggestion.name}`}
-                  title="Not a story"
+                  title="Not a series"
                   className="rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
                 >
                   <X className="size-4" />
@@ -184,7 +184,7 @@ function Suggestions() {
                 className="flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
               >
                 {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-                New story
+                New series
               </button>
             </div>
           );
@@ -238,13 +238,13 @@ export function SeriesPageIndex() {
         <div className="mx-auto w-full max-w-[1276px] space-y-14 px-4 pb-20 pt-[84px] md:px-12">
           <header className="flex flex-wrap items-end justify-between gap-6">
             <div className="space-y-2">
-              <h1 className="text-4xl font-black tracking-tight text-foreground md:text-6xl">Stories</h1>
+              <h1 className="text-4xl font-black tracking-tight text-foreground md:text-6xl">Series</h1>
               <p className="text-lg font-medium text-foreground/80 md:text-xl">
                 Desire has many chapters. <span className="text-primary">Explore them all.</span>
               </p>
               {all.length > 0 && (
                 <p className="text-sm text-muted-foreground">
-                  {`${all.length} ${all.length === 1 ? "story" : "stories"} · ${all.reduce((n, entry) => n + entry.episodeCount, 0)} episodes`}
+                  {`${all.length} series · ${all.reduce((n, entry) => n + entry.episodeCount, 0)} episodes`}
                 </p>
               )}
             </div>
@@ -255,7 +255,7 @@ export function SeriesPageIndex() {
                 className="flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 <Plus className="size-4" />
-                New story
+                New series
               </button>
             )}
           </header>
@@ -267,7 +267,7 @@ export function SeriesPageIndex() {
           <section className="space-y-6">
             {all.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-xl font-bold tracking-[-0.01em]">All stories</h2>
+                <h2 className="text-xl font-bold tracking-[-0.01em]">All series</h2>
                 {showControls && (
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
@@ -275,12 +275,12 @@ export function SeriesPageIndex() {
                       <input
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Search stories"
-                        aria-label="Search stories"
+                        placeholder="Search series"
+                        aria-label="Search series"
                         className="h-9 w-48 rounded-full bg-foreground/[0.06] pl-9 pr-3 text-sm outline-none ring-1 ring-transparent transition focus:ring-primary/60"
                       />
                     </div>
-                    <div role="radiogroup" aria-label="Sort stories" className="flex flex-wrap gap-1">
+                    <div role="radiogroup" aria-label="Sort series" className="flex flex-wrap gap-1">
                       {SORTS.map((option) => (
                         <button
                           key={option.value}

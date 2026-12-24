@@ -288,7 +288,7 @@ export function SpotlightSearch() {
           { id: "moments", label: "Moments", icon: Tv, keywords: "moments feed swipe clips short scroll tiktok reels", link: { to: "/channels", search: { view: "moments" } } },
           { id: "quests", label: "Weekly quests", icon: Target, keywords: "quests challenges goals week", link: { to: "/sins", hash: "quests" } },
           { id: "sins", label: "Sins", icon: Flame, keywords: "stats statistics numbers wrapped season rank level trials trophies", link: { to: "/sins" } },
-          { id: "diary", label: "Diary", icon: NotebookPen, keywords: "diary activity history log", link: { to: "/diary" } },
+          { id: "diary", label: "Activity", icon: NotebookPen, keywords: "diary activity history log", link: { to: "/diary" } },
           { id: "guide", label: "Guide", icon: BookOpen, keywords: "help shortcuts keyboard keys how", link: { to: "/guide" } },
           { id: "settings-personal", label: "Personal settings", icon: Settings, keywords: "account profile password", link: { to: "/settings", search: { tab: "personal" } } },
           { id: "settings-disguise", label: "Disguise", icon: Shield, keywords: "decoy panic hide lock cover fake", link: { to: "/settings", search: { tab: "disguise" } } },

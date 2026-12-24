@@ -183,7 +183,7 @@ export function Sidebar({
           className={cn(itemClass, isYouPage(pathname) && "bg-accent font-medium text-foreground")}
         >
           <Flame className="size-4 shrink-0" />
-          Sins
+          You
         </Link>
         <Link to="/settings" className={cn(itemClass, "mt-1")} activeProps={activeProps}>
           <Settings className="size-4 shrink-0" />

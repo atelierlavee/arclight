@@ -159,7 +159,7 @@ export function UserMenu() {
             </div>
           </div>
 
-          {/* Where you go: Sins (Diary is its tab). */}
+          {/* Where you go: You, which opens on Sins (Activity is its other tab). */}
           <div className="py-1">
             <Link
               to="/sins"
@@ -169,7 +169,7 @@ export function UserMenu() {
               activeProps={{ className: "text-foreground" }}
             >
               <Flame className="size-4" />
-              Sins
+              You
             </Link>
           </div>
 

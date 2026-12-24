@@ -41,7 +41,7 @@ export function PerformerSeries({
           <span className="h-px w-8 bg-primary/60" />
         </p>
         <h2 className="sensitive text-2xl font-black tracking-tight md:text-3xl">
-          {name}'s stories, <span className="text-primary">one climax at a time</span>.
+          {name}'s series, <span className="text-primary">one climax at a time</span>.
         </h2>
         <p className="text-sm text-muted-foreground">
           {series.length} series

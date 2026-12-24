@@ -54,7 +54,7 @@ export function FeedMoments() {
   const moments = data?.moments ?? [];
   if (moments.length === 0) return null;
   return (
-    <section aria-label="Moments" className="mb-6 space-y-3 px-4 sm:px-0">
+    <section aria-label="Milestones" className="mb-6 space-y-3 px-4 sm:px-0">
       {moments.map((moment) => (
         <MomentCard key={moment.key} moment={moment} />
       ))}

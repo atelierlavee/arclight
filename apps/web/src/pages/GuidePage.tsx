@@ -179,7 +179,7 @@ const SECTIONS: Section[] = [
           items={[
             ["Plays anything", "Videos your browser can play stream directly. Anything else is converted on the fly as you watch, without touching the original and without waiting for a whole conversion first."],
             ["Seek bar", "Frame previews as you scrub, and a faint curve showing the parts you come back to most."],
-            ["Hot moments", <>Press <Kbd>X</Kbd> or <Kbd>B</Kbd> to mark the moment hot. The marks glow on the seek bar, lead your Best bits, and are listed under Hot moments below the video, to jump back to or remove.</>],
+            ["Fire marks", <>Press <Kbd>X</Kbd> or <Kbd>B</Kbd> to mark the moment hot. Fire marks glow on the seek bar, lead your Best bits, and are listed under Fire marks below the video, to jump back to or remove.</>],
             ["Chapters", "Scene chapters appear as a row of frames that follows playback. [ and ] jump to the previous or next one. They come from ThePornDB, or, where it has none, are read from the picture itself: each part is named after the position it shows (Missionary, Cowgirl, Doggystyle…), learned from your videos that do have ThePornDB chapters, or numbered when it isn't sure. A position is only named once it's right often enough; Settings › Library shows which ones it knows."],
             ["Likely best part", <>Before you've replayed anything, the seek bar shows a dashed guess at where a video heats up, from how much it looks like the moments you've marked hot and how loud it gets. <Kbd>H</Kbd> or <strong>Likely best part</strong> jumps there. Once you've replayed parts, your real curve takes over. Videos are read in the background while nothing is playing.</>],
             ["X-Ray", "Shows who's in the scene, with a link to each muse."],
@@ -217,7 +217,7 @@ const SECTIONS: Section[] = [
             ["Studios", <>Studios group into the networks they belong to. See them on <To to="/studios">Studios</To>.</>],
             ["Categories", "Broad shelves, filed by studio: Glamour, Cinematic, Hardcore, Raw, Amateur and Classics come ready, and you can make your own."],
             ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a muse, a rating) and let them keep themselves up to date as the library grows."],
-            ["Stories", <>Series of related scenes, in order, with covers. See <To to="/series">Stories</To>.</>],
+            ["Series", <>Related scenes, in order, with covers. See <To to="/series">Series</To>.</>],
             ["Albums", <>Photo sets that came with your videos, with a slideshow and zoom. See <To to="/albums">Albums</To>.</>],
             ["Notes", "Private notes on videos and muses."],
             ["Missing videos", <>Files the library can no longer find on disk are listed on <To to="/missing">Missing</To>. Everything you added to them is kept, ready for when the file comes back.</>],
@@ -267,7 +267,7 @@ const SECTIONS: Section[] = [
         <Points
           items={[
             ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite muses and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
-            ["Diary", <>A day-by-day record of what you watched. See <To to="/diary">Diary</To>.</>],
+            ["Activity", <>A day-by-day record of what you watched. See <To to="/diary">Activity</To>, the second tab of You.</>],
             ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a couple of chapters to favourite. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
           ]}
         />

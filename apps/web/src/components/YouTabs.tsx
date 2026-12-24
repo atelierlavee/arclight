@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 
 const TABS = [
   { to: "/sins", label: "Sins" },
-  { to: "/diary", label: "Diary" },
+  { to: "/diary", label: "Activity" },
 ] as const;
 
 /**

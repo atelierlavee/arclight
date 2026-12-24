@@ -103,7 +103,7 @@ export function CreateSeriesDialog({ onClose }: { onClose: () => void }) {
   const ready = name.trim().length > 0 && parts.length > 0 && !create.isPending;
 
   return (
-    <EditDialog title="New story" onClose={onClose}>
+    <EditDialog title="New series" onClose={onClose}>
       <label className="block space-y-1.5">
         <span className="text-xs text-muted-foreground">Name</span>
         <input
@@ -205,7 +205,7 @@ export function CreateSeriesDialog({ onClose }: { onClose: () => void }) {
         className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
       >
         {create.isPending && <Loader2 className="size-4 animate-spin" />}
-        Create story{parts.length > 0 && ` with ${parts.length} ${parts.length === 1 ? "episode" : "episodes"}`}
+        Create series{parts.length > 0 && ` with ${parts.length} ${parts.length === 1 ? "episode" : "episodes"}`}
       </button>
     </EditDialog>
   );

@@ -276,7 +276,7 @@ function SeriesPoster({ id, coverFile }: { id: number; coverFile: string | null 
         >
           <ImagePlus className="size-7 transition-transform group-hover/add:-translate-y-0.5" />
           <span className="text-sm font-medium">{busy ? "Uploading…" : "Add a cover poster"}</span>
-          <span className="text-xs text-muted-foreground/70">Sits on top of the stack in Stories</span>
+          <span className="text-xs text-muted-foreground/70">Sits on top of the stack in Series</span>
         </button>
       </div>
     );

@@ -23,7 +23,7 @@ export function isLibrarySubpage(pathname: string): boolean {
   return ["/map", "/albums", "/album/", "/stills", "/series", "/tags"].some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Sins and Diary are one place with two tabs. */
+/** You: Sins and Activity, one place with two tabs. */
 export function isYouPage(pathname: string): boolean {
   return ["/sins", "/diary"].includes(pathname);
 }

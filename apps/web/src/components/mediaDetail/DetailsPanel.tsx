@@ -322,7 +322,7 @@ export function DetailsPanel({
 
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
-    ...(isVideo ? [{ id: "hot" as const, label: "Hot moments", count: fireMarks.length }] : []),
+    ...(isVideo ? [{ id: "hot" as const, label: "Fire marks", count: fireMarks.length }] : []),
     // No count on the tab: the number of stills isn't worth the attention;
     // the tab appears only when there are some.
     ...(galleryTotal > 0 ? [{ id: "gallery" as const, label: "Gallery" }] : []),
