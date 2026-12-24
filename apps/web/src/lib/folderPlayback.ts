@@ -52,7 +52,7 @@ export function useFolderPlayback(root: number | null) {
       }
       openWatchPage(order[0].id, { resume: mode === "resume" });
     } catch {
-      toast({ title: "Couldn't load the videos" });
+      toast({ title: "Couldn't load the videos", variant: "error" });
     } finally {
       setBusy(null);
     }

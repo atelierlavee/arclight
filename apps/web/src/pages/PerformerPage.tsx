@@ -651,7 +651,6 @@ function FeaturedWall({
         <h2 className="text-2xl font-black tracking-tight md:text-3xl">
           Every <span className="text-primary">sin</span> they’ve committed on camera.
         </h2>
-        <p className="text-sm text-muted-foreground">Collected. Kept. Yours to replay.</p>
         {/* The layout, and whether every still plays. */}
         <div className="flex flex-wrap items-center justify-center gap-5 pt-2">
           <div className="flex rounded-full bg-secondary p-0.5" role="group" aria-label="Layout">

@@ -98,7 +98,7 @@ export function FollowingManager() {
     queryFn: fetchSuggestions,
   });
 
-  async function toggle(kind: "performer" | "studio", id: number, name: string, follow: boolean) {
+  async function toggle(kind: "performer" | "studio", id: number, follow: boolean) {
     const key = `${kind}:${id}`;
     setPending(key);
     try {
@@ -114,7 +114,6 @@ export function FollowingManager() {
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
-      toast({ title: follow ? `Following ${name}` : `Unfollowed ${name}` });
     } catch (error) {
       toast({
         title: "That didn't work",
@@ -154,7 +153,7 @@ export function FollowingManager() {
                   kind="performer"
                   entry={performer}
                   pending={pending === `performer:${performer.id}`}
-                  onUnfollow={() => void toggle("performer", performer.id, performer.name, false)}
+                  onUnfollow={() => void toggle("performer", performer.id, false)}
                 />
               ))}
             </ul>
@@ -171,7 +170,7 @@ export function FollowingManager() {
                   kind="studio"
                   entry={studio}
                   pending={pending === `studio:${studio.id}`}
-                  onUnfollow={() => void toggle("studio", studio.id, studio.name, false)}
+                  onUnfollow={() => void toggle("studio", studio.id, false)}
                 />
               ))}
             </ul>
@@ -204,7 +203,7 @@ export function FollowingManager() {
                   }
                   reasons={suggestionReasons(performer)}
                   pending={pending === `performer:${performer.id}`}
-                  onFollow={() => void toggle("performer", performer.id, performer.name, true)}
+                  onFollow={() => void toggle("performer", performer.id, true)}
                 />
               ))}
               {suggestedStudios.map((studio) => (
@@ -215,7 +214,7 @@ export function FollowingManager() {
                   image={<StudioThumb itemId={studio.representativeItemId} />}
                   reasons={suggestionReasons(studio)}
                   pending={pending === `studio:${studio.id}`}
-                  onFollow={() => void toggle("studio", studio.id, studio.name, true)}
+                  onFollow={() => void toggle("studio", studio.id, true)}
                 />
               ))}
             </ul>

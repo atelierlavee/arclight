@@ -4,7 +4,7 @@ Agreed 2026-12-24. The app grew one page per feature. This plan makes it calmer
 without removing any feature: it settles the names, gives every page a home, and trims
 the overlap. There are six steps, one commit each, and old URLs keep working.
 
-Status: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [ ] 6
+Status: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6
 
 ## 1. One name per idea
 | Idea | Name |
@@ -70,6 +70,11 @@ URLs stay as they are (`/series`, `/diary`, `/sins`).
 - The rank badge leaves the top bar. Sins itself stays.
 - Pop-ups only for undo and errors.
 - The mood voice stays. Trim it only where two slogans share a screen.
+- As built: the rank badge left in step 2. Of 66 pop-ups, the 32 errors and 12 with undo
+  stay, and so do the ones that report something you can't otherwise see (copied, private
+  viewing, results, the queue, Ask's actions). Follow/unfollow and Feed's Watch Later no
+  longer pop up, since the button shows it. The muse page's video heading keeps one slogan
+  instead of two.
 
 ## Every step
 Update the tests, check the old links, update the Guide, the shortcut list and the README,

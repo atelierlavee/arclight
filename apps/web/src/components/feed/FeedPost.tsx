@@ -154,7 +154,6 @@ export function FeedPost({
     setLater(next);
     try {
       await setWatchLater(item.id, next);
-      toast({ title: next ? "Saved to Watch Later" : "Removed from Watch Later", description: item.title });
       void queryClient.invalidateQueries({ queryKey: qk.mediaItems.all });
     } catch (error) {
       setLater(!next);

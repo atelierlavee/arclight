@@ -138,7 +138,6 @@ function QuietRow({
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
-      toast({ title: `Unfollowed ${row.name}` });
     } catch (error) {
       toast({
         title: "That didn't work",
