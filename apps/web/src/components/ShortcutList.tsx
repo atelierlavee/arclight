@@ -84,7 +84,7 @@ export function ShortcutList() {
             your place in it.
           </Row>
           <Row keys={["P"]}>Play it.</Row>
-          <Row keys={["F"]}>Favourite or unfavourite. The toast offers an undo.</Row>
+          <Row keys={["L"]}>Favourite or unfavourite (love it). The toast offers an undo.</Row>
           <Row keys={["1–5"]}>Rate it that many stars. <Kbd>0</Kbd> clears the rating.</Row>
           <Row keys={["W"]}>Mark watched or unwatched.</Row>
           <Row keys={["E"]}>Edit — opens the full details.</Row>

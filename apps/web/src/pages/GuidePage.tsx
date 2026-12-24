@@ -210,7 +210,7 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["Favourites and ratings", <>Rate a video one to five stars with <Kbd>1</Kbd>–<Kbd>5</Kbd>, or heart it with <Kbd>F</Kbd>. A heart is five stars, and five stars is a heart. <Kbd>0</Kbd> clears the rating, and every change offers an undo.</>],
+            ["Favourites and ratings", <>Rate a video one to five stars with <Kbd>1</Kbd>–<Kbd>5</Kbd>, or heart it with <Kbd>L</Kbd>. A heart is five stars, and five stars is a heart. <Kbd>0</Kbd> clears the rating, and every change offers an undo.</>],
             ["Watched", <>Set automatically as you watch, or by hand with <Kbd>W</Kbd>.</>],
             ["Watch Later", "Your own list of what to get to next. Each profile has its own."],
             ["Tags", <>Tags can sit inside families, so a broad tag covers its narrower ones, and can have aliases, so two spellings count as one. Manage them in Settings › Library, under <To to="/tags">Tags</To>.</>],
@@ -334,7 +334,7 @@ const SECTIONS: Section[] = [
         </P>
         <Points
           items={[
-            ["In a grid", <><Kbd>J</Kbd> <Kbd>K</Kbd> or the arrows move between tiles, <Kbd>Enter</Kbd> opens, <Kbd>Space</Kbd> peeks, <Kbd>P</Kbd> plays, <Kbd>Q</Kbd> queues and <Kbd>E</Kbd> edits.</>],
+            ["In a grid", <><Kbd>J</Kbd> <Kbd>K</Kbd> or the arrows move between tiles, <Kbd>Enter</Kbd> opens, <Kbd>Space</Kbd> peeks, <Kbd>P</Kbd> plays, <Kbd>L</Kbd> loves, <Kbd>Q</Kbd> queues and <Kbd>E</Kbd> edits.</>],
             ["In the player", <><Kbd>M</Kbd> mutes, <Kbd>F</Kbd> goes fullscreen, and <Kbd>↑</Kbd> <Kbd>↓</Kbd> change the volume, which is remembered.</>],
             ["In photos", <><Kbd>←</Kbd> <Kbd>→</Kbd> move between photos, <Kbd>+</Kbd> <Kbd>-</Kbd> zoom, and <Kbd>T</Kbd> shows the thumbnail strip.</>],
           ]}

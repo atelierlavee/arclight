@@ -323,8 +323,8 @@ export function SpotlightSearch() {
               { id: "folders", label: "Folders on disk", icon: FolderTree, keywords: "folder tree hdd drive disk files paths directories structure", link: { to: "/folders" } },
               { id: "missing", label: "Missing files", icon: TriangleAlert, keywords: "health broken", link: { to: "/missing" } },
               { id: "settings-library", label: "Library settings", icon: Settings, keywords: "folders health", link: { to: "/settings", search: { tab: "library" } } },
-              { id: "settings-backup", label: "Backup & data", icon: Settings, keywords: "restore export", link: { to: "/settings", search: { tab: "backup" } } },
-              { id: "settings-network", label: "Network", icon: Settings, keywords: "lan remote", link: { to: "/settings", search: { tab: "network" } } },
+              { id: "settings-backup", label: "Backup", icon: Settings, keywords: "restore export", link: { to: "/settings", search: { tab: "backup" } } },
+              { id: "settings-network", label: "Network", icon: Settings, keywords: "lan remote", link: { to: "/settings", search: { tab: "backup" } } },
             ] as const
           ).map(({ id, label, icon, keywords, link }): CommandItem => ({
             id,

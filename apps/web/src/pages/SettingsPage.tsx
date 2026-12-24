@@ -9,13 +9,11 @@ import {
   CheckCircle2,
   CornerDownLeft,
   Library,
-  House,
   Palette,
   VenetianMask,
   Search,
   Server,
   DatabaseBackup,
-  Wifi,
   TriangleAlert,
   User,
   Lock,
@@ -86,32 +84,18 @@ const TABS = [
     description: "How Arc Light looks for you.",
   },
   {
-    id: "home",
-    label: "Home",
-    icon: House,
-    group: "server",
-    description: "What opens the home page.",
-  },
-  {
     id: "library",
     label: "Library",
     icon: Library,
     group: "server",
-    description: "Your folders, what's missing or duplicated, and where the space goes.",
+    description: "Your folders, what's missing or duplicated, where the space goes, and what opens the home page.",
   },
   {
     id: "backup",
-    label: "Backup & data",
+    label: "Server",
     icon: DatabaseBackup,
     group: "server",
-    description: "Copies of everything that can't be rebuilt from your files, and the artwork the server generates.",
-  },
-  {
-    id: "network",
-    label: "Network",
-    icon: Wifi,
-    group: "server",
-    description: "Whether other devices on your wifi can open this server.",
+    description: "Backups of everything that can't be rebuilt from your files, the artwork the server generates, and whether other devices on your wifi can open it.",
   },
 ] as const satisfies readonly {
   id: string;
@@ -136,6 +120,8 @@ const MOVED: Record<string, { tab: TabId; anchor: string }> = {
   account: { tab: "personal", anchor: settingsAnchor("Your details") },
   storage: { tab: "library", anchor: "library-health-title" },
   server: { tab: "backup", anchor: "settings-page-backup" },
+  home: { tab: "library", anchor: settingsAnchor("Home opening") },
+  network: { tab: "backup", anchor: settingsAnchor("Local network access") },
 };
 
 /**
@@ -220,7 +206,7 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     words: "taste recommendations made for tonight for you suggestions not for me reset learned",
   },
   {
-    tab: "home",
+    tab: "library",
     title: "Home banner",
     anchor: settingsAnchor("Home banner"),
     words: "home banner hero featured homepage opening picture random favourite",
@@ -234,7 +220,7 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     words: "thumbnails artwork clear regenerate images danger",
   },
   {
-    tab: "network",
+    tab: "backup",
     title: "Local network access",
     anchor: settingsAnchor("Local network access"),
     words: "wifi phone tablet lan other devices qr",
@@ -598,12 +584,6 @@ function Chapter({
           <RewardFinishesSection />
         </SettingsGroup>
       )}
-      {id === "home" && (
-        <SettingsGroup>
-          <HomeOpeningSection />
-          <HomeBannerSection />
-        </SettingsGroup>
-      )}
       {id === "library" && (
         <>
           <LibraryOverview onJump={onJump} />
@@ -613,6 +593,10 @@ function Chapter({
           <LibrarySettingsSection />
           <TagsLinkSection />
           <PositionChaptersSection />
+          <SettingsGroup>
+            <HomeOpeningSection />
+            <HomeBannerSection />
+          </SettingsGroup>
           <DangerZone>
             <LibraryCleanupSection />
           </DangerZone>
@@ -622,10 +606,6 @@ function Chapter({
         <SettingsGroup>
           <BackupSettingsSection />
           <CacheSettingsSection />
-        </SettingsGroup>
-      )}
-      {id === "network" && (
-        <SettingsGroup>
           <NetworkSettingsSection />
         </SettingsGroup>
       )}

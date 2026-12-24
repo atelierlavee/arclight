@@ -248,7 +248,8 @@ export function CardShortcutProvider({
           recordRecent("played", card);
           playItem(card.id);
           break;
-        case "f":
+        // L, as on Feed: F is fullscreen everywhere it means anything.
+        case "l":
           if (isFolder) return;
           event.preventDefault();
           toggleFavourite(card);

@@ -80,9 +80,9 @@ describe("card shortcuts", () => {
    * so one that works silently is indistinguishable from one that is broken —
    * which is exactly how these were reported.
    */
-  it("F favourites, and says which way it went", async () => {
+  it("L favourites, and says which way it went", async () => {
     const user = await hoverCard();
-    await user.keyboard("f");
+    await user.keyboard("l");
 
     expect(await screen.findByText("Added to Favourites")).toBeInTheDocument();
     expect(requests).toContain("PATCH /api/media-items/1");
@@ -91,10 +91,10 @@ describe("card shortcuts", () => {
 
   // "Favourite updated" was true and useless. The direction is the whole
   // question when there is no control on screen showing the state.
-  it("F says Removed when the item was already a favourite", async () => {
+  it("L says Removed when the item was already a favourite", async () => {
     detail = { isFavorite: true, watched: false };
     const user = await hoverCard();
-    await user.keyboard("f");
+    await user.keyboard("l");
 
     expect(
       await screen.findByText("Removed from Favourites"),
@@ -157,7 +157,7 @@ describe("card shortcuts", () => {
 
   it("leaves the undo working after the message is chosen", async () => {
     const user = await hoverCard();
-    await user.keyboard("f");
+    await user.keyboard("l");
     await user.click(await screen.findByRole("button", { name: "Undo" }));
 
     // Two writes: the change, and putting it back.

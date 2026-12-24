@@ -4,7 +4,7 @@ Agreed 2026-12-24. The app grew one page per feature. This plan makes it calmer
 without removing any feature: it settles the names, gives every page a home, and trims
 the overlap. There are six steps, one commit each, and old URLs keep working.
 
-Status: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [ ] 5 · [ ] 6
+Status: [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [ ] 6
 
 ## 1. One name per idea
 | Idea | Name |
@@ -60,6 +60,11 @@ URLs stay as they are (`/series`, `/diary`, `/sins`).
   chosen so it doesn't clash with H (Likely best part). The shortcut list is regrouped into
   anywhere, browsing and watching.
 - Settings goes from 7 tabs to 5, with rarely used options under **Advanced**.
+- As built: favourite is **L** in the library, as it already was on Feed ("like"). Settings
+  has Personal, Disguise and Look, then Library (which gains the Home settings) and Server
+  (Backup, Cache and Network). Old `?tab=home` and `?tab=network` links still land on their
+  sections. No separate Advanced block was needed: risky options were already under the
+  Danger zone, and the shortcut list was already grouped by place.
 
 ## 6. Polish
 - The rank badge leaves the top bar. Sins itself stays.
