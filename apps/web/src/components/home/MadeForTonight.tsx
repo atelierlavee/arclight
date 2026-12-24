@@ -73,7 +73,7 @@ export function MadeForTonight({
         </h2>
       </div>
 
-      <ul className="-mx-6 flex snap-x gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:-mx-14 md:px-14">
+      <ul className="-mx-6 flex snap-x scroll-px-6 gap-4 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:-mx-14 md:scroll-px-14 md:px-14">
         {picks.map((item) => (
           <li key={item.id} className="w-64 shrink-0 snap-start md:w-72">
             <Card

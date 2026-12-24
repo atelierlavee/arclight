@@ -362,12 +362,11 @@ export function MoodPicker({
                   tabIndex={active ? 0 : -1}
                   onClick={() => choose(tag.id)}
                   className={cn(
-                    "sensitive relative flex shrink-0 items-baseline gap-1.5 whitespace-nowrap py-4 text-sm font-semibold capitalize transition-colors",
+                    "sensitive relative flex shrink-0 items-baseline whitespace-nowrap py-4 text-sm font-semibold capitalize transition-colors",
                     active ? "text-white" : "text-white/55 hover:text-white",
                   )}
                 >
                   {tag.name}
-                  <span className="text-[11px] tabular-nums text-white/45">{tag.itemCount}</span>
                   {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" />}
                 </button>
               );

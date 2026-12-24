@@ -278,7 +278,7 @@ function UpcomingSlider({ items }: { items: Upcoming["items"] }) {
       <ul
         ref={track}
         onScroll={measure}
-        className="scrollbar-hide -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-smooth px-4"
+        className="scrollbar-hide -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto scroll-smooth px-4"
       >
         {items.map((item) => (
           <li key={item.id} className="w-[85%] shrink-0 snap-start">
