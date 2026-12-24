@@ -1,8 +1,6 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { BestBitsCard } from "@/components/BestBitsCard";
-import { FavouriteStillsRow } from "@/components/home/FavouriteStillsRow";
 import { intenseItemsFirst, useNightShift } from "@/lib/nightShift";
 import { pkey } from "@/lib/profileStorage";
 import { useState } from "react";
@@ -10,7 +8,6 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { ClearContinueWatching } from "@/components/ClearContinueWatching";
 import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
-import { CastScene } from "@/components/home/LibraryScenes";
 import { MuseTakeover } from "@/components/home/MuseTakeover";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
@@ -46,11 +43,6 @@ export function HomePage() {
     queryKey: qk.mediaItems.following,
     queryFn: () =>
       fetchJson<{ items: MediaCardItem[] }>("/api/media-items?following=true&watched=false"),
-  });
-  const { data: recentlyPlayed } = useQuery({
-    queryKey: qk.mediaItems.recentlyPlayed,
-    queryFn: () =>
-      fetchJson<{ items: MediaCardItem[] }>("/api/media-items?sort=watched&progress=played"),
   });
   const { data: continueWatching, isLoading: continueLoading } = useQuery({
     queryKey: qk.continueWatching,
@@ -94,17 +86,13 @@ export function HomePage() {
             continueWatching={continueWatching?.items ?? []}
             newForYou={withoutFolders(followingNew?.items ?? [])}
             justAdded={recentItems}
-            recentlyPlayed={withoutFolders(recentlyPlayed?.items ?? [])}
             dailyPick={dailyPick?.item ?? null}
             tags={tagsData?.tags ?? []}
             loading={recentLoading || continueLoading || followingLoading}
             onOpen={openItem}
             resumeAction={<ClearContinueWatching />}
           />
-          <BestBitsCard />
-          <FavouriteStillsRow />
           <MuseTakeover onOpen={openItem} />
-          <CastScene onOpen={openItem} />
           {/* The arclight card closes the page. */}
           <div className="-mx-4 md:-mx-6">
             <EndCard

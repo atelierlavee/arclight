@@ -1,6 +1,8 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { playAllBestBits } from "@/lib/bestBits";
+import { useQueue } from "@/lib/queue";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -134,6 +136,7 @@ export function SpotlightSearch() {
   useFocusTrap(dialogRef, open);
   const actions = useAppActions();
   const { toast } = useToast();
+  const queue = useQueue();
 
   // Scanning is library management: the owner profile's.
   const isOwner = useIsOwner();
@@ -172,6 +175,17 @@ export function SpotlightSearch() {
         // Opens the constrained picker rather than navigating. A blind jump
         // into an unfiltered library is the version §7 explicitly rules out.
         run: () => setSurprise(true),
+      },
+      {
+        id: "best-bits",
+        label: "Play best bits",
+        group: "Actions",
+        icon: Sparkles,
+        keywords: "best bits favourite chapters replayed hottest clips hands-free",
+        run: () =>
+          void playAllBestBits(queue).then((played) => {
+            if (!played) toast({ title: "No best bits yet — favourite a chapter or mark a moment hot" });
+          }),
       },
       {
         id: "favorites",
@@ -323,7 +337,7 @@ export function SpotlightSearch() {
           }))
         : []),
     ] satisfies CommandItem[]).filter((command) => isOwner || command.id !== "scan"),
-    [actions, navigate, toast, isOwner],
+    [actions, navigate, toast, isOwner, queue],
   );
 
   // Whether Ask is offered: AI on and the chat model installed. Checked when

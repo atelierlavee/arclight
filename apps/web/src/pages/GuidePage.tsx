@@ -188,7 +188,7 @@ const SECTIONS: Section[] = [
             ["Keeps playing", "Scroll down and the controls move into the top bar. Leave the page and a mini player carries on in the corner."],
             ["On a phone", "Double-tap either side of the video to skip; each extra tap skips again."],
             ["And more", "Subtitles, picture in picture, cinema mode, casting to Chromecast or AirPlay, and an optional ambient light that spills the picture's colours around the player."],
-            ["Best bits", "Your favourite chapters and most replayed moments, played back to back."],
+            ["Best bits", "Your favourite chapters and most replayed moments, played back to back. Start it with Play best bits in ⌘K, or watch them in Channels' Moments."],
           ]}
         />
         <Tip>
@@ -243,7 +243,7 @@ const SECTIONS: Section[] = [
             ["Feed", <>New videos from who you follow, as one stream to scroll. See <To to="/feed">Feed</To>.</>],
             ["Wanted", <>Scenes on StashDB from muses you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>, a tab of Feed.</>],
             ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
-            ["Home", "New arrivals, what you were in the middle of, your moods and your cast, together on one page."],
+            ["Home", "What you were in the middle of, picks made for tonight, new arrivals, your categories, your moods and the muse of the week, together on one page."],
             ["Made for tonight", "Picks from what you keep going back to: your ratings, o's, fire marks and what you finish and rewatch, each with the reason it was chosen. The ✕ on one says Not for me and teaches it. It also drives For you in Surprise me and Channels, and nudges More like this. See what it has learned, or start it over, in Settings › Your taste."],
             ["Map", <>Every scene on one map, the ones most alike side by side, gathered into named regions. Drag to move, scroll or pinch to zoom; close in and the dots become posters. Hover for a preview, click to open. The lens shows it by region, by your taste, or by what you've left unexplored, and the search box flies to a title or lights up every scene with a muse, tag or studio. The ring marks the last thing you played. The owner can rename a region from the Regions list. It redraws itself in the background as the library grows. See <To to="/map">Map</To>.</>],
             ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any muse, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],

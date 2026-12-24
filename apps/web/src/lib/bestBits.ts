@@ -44,3 +44,25 @@ export function planBestBits(
 export function startBestBits(clips: Record<number, { start: number; end: number }[]>): void {
   startLeanBack({ clips });
 }
+
+/**
+ * Plays the whole library's best bits, hands-free: the first video at once,
+ * the rest queued. False when there is nothing to play yet.
+ */
+export async function playAllBestBits(queue: {
+  add: (item: { id: number; title: string; thumbnailFile: string | null; durationSeconds: number | null }) => void;
+  clear: () => void;
+}): Promise<boolean> {
+  const bits = await fetchBestBits();
+  const videos = new Map(bits.map((bit) => [bit.itemId, bit]));
+  const { order, clips } = planBestBits(bits);
+  if (order.length === 0) return false;
+  queue.clear();
+  for (const id of order.slice(1)) {
+    const bit = videos.get(id)!;
+    queue.add({ id, title: bit.title, thumbnailFile: bit.thumbnailFile, durationSeconds: bit.durationSeconds });
+  }
+  startBestBits(clips);
+  window.dispatchEvent(new CustomEvent("media-server:play-item", { detail: order[0] }));
+  return true;
+}

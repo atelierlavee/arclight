@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BackupSettingsSection } from "@/components/BackupSettingsSection";
+import { SettingsSection } from "@/components/SettingsSection";
 import { LibraryCleanupSection } from "@/components/LibraryCleanupSection";
 import { LibrarySettingsSection } from "@/components/LibrarySettingsSection";
 import { LibraryOverview } from "@/components/LibraryOverview";

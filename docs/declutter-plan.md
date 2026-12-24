@@ -4,7 +4,7 @@ Agreed 2026-12-24. The app grew one page per feature. This plan makes it calmer
 without removing any feature: it settles the names, gives every page a home, and trims
 the overlap. There are six steps, one commit each, and old URLs keep working.
 
-Status: [x] 1 · [x] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6
+Status: [x] 1 · [x] 2 · [x] 3 · [ ] 4 · [ ] 5 · [ ] 6
 
 ## 1. One name per idea
 | Idea | Name |
@@ -38,8 +38,11 @@ URLs stay as they are (`/series`, `/diary`, `/sins`).
   and Map (a Library tab).
 - Home's seven rows: opening banner, Keep watching, Made for tonight, New arrivals, Mood
   tabs, Muse of the week, end card.
-- Leaving Home: Because you watched, Library scene, the Best bits card, the Favourite stills
-  row and the Cast row.
+- Leaving Home: Because you watched, the Best bits card, the Favourite stills row and the
+  Cast row.
+- As built: the "Library scene" row stayed. It is the categories poster wall (Glamour,
+  Cinematic…), not a teaser for the library, so Home has eight rows. Best bits for the whole
+  library moved to ⌘K as "Play best bits".
 
 ## 4. Calmer muse pages and video menu
 - **Muse page:** the header, then their videos, then tabs for About (facts and career),

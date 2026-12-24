@@ -6,7 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Info, Play, Shuffle } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
 import { PreviewClip } from "../PreviewClip";
-import { BecauseYouWatched, MoodPicker } from "./DiscoverScenes";
+import { MoodPicker } from "./DiscoverScenes";
 import { LibraryScene } from "./LibraryScenes";
 import { MadeForTonight } from "./MadeForTonight";
 import { BrandLogo } from "../BrandLogo";
@@ -42,7 +42,6 @@ export function EditorialHome({
   continueWatching,
   newForYou,
   justAdded,
-  recentlyPlayed,
   dailyPick,
   tags,
   loading,
@@ -53,8 +52,6 @@ export function EditorialHome({
   continueWatching: MediaCardItem[];
   newForYou: MediaCardItem[];
   justAdded: MediaCardItem[];
-  /** Played videos, finished or not, most recent first: the first seeds "Because you watched". */
-  recentlyPlayed: MediaCardItem[];
   dailyPick: MediaCardItem | null;
   tags: { id: number; name: string; itemCount?: number }[];
   loading: boolean;
@@ -87,13 +84,6 @@ export function EditorialHome({
   // who you follow are only marked, not given the row.
   const fresh = take(justAdded, NEW_ARRIVALS);
   const followedIds = new Set(newForYou.map((item) => item.id));
-  // What "Because you watched" builds on: a video you have played, finished or not.
-  // Any of them, picked at random once per visit: always the newest made the
-  // row the same every time. The seed is fixed for the visit, so the pick
-  // holds still while the list refetches in the background.
-  const [playedSeed] = useState(() => Math.random());
-  const playedVideos = recentlyPlayed.filter((item) => item.itemType === "video");
-  const lastWatched = playedVideos[Math.floor(playedSeed * playedVideos.length)] ?? null;
 
   if (loading && !lead) return <div className="skeleton -mx-4 -mt-[72px] h-[78vh] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]" />;
 
@@ -137,15 +127,6 @@ export function EditorialHome({
             items={resume}
             onOpen={onOpen}
             action={resumeAction}
-            preview={previews}
-          />
-        </Reveal>
-      )}
-      {lastWatched && (
-        <Reveal>
-          <BecauseYouWatched
-            item={lastWatched}
-            onOpen={onOpen}
             preview={previews}
           />
         </Reveal>
