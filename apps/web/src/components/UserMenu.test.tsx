@@ -53,7 +53,8 @@ describe("UserMenu logout", () => {
     await user.click(await screen.findByRole("button", { name: "Account" }));
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
 
-    await screen.findByRole("heading", { level: 1, name: /in its best light/ });
+    // The landing's headline changes from visit to visit, so any of them will do.
+    await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
     expect(client.getQueryData(qk.mediaItems.all)).toBeUndefined();
     expect(client.getQueryData(qk.authStatus)).toEqual({
