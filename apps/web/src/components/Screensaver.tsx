@@ -6,7 +6,6 @@ import type React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAppearance } from "@/lib/appearance";
 import { announceScreensaverLocking, readAutoLockPrefs, requestLockNow } from "@/lib/autoLock";
-import { useDisguise } from "@/lib/disguise";
 import { SCREENSAVER_START_EVENT, type ScreensaverSource } from "@/lib/screensaver";
 import { backdropSize, thumbnailUrl } from "@/lib/mediaItemApi";
 
@@ -23,8 +22,10 @@ import { backdropSize, thumbnailUrl } from "@/lib/mediaItemApi";
  * anything else just wakes it. The wake input is swallowed either way, so it
  * doesn't also trigger a shortcut or click what's underneath.
  *
- * Under a disguise it shows only the clock: posters on an unattended screen
- * would undo what the disguise is for.
+ * It lives inside the library, so it only ever runs while Arc Light itself
+ * is on screen: the Focus cover (components/cover) replaces the library
+ * entirely, screensaver and all. The disguise being always on says nothing
+ * about which screen is showing, so it isn't consulted here.
  *
  * Set to lock (App lock settings), it drops the unlock as it starts and puts
  * the lock screen up when woken — see lib/autoLock.ts.
@@ -62,7 +63,6 @@ export function Screensaver() {
     screensaverSource,
     screensaverClock,
   } = useAppearance();
-  const disguised = useDisguise().id !== "none";
   const navigate = useNavigate();
   const idleMs = screensaverMinutes * 60 * 1000;
   const slideMs = screensaverSeconds * 1000;
@@ -79,11 +79,9 @@ export function Screensaver() {
   const currentRef = useRef<Poster | null>(null);
   // Whether this showing locked the app as it started, so waking it locks.
   const lockingRef = useRef(false);
-  const disguisedRef = useRef(disguised);
   useEffect(() => {
     activeRef.current = active;
-    disguisedRef.current = disguised;
-  }, [active, disguised]);
+  }, [active]);
   useEffect(() => {
     currentRef.current = posters.length > 0 ? posters[index % posters.length] : null;
   }, [posters, index]);
@@ -107,8 +105,7 @@ export function Screensaver() {
         event.stopPropagation();
       }
       const opens =
-        !disguisedRef.current &&
-        (event.type === "pointerdown" || (event.type === "keydown" && (event as KeyboardEvent).key === "Enter"));
+        event.type === "pointerdown" || (event.type === "keydown" && (event as KeyboardEvent).key === "Enter");
       const poster = currentRef.current;
       setActive(false);
       if (opens && poster) {
@@ -137,9 +134,9 @@ export function Screensaver() {
     };
   }, [screensaver, idleMs, navigate]);
 
-  // A fresh random set each time it starts. None under a disguise.
+  // A fresh random set each time it starts.
   useEffect(() => {
-    if (!active || disguised) return;
+    if (!active) return;
     let cancelled = false;
     void fetch(`/api/media-items?sort=random${SOURCE_FILTERS[screensaverSource]}`)
       .then((res) => (res.ok ? res.json() : { items: [] }))
@@ -152,7 +149,7 @@ export function Screensaver() {
     return () => {
       cancelled = true;
     };
-  }, [active, disguised, screensaverSource]);
+  }, [active, screensaverSource]);
 
   useEffect(() => {
     if (!active) return;
@@ -168,21 +165,6 @@ export function Screensaver() {
 
   const time = now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const date = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-
-  if (disguised) {
-    return (
-      <div
-        className="fixed inset-0 z-[200] grid cursor-none place-items-center bg-black text-white"
-        aria-label="Screensaver — move the mouse or press any key"
-        role="presentation"
-      >
-        <div className="text-center">
-          <p className="text-7xl font-light tabular-nums tracking-tight">{time}</p>
-          <p className="mt-2 text-sm text-white/60">{date}</p>
-        </div>
-      </div>
-    );
-  }
 
   // The current poster and the one fading out behind it.
   const shown = posters.length > 0 ? [index - 1, index].filter((i) => i >= 0) : [];

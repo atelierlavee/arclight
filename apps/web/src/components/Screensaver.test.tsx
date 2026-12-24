@@ -75,15 +75,10 @@ describe("screensaver", () => {
     expect(screen.queryByText("Golden Hour")).not.toBeInTheDocument();
   });
 
-  it("shows only the clock under a disguise, and never opens a video", async () => {
+  it("shows posters with the Focus disguise on, as it always is now", async () => {
     disguise.id = "focus";
     await startAndSettle();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.queryByText("Golden Hour")).not.toBeInTheDocument();
-    expect(screen.getByRole("presentation").textContent).toMatch(/\d/);
-    fireEvent.keyDown(window, { key: "Enter" });
-    expect(navigate).not.toHaveBeenCalled();
-    expect(screen.queryByRole("presentation")).not.toBeInTheDocument();
+    expect(await screen.findByText("Golden Hour")).toBeInTheDocument();
   });
 
   it("asks for a lock as it starts and when woken, when set to", async () => {

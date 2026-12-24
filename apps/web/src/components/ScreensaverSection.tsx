@@ -27,7 +27,7 @@ export function ScreensaverSection() {
   return (
     <SettingsSection
       title="Screensaver"
-      description="Left alone, the screen drifts through your posters. Enter opens the one on screen. While a disguise is on, only the clock shows."
+      description="Left alone, the screen drifts through your posters. Enter opens the one on screen."
     >
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={screensaver} onChange={(event) => set({ screensaver: event.target.checked })} />
