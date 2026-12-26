@@ -37,11 +37,11 @@ export type SectionTab = {
 };
 
 /**
- * Each section's pages as tabs, shown in the top bar on the section's own
- * pages (not on a single video, muse or album, which have breadcrumbs).
- * Every page has a tab somewhere, so nothing needs ⌘K to be found.
+ * Each section's pages: a menu under its link in the top bar on a wider
+ * screen (You's are in the profile menu), tabs on a phone's own pages.
+ * Every page has a place somewhere, so nothing needs ⌘K to be found.
  */
-const SECTIONS: { name: string; tabs: SectionTab[] }[] = [
+export const SECTIONS: { name: string; tabs: SectionTab[] }[] = [
   {
     name: "Library",
     tabs: [
@@ -105,4 +105,11 @@ export function useLibraryHealth() {
     ? ({ to: "/missing" } as const)
     : ({ to: "/settings", search: { tab: "library" } } as const);
   return { issues, missing, label, link };
+}
+
+/** A section's pages by its name, for the top bar's menus. */
+export function sectionNamed(name: string): { name: string; tabs: SectionTab[] } {
+  const section = SECTIONS.find((candidate) => candidate.name === name);
+  if (!section) throw new Error(`No section called ${name}`);
+  return section;
 }

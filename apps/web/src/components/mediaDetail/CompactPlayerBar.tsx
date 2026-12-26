@@ -137,7 +137,7 @@ export function CompactPlayerBar({
           onClick={onTogglePlay}
           tabIndex={visible ? 0 : -1}
           aria-label={playing ? "Pause" : "Play"}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform"
         >
           {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 translate-x-px fill-current" />}
         </button>

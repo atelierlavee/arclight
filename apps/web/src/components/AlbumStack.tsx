@@ -90,7 +90,7 @@ export function AlbumStack({
             style={framing}
             className={cn(
               "h-full w-full object-cover transition-transform duration-300",
-              !framing && "group-hover:scale-[1.03]"
+              !framing && ""
             )}
           />
         ) : (

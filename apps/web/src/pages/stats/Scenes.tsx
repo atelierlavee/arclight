@@ -548,10 +548,10 @@ export function VideoScene({
             <img
               src={thumbnailUrl(item, "large")}
               alt=""
-              className="size-full object-cover transition-[scale] duration-700 ease-out group-hover:scale-[1.04]"
+              className="size-full object-cover transition-[scale] duration-700 ease-out"
             />
             <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors duration-300 group-hover:bg-black/35">
-              <span className="flex size-16 scale-90 items-center justify-center rounded-full bg-white/90 text-black opacity-0 transition-[opacity,scale] duration-300 group-hover:scale-100 group-hover:opacity-100">
+              <span className="flex size-16 items-center justify-center rounded-full bg-white/90 text-black opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                 <Play className="ml-1 size-7 fill-current" />
               </span>
             </span>
@@ -685,7 +685,7 @@ function BigList({
                   src={thumbnailUrl(item)}
                   alt=""
                   loading="lazy"
-                  className="size-full object-cover transition-[scale] duration-500 group-hover:scale-[1.05]"
+                  className="size-full object-cover transition-[scale] duration-500"
                 />
               </span>
               <span className="sensitive min-w-0 flex-1 text-lg font-semibold leading-snug text-foreground/85 transition-colors group-hover:text-foreground">

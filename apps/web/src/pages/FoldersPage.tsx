@@ -940,7 +940,7 @@ function PhotoStrip({ photos }: { photos: DiskPhotos }) {
               src={thumbnailUrl(photo, "small")}
               alt=""
               loading="lazy"
-              className="h-28 w-auto min-w-20 max-w-48 rounded-md object-cover transition-transform duration-300 hover:scale-[1.03]"
+              className="h-28 w-auto min-w-20 max-w-48 rounded-md object-cover transition-transform duration-300"
             />
           );
           return photos.album ? (
@@ -1047,7 +1047,7 @@ function FileThumb({ file, className }: { file: DiskFile; className?: string }) 
         src={thumbnailUrl(file, "small")}
         alt=""
         loading="lazy"
-        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+        className="size-full object-cover transition-transform duration-500"
       />
       {progress > 0 && (
         <span className="absolute inset-x-0 bottom-0 h-0.5 bg-black/40">

@@ -140,7 +140,7 @@ export function PerformerYouAndThem({
                   src={thumbnailUrl({ id: top.id, thumbnailFile: top.thumbnailFile })}
                   alt=""
                   loading="lazy"
-                  className="sensitive absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
+                  className="sensitive absolute inset-0 size-full object-cover transition duration-500"
                 />
                 <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
                   <Play className="size-6 fill-white text-white" />
@@ -173,7 +173,7 @@ export function PerformerYouAndThem({
                     src={thumbnailUrl({ id: bit.itemId, thumbnailFile: bit.thumbnailFile }, "small")}
                     alt=""
                     loading="lazy"
-                    className="sensitive h-full min-w-0 flex-1 object-cover transition duration-500 group-hover:scale-105"
+                    className="sensitive h-full min-w-0 flex-1 object-cover transition duration-500"
                   />
                 ))}
                 <span className="absolute inset-0 flex items-center justify-center bg-black/45 transition-colors group-hover:bg-black/30">

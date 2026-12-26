@@ -58,9 +58,9 @@ describe("appearance across tabs", () => {
     expect(document.documentElement.getAttribute("data-discreet")).toBe("true");
 
     // A change to something else here writes only that key.
-    act(() => handle.current?.set({ hoverZoom: false }));
+    act(() => handle.current?.set({ hoverPreview: false }));
     expect(stored().discreet).toBe(true);
-    expect(stored().hoverZoom).toBe(false);
+    expect(stored().hoverPreview).toBe(false);
   });
 
   it("keeps discreet on when the server's copy says off", async () => {

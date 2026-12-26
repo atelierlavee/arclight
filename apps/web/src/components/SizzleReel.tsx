@@ -153,3 +153,35 @@ export function HoverSizzle({ performerId, name }: { performerId: number; name: 
   if (!allowed || !armed || current === null) return null;
   return <PreviewClip key={current} itemId={current} onError={() => skip(current)} />;
 }
+
+/**
+ * The sizzle reel as a backdrop: the same minute of cuts, filling whatever
+ * `relative isolate` box it's put in, darkened and fading into the page the
+ * way a performer's cover is, so the words over it stay readable.
+ *
+ * Left out in discreet mode, and with fewer than two scenes (one isn't a
+ * reel), when the box simply keeps whatever is behind it.
+ */
+export function SizzleBackdrop({ performerId, name, light }: { performerId: number; name: string; light: boolean }) {
+  const { discreet } = useAppearance();
+  const seed = useMemo(daySeed, []);
+  const { data: items = [] } = useQuery({
+    queryKey: qk.performers.sizzle(performerId, seed),
+    queryFn: () => fetchReelItems(name, seed),
+    enabled: !discreet,
+    staleTime: 10 * 60_000,
+  });
+  const ids = useMemo(() => items.map((item) => item.id), [items]);
+  const { current, skip } = useSizzleSequence(ids, SIZZLE_SLICE_MS, !discreet);
+  if (discreet || ids.length < 2 || current === null) return null;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+      <div className="absolute inset-0 bg-black">
+        {/* Keyed by id so each cut starts its clip from the top. */}
+        <PreviewClip key={current} itemId={current} onError={() => skip(current)} className="grayscale" />
+        <div className={light ? "absolute inset-0 bg-background/60" : "absolute inset-0 bg-black/75"} />
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-transparent to-background" />
+    </div>
+  );
+}

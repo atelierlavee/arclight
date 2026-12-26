@@ -46,7 +46,7 @@ export function MapPage({ focus }: { focus?: number }) {
               onClick={() => redraw.mutate()}
               disabled={data.building || redraw.isPending}
               title={data.builtAt ? `Drawn ${new Date(data.builtAt).toLocaleString()}` : undefined}
-              className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-accent disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
               {data.building ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
               {data.building ? "Redrawing…" : "Redraw"}

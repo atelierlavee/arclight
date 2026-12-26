@@ -32,7 +32,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { channelLink } from "@/lib/channelsApi";
 import { AppShell } from "@/components/AppShell";
 import { PerformerContinueWatching } from "@/components/PerformerContinueWatching";
-import { SizzleReel } from "@/components/SizzleReel";
+import { SizzleBackdrop } from "@/components/SizzleReel";
 import { PerformerPhotos } from "@/components/PerformerPhotos";
 import { PerformerCareer } from "@/components/PerformerCareer";
 import { PerformerSeries } from "@/components/PerformerSeries";
@@ -782,12 +782,12 @@ function FeaturedWall({
   );
 }
 
-type MoreTab = "about" | "photos" | "stats";
+type MoreTab = "about" | "photos";
 
 /**
- * Everything about them that isn't a video, as tabs under the wall: About
- * (career, who they work with, the sizzle reel), Photos, and Stats (their
- * collection in numbers, and you and them). Photos only when there are some.
+ * Everything about them that isn't a video, as tabs above the wall: About
+ * (career, their collection in numbers, you and them, who they work with)
+ * and Photos. Photos only when there are some.
  */
 function MuseMore({
   performer,
@@ -808,7 +808,6 @@ function MuseMore({
   const tabs: { key: MoreTab; label: string }[] = [
     { key: "about", label: "About" },
     ...(hasPhotos ? [{ key: "photos" as const, label: "Photos" }] : []),
-    { key: "stats", label: "Stats" },
   ];
   const current = tab === "photos" && !hasPhotos ? "about" : tab;
   return (
@@ -837,19 +836,14 @@ function MuseMore({
           <div className="mx-auto max-w-5xl">
             <PerformerCareer performerId={performer.id} onSelect={onSelect} />
           </div>
-          {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
-          <SizzleReel performerId={performer.id} name={performer.name} />
-        </div>
-      )}
-      {current === "photos" && <PerformerPhotos performerId={performer.id} name={performer.name} />}
-      {current === "stats" && (
-        <div className="space-y-20">
           <div className="mx-auto max-w-5xl">
             <PerformerStats performer={performer} />
           </div>
           <PerformerYouAndThem performerId={performer.id} name={performer.name} onSelect={onSelect} />
+          {performer.coPerformers.length > 0 && <OftenWith performer={performer} />}
         </div>
       )}
+      {current === "photos" && <PerformerPhotos performerId={performer.id} name={performer.name} />}
     </section>
   );
 }
@@ -1191,6 +1185,10 @@ export function PerformerPage() {
                 )}
               </div>
             )}
+            {/* Their sizzle reel playing behind the whole header, over the
+                cover, darkened the same way. Not while the cover is being
+                repositioned: you need to see it then. */}
+            {bannerDraft === null && <SizzleBackdrop performerId={performer.id} name={performer.name} light={light} />}
             {isOwner && (
               <OwnerMenu
                 performer={performer}
@@ -1279,7 +1277,7 @@ export function PerformerPage() {
 
             <div className="relative flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               <h1
-                className="sensitive text-5xl font-black uppercase leading-none tracking-tight text-transparent md:text-8xl"
+                className="sensitive text-5xl font-black uppercase leading-none tracking-tight text-transparent md:text-8xl lg:text-7xl xl:text-8xl"
                 style={{ WebkitTextStroke: "1.5px var(--primary)" }}
               >
                 {performer.name}
@@ -1394,15 +1392,15 @@ export function PerformerPage() {
             )}
           </header>
 
-          {/* Their videos first: where you left off, then the wall. The rest
-              waits behind tabs underneath. */}
+          {/* About and Photos first, as tabs; then their videos: where you
+              left off, then the wall. */}
           <div className="relative isolate space-y-20 px-6 md:px-14">
             <PageRibbon />
+            <MuseMore performer={performer} onSelect={openItem} />
+
             <PerformerContinueWatching performer={performer} onSelect={openItem} />
 
             <FeaturedWall performer={performer} onSelect={openItem} />
-
-            <MuseMore performer={performer} onSelect={openItem} />
           </div>
         </div>
       )}

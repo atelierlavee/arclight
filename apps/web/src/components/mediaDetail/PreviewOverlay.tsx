@@ -39,7 +39,7 @@ export function PreviewOverlay({
         aria-label={canResume ? `Resume from ${formatTimestamp(resumeAt)}` : "Play"}
         className="group absolute inset-0 z-20 flex items-center justify-center"
       >
-        <span className="flex size-16 items-center justify-center rounded-full bg-white text-black shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-105 group-active:scale-95 md:size-[76px]">
+        <span className="flex size-16 items-center justify-center rounded-full bg-white text-black shadow-[0_10px_40px_rgba(0,0,0,0.5)] transition-transform duration-200 group-active:scale-95 md:size-[76px]">
           <Play className="size-7 translate-x-0.5 fill-current" />
         </span>
       </button>

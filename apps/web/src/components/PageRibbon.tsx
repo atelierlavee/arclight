@@ -18,17 +18,19 @@ import { cn } from "@/lib/utils";
  * transformed ancestor, where it simply sits in the box). SilkWaves holds
  * still under reduced motion and on a phone.
  *
+ * `className` adjusts the silk itself, such as its height in the window.
+ *
  * Memoised: pages around it redraw often (hovers, playback), and it never
  * changes with them.
  */
-export const PageRibbon = memo(function PageRibbon() {
+export const PageRibbon = memo(function PageRibbon({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
       className="pointer-events-none absolute inset-y-0 -z-10 left-[calc(50%-50vw)] right-[calc(50%-50vw)]"
       style={{ clipPath: "inset(0)" }}
     >
-      <SilkWaves className="fixed right-0 top-1/2 h-[55vh] w-[45%] -translate-y-1/2 opacity-20" />
+      <SilkWaves className={cn("fixed right-0 top-1/2 h-[55vh] w-[45%] -translate-y-1/2 opacity-20", className)} />
     </div>
   );
 });

@@ -45,7 +45,6 @@ export function PerformerContinueWatching({
       items={data?.items ?? []}
       loading={isLoading}
       onSelectItem={(id) => onSelect(id, false)}
-      onPlayItem={(id) => onSelect(id, true)}
     />
   );
 }

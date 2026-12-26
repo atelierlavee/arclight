@@ -209,7 +209,7 @@ export function ContactSheet({
                     >
                       {/* The small sheet's cell holds the tile's shape and shows at
                           once; the full-size frame fades in over it. */}
-                      <div className="relative transition-transform duration-200 group-hover:scale-[1.04]">
+                      <div className="relative transition-transform duration-200">
                         <div className="sensitive w-full bg-no-repeat" style={cellStyle(sprite, frame.index)} />
                         <SharpFrame itemId={itemId} seconds={frame.seconds} />
                       </div>

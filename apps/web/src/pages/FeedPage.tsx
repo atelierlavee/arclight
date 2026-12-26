@@ -237,11 +237,11 @@ function FeedStream() {
   return (
     <AppShell
       actions={
-        // An icon in the header, the same size as search beside it; the
+        // An icon at the end of the row under the bar (in the bar on a phone); the
         // dropdown sits invisibly on top so a click still offers both orders.
         <label
           title={filter.order === "added" ? "Sorted by recently added" : "Sorted by newest release"}
-          className="relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-muted-foreground ring-1 ring-border transition-colors hover:bg-accent hover:text-foreground"
+          className="relative flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowDownUp className="size-4" />
           <span className="sr-only">Order</span>

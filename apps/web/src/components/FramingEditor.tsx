@@ -236,7 +236,7 @@ function ClassicFraming({
           type="button"
           onClick={() => onSave({ x: Math.round(draft.x), y: Math.round(draft.y), scale })}
           disabled={saving}
-          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform disabled:opacity-50"
         >
           <Check className="size-3.5" />
           Save framing
@@ -447,7 +447,7 @@ function FocalFraming({
           type="button"
           onClick={() => onSave({ x: focal.x, y: focal.y, scale })}
           disabled={saving}
-          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background transition-transform disabled:opacity-50"
         >
           <Check className="size-3.5" />
           Save framing

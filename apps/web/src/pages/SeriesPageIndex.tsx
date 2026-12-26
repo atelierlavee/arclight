@@ -81,7 +81,7 @@ function ContinueRow({ series }: { series: SeriesSummary[] }) {
                   src={thumbnailUrl({ id: next.episode.id })}
                   alt=""
                   loading="lazy"
-                  className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  className="sensitive size-full object-cover transition-transform duration-500"
                 />
                 <span className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity group-hover:opacity-100">
                   <span className="flex size-12 items-center justify-center rounded-full bg-white text-black">

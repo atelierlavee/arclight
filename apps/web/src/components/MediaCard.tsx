@@ -14,9 +14,7 @@ import {
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { useAppearance } from "@/lib/appearance";
 import { cardChrome, tileWidthFraction } from "@/lib/layout";
-import { worthExpanding } from "@/lib/hoverCard";
 import { cn } from "@/lib/utils";
-import { HoverPreviewCard } from "./HoverPreviewCard";
 import { useCardShortcuts } from "@/lib/cardShortcuts";
 
 export type MediaCardItem = {
@@ -62,14 +60,13 @@ export type MediaCardItem = {
   extraMetadata?: { width?: number; height?: number; codec?: string } | null;
 };
 
-// Dwell time before the expanded hover card appears, so sweeping the mouse
-// across a row doesn't pop a card open (and start a stream) for every item.
+// Dwell time before the preview clip starts, so sweeping the mouse across a
+// row doesn't start a stream for every item.
 const HOVER_DELAY_MS = 450;
 
 export function MediaCard({
   item,
   onClick,
-  onPlay,
   onContextMenu,
   onDragStart,
   selectable = false,
@@ -85,7 +82,6 @@ export function MediaCard({
    * Shift off it. Card-level behaviour never looks at them.
    */
   onClick: (event: React.MouseEvent | React.KeyboardEvent) => void;
-  onPlay?: (event: React.MouseEvent | React.KeyboardEvent) => void;
   /** Right-click. The grid owns the menu; the card only reports the event. */
   onContextMenu?: (event: React.MouseEvent) => void;
   /**
@@ -118,12 +114,10 @@ export function MediaCard({
   gridIndex?: number;
 }) {
   const [thumbFailed, setThumbFailed] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardRef = useRef<HTMLButtonElement>(null);
 
   const {
-    hoverZoom,
     hoverPreview,
     discreet,
     tileInfo: tileInfoSetting,
@@ -154,13 +148,6 @@ export function MediaCard({
   const [previewing, setPreviewing] = useState(false);
   /**
    * Reported to the shortcut layer so the keys act on this card (§24).
-   *
-   * "Engaged" is wider than `:hover` on the tile: once the expanded preview
-   * card opens, the pointer is over *that*, which is portalled to the body
-   * and is not a descendant of the tile at all. Giving up the target there
-   * would take the shortcuts away at exactly the moment you are looking at
-   * the thing you want to act on — so the tile's own mouseleave only
-   * releases it when no preview card is standing.
    */
   const { setEngagement } = useCardShortcuts();
   const engage = (via: "focus" | "hover", on: boolean) =>
@@ -178,18 +165,12 @@ export function MediaCard({
 
 
   const showImage = item.itemType !== "folder" && !thumbFailed;
-  // Turned off in the Appearance panel, a tile stays a tile — it still opens,
-  // it just never grows into a preview card under the pointer.
-  const canExpand = hoverZoom && !selectable && item.itemType !== "folder";
-  // With the zoom off there is no expanded card for the clip to play in, so
-  // it plays in the tile itself instead. Otherwise turning the zoom off would
-  // silently take the preview with it, which is two settings behaving as one.
+  // A tile never grows under the pointer; the clip plays in the tile itself.
   // Never while discreet: a blurred still is quiet, but movement under the
   // pointer is the thing someone across the room actually notices.
   const canPreviewInline =
     hoverPreview &&
     !discreet &&
-    !hoverZoom &&
     !selectable &&
     item.itemType === "video";
 
@@ -207,40 +188,19 @@ export function MediaCard({
     };
   }, []);
 
-  function expand() {
-    const rect = cardRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    // A big tile falls back to playing the clip in place, which is what the
-    // zoom-off path already does — so turning out to be too large costs you
-    // the growth animation, not the preview.
-    if (!worthExpanding(rect.width, window.innerWidth)) {
-      if (hoverPreview && !discreet && item.itemType === "video") {
-        setPreviewing(true);
-      }
-      return;
-    }
-    setAnchorRect(rect);
-  }
-
   function handleMouseEnter() {
     engage("hover", true);
-    // The same dwell delay either way: sweeping the pointer along a row
-    // shouldn't start a dozen clip downloads any more than it should throw up
-    // a dozen cards.
-    if (canExpand) hoverTimer.current = setTimeout(expand, HOVER_DELAY_MS);
-    else if (canPreviewInline)
+    // A dwell delay: sweeping the pointer along a row shouldn't start a dozen
+    // clip downloads.
+    if (canPreviewInline)
       hoverTimer.current = setTimeout(
         () => setPreviewing(true),
         HOVER_DELAY_MS,
       );
   }
 
-  // Keyboard focus expands immediately — a dwell delay only makes sense for
-  // a mouse sweeping across a row, and waiting after a deliberate Tab would
-  // just feel broken.
   function handleFocus() {
     engage("focus", true);
-    if (canExpand) expand();
   }
 
   function cancelHover() {
@@ -253,32 +213,17 @@ export function MediaCard({
     setPreviewing(false);
   }
 
-  /**
-   * Leaving the tile itself.
-   *
-   * Only gives up the shortcut target when no expanded card is open — when
-   * one is, the pointer has moved *onto* it rather than away, and the card's
-   * own dismissal is what ends the engagement.
-   */
   function handleMouseLeave() {
     cancelHover();
-    if (!anchorRect) engage("hover", false);
+    engage("hover", false);
   }
 
-  /**
-   * Opening the detail modal must also tear down the hover card.
-   *
-   * The hover card only dismissed on its own mouseleave — but the modal
-   * covers it, so the pointer never leaves and it stayed sitting underneath.
-   * Both entry points (the tile, and the buttons on the expanded card) go
-   * through here.
-   */
+  /** Opening the item stops the preview under the pointer. */
   function openItem(
     action: (event: React.MouseEvent | React.KeyboardEvent) => void,
     event: React.MouseEvent | React.KeyboardEvent,
   ) {
     cancelHover();
-    setAnchorRect(null);
     action(event);
   }
 
@@ -292,31 +237,19 @@ export function MediaCard({
         onClick={(event) => openItem(onClick, event)}
         draggable={Boolean(onDragStart) && item.itemType !== "folder"}
         onDragStart={(event) => {
-          // The hover card would otherwise stay open for the whole drag,
-          // following nothing and covering every drop target on the way.
           cancelHover();
-          setAnchorRect(null);
           onDragStart?.(event);
         }}
         onContextMenu={(event) => {
-          // Tearing down the hover card first: the menu opens over the top of
-          // it, so the pointer never leaves and it would sit there underneath.
           cancelHover();
-          setAnchorRect(null);
           onContextMenu?.(event);
         }}
         onMouseEnter={handleMouseEnter}
-        // The expanded card overlays this one, so only cancel a *pending*
-        // hover here — dismissing the open card is its own mouseleave.
         onMouseLeave={handleMouseLeave}
         onFocus={handleFocus}
         onBlur={() => {
           cancelHover();
-          setAnchorRect(null);
           engage("focus", false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setAnchorRect(null);
         }}
         className={cn(
           "motion-card group relative w-full shrink-0 rounded-md text-left",
@@ -508,26 +441,6 @@ export function MediaCard({
         )}
       </button>
 
-      {anchorRect && (
-        <HoverPreviewCard
-          item={item}
-          anchorRect={anchorRect}
-          onOpen={(event) => openItem(onClick, event)}
-          onPlay={(event) => openItem(onPlay ?? onClick, event)}
-          onDismiss={() => {
-            setAnchorRect(null);
-            engage("hover", false);
-          }}
-          onContextMenu={(event) => {
-            // Same teardown as the tile's own handler: the menu opens over
-            // this card, so the pointer never leaves it and it would other-
-            // wise stay open underneath the menu.
-            cancelHover();
-            setAnchorRect(null);
-            onContextMenu?.(event);
-          }}
-        />
-      )}
     </>
   );
 }

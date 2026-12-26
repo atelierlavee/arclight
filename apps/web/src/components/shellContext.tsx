@@ -18,6 +18,8 @@ export type PageHeader = {
   centeredHeader: boolean;
   /** The page draws its own heading; the shell skips the block above the content. */
   ownHeading: boolean;
+  /** The page has actions, so the row under the bar is drawn for them. */
+  hasActions: boolean;
 };
 
 export type ShellStore = {

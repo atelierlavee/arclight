@@ -155,7 +155,7 @@ export function BackupSettingsSection() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background transition-transform hover:scale-[1.02]"
+            className="rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background transition-transform"
           >
             Sign in again
           </button>
@@ -174,7 +174,7 @@ export function BackupSettingsSection() {
           type="button"
           onClick={() => create.mutate()}
           disabled={create.isPending}
-          className="flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background transition-transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100"
+          className="flex items-center gap-2 rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background transition-transform disabled:opacity-50"
         >
           {create.isPending ? (
             <Loader2 className="size-4 animate-spin" />

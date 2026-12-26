@@ -375,7 +375,7 @@ function TileView({
         tile={tile}
         parentCover={parentCover}
         hovered={hovered}
-        className="transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+        className="transition-transform duration-700 ease-out"
       />
       <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/5" />
 
@@ -513,7 +513,7 @@ function TileAction({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "grid size-8 place-items-center rounded-full backdrop-blur-md transition-[background-color,transform] hover:scale-105",
+        "grid size-8 place-items-center rounded-full backdrop-blur-md transition-[background-color,transform]",
         active ? "bg-primary text-primary-foreground" : "bg-black/55 text-white hover:bg-black/75",
       )}
     >

@@ -93,7 +93,7 @@ export function MediaListItem({
           alt=""
           loading="lazy"
           style={framingStyle(item)}
-          className="sensitive absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
+          className="sensitive absolute inset-0 size-full object-cover transition duration-500"
         />
         {showPreview && <PreviewClip itemId={item.id} />}
       </div>

@@ -252,7 +252,7 @@ function RelatedGrid({
                 alt=""
                 loading="lazy"
                 style={framingStyle(item)}
-                className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                className="sensitive size-full object-cover transition-transform duration-500"
               />
               {hoverPreview && !discreet && hoveredId === item.id && <PreviewClip itemId={item.id} />}
               {item.durationSeconds ? (

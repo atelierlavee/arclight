@@ -262,7 +262,7 @@ export function MoodPicker({
                 <button
                   type="button"
                   onClick={() => onOpen(featured.id, true)}
-                  className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform hover:scale-[1.03]"
+                  className="flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-transform"
                 >
                   <Play className="size-4 fill-current" />
                   Play
@@ -302,7 +302,7 @@ export function MoodPicker({
                   alt=""
                   loading="lazy"
                   style={framingStyle(item)}
-                  className="sensitive absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="sensitive absolute inset-0 size-full object-cover transition-transform duration-500"
                 />
               </button>
             ))}

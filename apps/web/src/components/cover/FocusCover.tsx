@@ -266,7 +266,7 @@ export function FocusCover({ onDoubleTapClock }: { onDoubleTapClock?: () => void
             type="button"
             onClick={running ? pause : start}
             aria-label={running ? "Pause" : left < length ? "Resume" : "Start"}
-            className="flex size-16 items-center justify-center rounded-full text-zinc-950 shadow-lg transition-transform hover:scale-105 active:scale-95"
+            className="flex size-16 items-center justify-center rounded-full text-zinc-950 shadow-lg transition-transform active:scale-95"
             style={{ backgroundImage: `linear-gradient(135deg, ${look.from}, ${look.to})`, boxShadow: `0 10px 40px -10px ${look.from}99` }}
           >
             {running ? <Pause className="size-6 fill-current" /> : <Play className="ml-0.5 size-6 fill-current" />}

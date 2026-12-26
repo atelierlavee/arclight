@@ -56,7 +56,7 @@ export function RewardFinishesSection() {
               disabled={!unlocked || wear.isPending}
               onClick={() => wear.mutate(finish.id)}
               className={cn(
-                "relative flex size-10 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform enabled:hover:scale-110 disabled:cursor-not-allowed",
+                "relative flex size-10 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform disabled:cursor-not-allowed",
                 active ? "ring-2 ring-foreground" : "ring-1 ring-border",
                 !unlocked && "opacity-40",
               )}

@@ -720,7 +720,7 @@ function DayCell({
             loading="lazy"
             referrerPolicy="no-referrer"
             className={cn(
-              "sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover/day:scale-110",
+              "sensitive absolute inset-0 size-full object-cover transition-transform duration-700 ease-out",
               (past || allOwned) && "opacity-50",
               allOwned && "grayscale",
             )}
@@ -781,7 +781,7 @@ function SceneRow({ scene, fresh, focused }: { scene: CalendarScene; fresh: bool
               loading="lazy"
               referrerPolicy="no-referrer"
               className={cn(
-                "sensitive absolute inset-0 size-full object-cover transition-transform duration-500 group-hover/row:scale-105",
+                "sensitive absolute inset-0 size-full object-cover transition-transform duration-500",
                 scene.owned && "opacity-40 grayscale",
               )}
             />

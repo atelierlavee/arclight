@@ -464,7 +464,7 @@ export function MediaPlayer({
           <img
             src={thumbnailUrl(nextEpisode)}
             alt=""
-            className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="sensitive size-full object-cover transition-transform duration-500"
           />
           <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
             <span className="flex size-10 items-center justify-center rounded-full bg-primary text-white shadow-[0_0_32px_-6px_rgba(255,45,149,0.9)]">

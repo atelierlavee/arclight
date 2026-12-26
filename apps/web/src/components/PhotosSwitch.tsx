@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
 export function PhotosSwitch({ current }: { current: "albums" | "stills" }) {
   const item = (active: boolean) =>
     cn(
-      "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs transition-colors",
-      active ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+      "whitespace-nowrap text-sm transition-colors",
+      active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
     );
   return (
-    <nav aria-label="Photos" className="flex shrink-0 rounded-full bg-secondary p-0.5 ring-1 ring-border">
+    <nav aria-label="Photos" className="flex shrink-0 items-center gap-4">
       <Link to="/albums" className={item(current === "albums")} aria-current={current === "albums" ? "page" : undefined}>
         Albums
       </Link>

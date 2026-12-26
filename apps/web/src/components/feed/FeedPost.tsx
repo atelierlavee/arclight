@@ -300,7 +300,7 @@ export function FeedPost({
           onClick={onToggleSound}
           aria-label={sound ? "Turn sound off" : "Turn sound on"}
           title={noSound && sound ? "No sound for this one" : sound ? "Sound off" : "Sound on"}
-          className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
+          className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-transform active:scale-95"
         >
           {withSound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
         </button>

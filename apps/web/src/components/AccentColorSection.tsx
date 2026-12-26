@@ -48,7 +48,7 @@ export function AccentColorSection() {
               title={preset.label}
               onClick={() => set({ accentHue: preset.hue })}
               className={cn(
-                "relative flex size-10 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110",
+                "relative flex size-10 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform",
                 active ? "ring-2 ring-foreground" : "ring-1 ring-border",
               )}
               style={{

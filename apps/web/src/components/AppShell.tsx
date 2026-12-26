@@ -23,7 +23,7 @@ import { SpotlightSearch, openSpotlight } from "./SpotlightSearch";
 import { AppFooter } from "./AppFooter";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
-import { SectionTabs } from "./SectionTabs";
+import { PageActionsRow } from "./PageActionsRow";
 import { DiscreetToggle, QueueButton, ScanLine, ScanPill } from "./NavExtras";
 import { useMasthead } from "./useMasthead";
 import { UserMenu } from "./UserMenu";
@@ -104,6 +104,7 @@ function ShellPage({
   const shell = useContext(ShellContext);
   const setHeader = shell?.setHeader;
   const owner = useId();
+  const hasActions = Boolean(actions);
 
   // A layout effect so the header is right on the first paint rather than
   // one frame behind the page under it. Only primitives go up — `actions`
@@ -111,10 +112,10 @@ function ShellPage({
   // the frame, and with it this page, forever.
   useLayoutEffect(() => {
     if (!setHeader) return;
-    setHeader({ owner, title, subtitle, centeredHeader, ownHeading });
+    setHeader({ owner, title, subtitle, centeredHeader, ownHeading, hasActions });
     return () =>
       setHeader((current) => (current?.owner === owner ? null : current));
-  }, [setHeader, owner, title, subtitle, centeredHeader, ownHeading]);
+  }, [setHeader, owner, title, subtitle, centeredHeader, ownHeading, hasActions]);
 
   return (
     <>
@@ -127,14 +128,18 @@ function ShellPage({
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const [header, setHeader] = useState<PageHeader | null>(null);
-  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
+  // A page's actions: in the bar on a phone, in the row under it wider.
+  const [barActionsSlot, setBarActionsSlot] = useState<HTMLElement | null>(null);
+  const [rowActionsSlot, setRowActionsSlot] = useState<HTMLElement | null>(null);
   const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
   const title = header?.title;
   const subtitle = header?.subtitle;
   const centeredHeader = header?.centeredHeader ?? false;
   const ownHeading = header?.ownHeading ?? false;
-  const store = useMemo(() => ({ setHeader, actionsSlot, startSlot }), [actionsSlot, startSlot]);
   const isMobile = useIsMobile();
+  const actionsSlot = isMobile ? barActionsSlot : rowActionsSlot;
+  const hasActions = header?.hasActions ?? false;
+  const store = useMemo(() => ({ setHeader, actionsSlot, startSlot }), [actionsSlot, startSlot]);
   // Tablet and up: a tall masthead at the top of the page that folds into
   // the slim bar as you scroll.
   const { ref: mastheadRef, expanded: mastheadExpanded } = useMasthead(!isMobile);
@@ -342,8 +347,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <div data-flip className="masthead-actions flex shrink-0 items-center gap-1.5 md:gap-3">
               {/* The current page's actions are portalled in here. `contents`
                   so they sit in this row's flex layout as if written inline. */}
-              {!isMobile && <SectionTabs />}
-              <div ref={setActionsSlot} className="contents" />
+              {isMobile && <div ref={setBarActionsSlot} className="contents" />}
               <ScanPill />
               <QueueButton />
               {/* Rank and library health live in the profile menu; this only
@@ -368,6 +372,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           {/* The room the tall masthead needs at the top of the page. Fixed,
               not folding with it, so the page never shifts under the bar. */}
           <div aria-hidden className="cinema-hide focus-hide hidden h-[var(--masthead-room)] shrink-0 md:block" />
+          {/* The page's own actions, under the bar rather than in it, so the
+              bar is the same on every page. */}
+          {!isMobile && <PageActionsRow hasActions={hasActions} actionsRef={setRowActionsSlot} />}
 
           {focusMode && (
             <div className={cn(

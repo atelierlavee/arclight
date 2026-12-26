@@ -32,7 +32,7 @@ function ViewSwitch({ view }: { view: View }) {
     { key: "network", label: "Network", icon: Share2 },
   ] as const;
   return (
-    <div className="flex rounded-md bg-secondary p-0.5" role="group" aria-label="View">
+    <div className="flex items-center gap-4" role="group" aria-label="View">
       {options.map(({ key, label, icon: Icon }) => (
         <button
           key={key}
@@ -46,8 +46,8 @@ function ViewSwitch({ view }: { view: View }) {
             })
           }
           className={cn(
-            "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors",
-            view === key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            "flex items-center gap-1.5 text-sm transition-colors",
+            view === key ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           <Icon className="size-3.5" />
@@ -395,7 +395,7 @@ export function PerformersPage() {
             : undefined
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {!network && <SearchToggle value={query} onChange={setQuery} />}
             {!network && <SortMenu value={sort} onChange={setSort} />}
             <ViewSwitch view={view} />

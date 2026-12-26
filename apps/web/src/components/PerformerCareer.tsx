@@ -233,7 +233,7 @@ export function PerformerCareer({
             type="button"
             onClick={spin}
             disabled={spinning}
-            className="flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-bold uppercase tracking-[0.2em] text-white shadow-[0_0_30px_-6px_rgba(255,45,149,0.8)] transition-transform hover:scale-105 disabled:opacity-70"
+            className="flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-bold uppercase tracking-[0.2em] text-white shadow-[0_0_30px_-6px_rgba(255,45,149,0.8)] transition-transform disabled:opacity-70"
           >
             <Dices className={cn("size-4", spinning && "animate-spin")} />
             {spinning ? "Spinning…" : landedAt !== null ? "Spin again" : "Spin"}

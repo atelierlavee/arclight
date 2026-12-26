@@ -74,7 +74,7 @@ export function AlbumRow({ studio }: { studio: string }) {
                       "h-full w-full object-cover transition-transform duration-300",
                       // An inline transform beats the class, so the hover zoom is
                       // only applied where no framing was chosen.
-                      !coverFramingStyle(album) && "group-hover:scale-[1.03]"
+                      !coverFramingStyle(album) && ""
                     )}
                   />
                 )}

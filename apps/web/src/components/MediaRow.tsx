@@ -18,7 +18,6 @@ export function MediaRow({
   items,
   loading = false,
   onSelectItem,
-  onPlayItem,
 }: {
   title: string;
   /** Passed straight through to ScrollRow; see the note there. */
@@ -45,7 +44,6 @@ export function MediaRow({
    */
   loading?: boolean;
   onSelectItem: (id: number) => void;
-  onPlayItem?: (id: number) => void;
 }) {
   const { tileSizePercent, tileInfo, viewMode, tileShape, density } =
     useAppearance();
@@ -126,7 +124,6 @@ export function MediaRow({
                 // must not narrow itself again inside it.
                 shapeSizedByContainer
                 onClick={() => onSelectItem(item.id)}
-                onPlay={onPlayItem ? () => onPlayItem(item.id) : undefined}
                 onContextMenu={(event) => openMenu(event, item)}
               />
             </div>

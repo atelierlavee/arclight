@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /**
  * Feed's views on a phone: new videos in the library from who you follow,
  * the release calendar of their StashDB scenes (what /releases was), and
- * Wanted. Wider screens have the same tabs in the top bar (SectionTabs).
+ * Wanted. Wider screens have them in a menu under Feed in the top bar.
  */
 export function FeedTabs({ view, className }: { view: "feed" | "calendar" | "wanted"; className?: string }) {
   const tab = (active: boolean) =>

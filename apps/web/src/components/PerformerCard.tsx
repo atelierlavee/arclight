@@ -114,7 +114,7 @@ export function PerformerCard({
               decoding="async"
               onError={() => setImageFailed(true)}
               style={portraitStyle(performer)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-500"
             />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-3xl font-semibold text-muted-foreground">

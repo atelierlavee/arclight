@@ -297,7 +297,7 @@ function Row({ entry }: { entry: Entry }) {
               loading="lazy"
               decoding="async"
               onError={(e) => (e.currentTarget.style.visibility = "hidden")}
-              className="size-full object-cover transition-[scale] duration-500 ease-out group-hover:scale-[1.04]"
+              className="size-full object-cover transition-[scale] duration-500 ease-out"
             />
           </span>
         )}

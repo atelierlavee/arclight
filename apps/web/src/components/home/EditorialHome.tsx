@@ -89,7 +89,9 @@ export function EditorialHome({
 
   return (
     // Scenes run edge to edge, so the page's own gutters are cancelled here.
-    <div className="-mx-4 -mt-[72px] md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]">
+    // One gap between every scene (SCENE_GAP); the scenes themselves keep no
+    // space above or below them, so the rhythm is the same all the way down.
+    <div className={cn("-mx-4 -mt-[72px] flex flex-col md:-mx-6 md:-mt-[calc(80px+var(--masthead-room))]", SCENE_GAP)}>
       {lead &&
         (shelf ? (
           <OpeningShelf
@@ -120,20 +122,6 @@ export function EditorialHome({
           <LibraryScene />
         </div>
       </Reveal>
-      {/* The shelf opening already holds these, as its strip. */}
-      {resume.length > 0 && !shelf && (
-        <Reveal>
-          <KeepWatching
-            items={resume}
-            onOpen={onOpen}
-            action={resumeAction}
-            preview={previews}
-          />
-        </Reveal>
-      )}
-      <Reveal>
-        <MadeForTonight onOpen={onOpen} preview={previews} skip={lead ? [lead.id] : []} />
-      </Reveal>
       {fresh.length > 0 && (
         <Reveal>
           <NewArrivals
@@ -145,8 +133,22 @@ export function EditorialHome({
         </Reveal>
       )}
       <Reveal>
+        <MadeForTonight onOpen={onOpen} preview={previews} skip={lead ? [lead.id] : []} />
+      </Reveal>
+      <Reveal>
         <MoodPicker tags={tags} onOpen={onOpen} />
       </Reveal>
+      {/* The shelf opening already holds these, as its strip. */}
+      {resume.length > 0 && !shelf && (
+        <Reveal>
+          <KeepWatching
+            items={resume}
+            onOpen={onOpen}
+            action={resumeAction}
+            preview={previews}
+          />
+        </Reveal>
+      )}
     </div>
   );
 }
@@ -198,7 +200,8 @@ function Reveal({ children, className }: { children: React.ReactNode; className?
     <div
       ref={ref}
       className={cn(
-        "transition-all duration-1000 ease-out",
+        // A scene with nothing to show leaves no gap behind.
+        "transition-all duration-1000 ease-out empty:hidden",
         still || seen ? "translate-y-0 opacity-100" : "translate-y-10 opacity-0",
         className,
       )}
@@ -408,7 +411,7 @@ function OpeningShot({
             <button
               type="button"
               onClick={() => onOpen(item.id, true)}
-              className="flex items-center gap-2.5 rounded-full bg-white px-6 py-2.5 text-base font-bold text-black transition-transform hover:scale-[1.04] md:px-7 md:py-3"
+              className="flex items-center gap-2.5 rounded-full bg-white px-6 py-2.5 text-base font-bold text-black transition-transform md:px-7 md:py-3"
             >
               <Play className="size-5 fill-current" />
               Play
@@ -468,7 +471,6 @@ function OpeningShelf({
   onOpen: Open;
 }) {
   const { profile } = useProfile();
-  const { hoverZoom } = useAppearance();
   const [filter, setFilter] = useState<ShelfFilter>("tonight");
   const now = new Date();
   const date = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -526,14 +528,12 @@ function OpeningShelf({
       </div>
 
       {/* Every poster the same size: the feature is told apart by its badge.
-          From tablet width up they share one row, and the hovered one widens
-          to show more of its picture while the rest narrow to make room. */}
+          From tablet width up they share one row. */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:flex md:h-[min(62vh,600px)] md:gap-4">
-        <ShelfPoster item={item} featured unfinished={false} zoom={hoverZoom} preview={preview} onOpen={onOpen} />
+        <ShelfPoster item={item} featured unfinished={false} preview={preview} onOpen={onOpen} />
         {shelf.map((entry) => (
           <ShelfPoster
             key={entry.id}
-            zoom={hoverZoom}
             preview={preview}
             item={entry}
             unfinished={resumeIds.has(entry.id)}
@@ -550,7 +550,6 @@ function ShelfPoster({
   item,
   featured = false,
   unfinished,
-  zoom,
   preview,
   onOpen,
 }: {
@@ -558,8 +557,6 @@ function ShelfPoster({
   /** Tonight's feature: badged, and a click plays it. */
   featured?: boolean;
   unfinished: boolean;
-  /** Hover zoom (Appearance): the hovered poster widens. */
-  zoom: boolean;
   /** Whether its clip may play while hovered. */
   preview: boolean;
   onOpen: Open;
@@ -606,16 +603,12 @@ function ShelfPoster({
         if (preview && item.itemType === "video") timer.current = setTimeout(() => setPlaying(true), PREVIEW_DELAY_MS);
       }}
       onMouseLeave={stop}
-      className={cn(
-        "group flex min-w-0 flex-col text-left md:basis-0 md:grow",
-        zoom && "md:transition-[flex-grow] md:duration-500 md:ease-out md:hover:grow-[2.6] md:focus-visible:grow-[2.6]",
-      )}
+      className="group flex min-w-0 flex-col text-left md:basis-0 md:grow"
       aria-label={featured ? `Play ${item.title}` : unfinished ? `Resume ${item.title}` : item.title}
     >
       <span
         className={cn(
-          // A fixed share of the row's height on wider screens, so widening
-          // the tile uncovers more of the still instead of zooming it.
+          // A fixed share of the row's height on wider screens.
           "relative block aspect-[9/16] overflow-hidden rounded-2xl bg-muted shadow-[0_24px_48px_-28px_rgba(0,0,0,0.5)] md:aspect-auto md:min-h-0 md:flex-1",
         )}
       >
@@ -807,7 +800,7 @@ function KeepWatching({
   const left = duration > position ? Math.ceil((duration - position) / 60) : null;
 
   return (
-    <section className="relative overflow-hidden px-6 py-14 md:px-14 md:py-20">
+    <section className="relative overflow-hidden px-6 md:px-14">
       {/* Above the covers: their 3D stack reaches up into this row, and
           painted later it would sit over the clear-list control. */}
       <div className="relative z-30 mb-10 flex flex-wrap items-end justify-between gap-4">
@@ -961,7 +954,7 @@ function KeepWatching({
             <button
               type="button"
               onClick={() => onOpen(current.id, true)}
-              className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-105"
+              className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform"
             >
               <Play className="size-4 fill-current" />
               Resume
@@ -973,17 +966,23 @@ function KeepWatching({
   );
 }
 
+/**
+ * The one space between Home's scenes, here and in HomePage (which adds the
+ * muse takeover and the closing card under them).
+ */
+export const SCENE_GAP = "gap-20 md:gap-28";
+
 /** How many videos New arrivals ranks. */
 const NEW_ARRIVALS = 10;
 
 /**
- * Scene three: what's new — the newest in the whole library — as a top-ten
- * chart: equal stills in one row you swipe along, newest first, each with a huge outlined
- * number over its corner and its title underneath. Nothing overlaps another
- * video, and the order reads at a glance.
+ * Scene three: what's new, the newest in the whole library. The newest
+ * large on the left, and the seven as a numbered list beside it; pointing at
+ * a line brings its still up in the big frame, so the list reads fast and
+ * the picture follows. A click on either opens the video.
  */
 function NewArrivals({
-  items,
+  items: all,
   followedIds,
   preview,
   onOpen,
@@ -995,155 +994,140 @@ function NewArrivals({
   onOpen: Open;
 }) {
   const night = useNightShift();
-  const [hovered, setHovered] = useState<number | null>(null);
   const touch = useMediaQuery("(hover: none)");
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const row = useRef<HTMLOListElement>(null);
-  // Whether there's more to either side, for the arrows.
-  const [ends, setEnds] = useState({ start: true, end: false });
-  const measure = () => {
-    const el = row.current;
-    if (!el) return;
-    setEnds({ start: el.scrollLeft <= 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
-  };
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [items.length]);
-  // A page at a time: most of what's on screen, so one still stays in view
-  // to keep your place.
-  const page = (direction: 1 | -1) => {
-    const el = row.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: reduced ? "auto" : "smooth" });
-  };
+  const [active, setActive] = useState(0);
+  // Seven: enough to choose from, few enough that the list stands as tall as
+  // the big frame beside it.
+  const items = all.slice(0, 7);
+  const lead = items[Math.min(active, items.length - 1)];
+  if (!lead) return null;
+  const metaOf = (item: MediaCardItem) =>
+    [followedIds.has(item.id) && "Who you follow", item.studio, formatDuration(item.durationSeconds)]
+      .filter(Boolean)
+      .join(" · ");
+  const leadMeta = metaOf(lead);
   return (
-    <section className="relative overflow-hidden pt-16 pb-10 md:pt-24 md:pb-14">
-      {/* The word itself, enormous and hollow, behind everything. */}
-      <p
-        aria-hidden
-        className="touch-hidden pointer-events-none absolute left-4 top-6 md:left-8 select-none text-[22vw] font-black uppercase leading-none tracking-tighter opacity-20 md:text-[16vw]"
-        style={{ WebkitTextStroke: "2px var(--foreground)", color: "transparent" }}
-      >
-        New
-      </p>
-
-      <div className="relative px-6 md:px-14">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-4">
-            <Chapter label={night ? "Fresh for the night shift" : "Fresh sins, still warm"} />
-            <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
-              {night ? (
-                <>
-                  Fresh <span className="text-primary">after dark</span>
-                </>
-              ) : (
-                <>
-                  Freshly <span className="text-primary">unwrapped</span>
-                </>
-              )}
-            </h2>
-          </div>
-          <div className="flex items-center gap-5">
-            <Link
-              to="/browse"
-              search={{}}
-              className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
-            >
-              See everything new
-              <ArrowRight className="size-4" />
-            </Link>
-            {/* For a mouse; a trackpad or a finger just swipes. */}
-            <div className="hidden items-center gap-1 md:flex">
-              <button
-                type="button"
-                onClick={() => page(-1)}
-                disabled={ends.start}
-                aria-label="Previous"
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
-              >
-                <ChevronLeft className="size-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => page(1)}
-                disabled={ends.end}
-                aria-label="Next"
-                className="flex size-10 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
-              >
-                <ChevronRight className="size-5" />
-              </button>
-            </div>
-          </div>
+    <section className="relative px-6 md:px-14">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 md:mb-10">
+        <div className="space-y-4">
+          <Chapter label={night ? "Night shift" : "Just in"} />
+          <h2 className="text-4xl font-black leading-[0.95] tracking-tighter md:text-5xl">
+            {night ? (
+              <>
+                Fresh <span className="text-primary">after dark</span>
+              </>
+            ) : (
+              <>
+                Freshly <span className="text-primary">unwrapped</span>
+              </>
+            )}
+          </h2>
+          <p className="max-w-md text-sm text-muted-foreground md:text-base">
+            {night
+              ? "Slipped in while you weren't looking. Still warm."
+              : "Fresh sins, still warm. Nobody's laid a finger on them yet."}
+          </p>
         </div>
-
-        {/* The chart: one row, swiped along, snapping to each still. */}
-        <ol
-          ref={row}
-          onScroll={measure}
-          className="-mx-6 mt-8 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto overscroll-x-contain px-6 pb-2 pt-2 scrollbar-hide md:-mx-14 md:mt-12 md:scroll-px-14 md:gap-5 md:px-14"
-          onMouseLeave={() => setHovered(null)}
+        <Link
+          to="/browse"
+          search={{}}
+          className="flex w-fit items-center gap-2 border-b border-foreground pb-0.5 text-sm font-bold transition-colors hover:border-primary hover:text-primary"
         >
+          See everything new
+          <ArrowRight className="size-4" />
+        </Link>
+      </div>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-12">
+        {/* The big frame: whichever line is pointed at, the newest at rest. */}
+        <button
+          type="button"
+          onClick={() => onOpen(lead.id, false)}
+          aria-label={`Open ${lead.title}`}
+          className="group block w-full text-left focus-visible:outline-none"
+        >
+          <span className="relative block aspect-video overflow-hidden rounded-xl bg-secondary ring-1 ring-white/[0.06] transition-shadow duration-300 group-hover:ring-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-primary">
+            <Backdrop key={lead.id} item={lead} size="large" className="animate-fade-in" />
+            {preview && !touch && <PreviewClip key={`clip-${lead.id}`} itemId={lead.id} />}
+            {/* Dark rising from the bottom, so the words over it stand out. */}
+            <span className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
+            <span className="absolute left-5 top-5 rounded-full bg-primary px-3 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-primary-foreground shadow-lg md:left-8 md:top-8">
+              {items.indexOf(lead) === 0 ? "Newest" : "Just in"}
+            </span>
+            <span className="absolute inset-x-0 bottom-0 flex items-end gap-5 p-5 md:p-8">
+              <span
+                aria-hidden
+                className="select-none text-6xl font-black leading-none tracking-tighter text-transparent md:text-8xl"
+                style={{ WebkitTextStroke: "2px var(--primary)" }}
+              >
+                {String(items.indexOf(lead) + 1).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 space-y-1 pb-1">
+                <span className="sensitive line-clamp-2 block text-xl font-black leading-tight tracking-tight text-white [text-shadow:0_2px_20px_rgba(0,0,0,0.7)] md:text-3xl">
+                  {lead.title}
+                </span>
+                {leadMeta && (
+                  <span className="sensitive block truncate text-sm text-white/80 [text-shadow:0_1px_10px_rgba(0,0,0,0.8)]">
+                    {leadMeta}
+                  </span>
+                )}
+                <span aria-hidden className="mt-2 block h-0.5 w-12 rounded-full bg-gradient-to-r from-[#ff2d95] to-[#b026ff]" />
+              </span>
+            </span>
+          </span>
+        </button>
+
+        {/* The seven, as a list: a small still, the number and the title.
+            Beside the frame, spread down its full height, top to bottom. */}
+        <ol className="space-y-1 lg:flex lg:flex-col lg:justify-between lg:space-y-0">
           {items.map((item, index) => {
-            const lit = hovered === index;
-            const meta = [item.studio, formatDuration(item.durationSeconds)].filter(Boolean).join(" · ");
+            const lit = item.id === lead.id;
             return (
-              <li key={item.id} className="w-[82vw] shrink-0 snap-start pl-7 sm:w-[55vw] md:w-[38vw] md:pl-8 lg:w-[29vw] 2xl:w-[24vw]">
+              <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => onOpen(item.id, false)}
-                  onMouseEnter={() => setHovered(index)}
-                  onFocus={() => setHovered(index)}
-                  onBlur={() => setHovered(null)}
-                  aria-label={`${index + 1}. ${item.title}`}
-                  className="group block w-full text-left focus-visible:outline-none"
+                  onMouseEnter={() => setActive(index)}
+                  onFocus={() => setActive(index)}
+                  className={cn(
+                    "group relative flex w-full items-center gap-4 rounded-lg py-2 pl-3 pr-3 text-left transition-colors duration-300 focus-visible:outline-none",
+                    lit ? "bg-foreground/[0.05]" : "hover:bg-foreground/[0.03]",
+                  )}
                 >
-                  <span className="relative block">
-                    {/* The place in the chart, hollow and quiet, half over the left edge. */}
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "pointer-events-none absolute -left-7 top-1/2 z-10 -translate-y-1/2 select-none font-black leading-none tracking-tighter transition-colors duration-300 md:-left-8",
-                        // Two digits take a size down, so "10" doesn't swallow its still.
-                        index >= 9 ? "text-[3.75rem] tracking-[-0.08em] md:text-[4.5rem]" : "text-[4.5rem] md:text-[5.5rem]",
-                        // Lit: still hollow, just outlined in the accent.
-                        lit ? "text-transparent" : "text-background/50",
-                      )}
-                      style={{
-                        WebkitTextStroke: lit ? "2px var(--primary)" : "1.5px color-mix(in oklch, var(--foreground) 40%, transparent)",
-                      }}
-                    >
-                      {index + 1}
-                    </span>
-                    <span
-                      className={cn(
-                        "relative block aspect-video overflow-hidden rounded-sm bg-secondary shadow-[0_20px_40px_-20px_rgba(0,0,0,0.9)] transition-[transform,opacity] duration-500 ease-out group-focus-visible:ring-2 group-focus-visible:ring-primary",
-                        lit && "-translate-y-1",
-                        hovered !== null && !lit && "opacity-60",
-                      )}
-                    >
-                      <Backdrop
-                        item={item}
-                        className="transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:group-hover:scale-100"
-                      />
-                      {preview && lit && !touch && <PreviewClip itemId={item.id} />}
-                    </span>
+                  {/* The accent bar down the lit line's left edge. */}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-y-2 left-0 w-0.5 rounded-full bg-gradient-to-b from-[#ff2d95] to-[#b026ff] transition-opacity duration-300",
+                      lit ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "w-6 shrink-0 font-mono text-xs tabular-nums transition-colors",
+                      lit ? "text-primary" : "text-muted-foreground/60",
+                    )}
+                  >
+                    {String(index + 1).padStart(2, "0")}
                   </span>
-                  <span className="mt-4 block space-y-0.5 pl-6 md:pl-7">
+                  <span
+                    className={cn(
+                      "relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-secondary ring-1 transition-all duration-300 md:w-24",
+                      lit ? "ring-primary/60" : "opacity-70 ring-white/[0.06] group-hover:opacity-100",
+                    )}
+                  >
+                    <Backdrop item={item} size="small" />
+                  </span>
+                  <span className="min-w-0 flex-1">
                     <span
                       className={cn(
-                        "sensitive line-clamp-2 block text-sm font-bold leading-snug transition-colors md:text-base",
-                        lit ? "text-foreground" : "text-foreground/80",
+                        "sensitive block truncate text-sm font-bold transition-colors",
+                        lit ? "text-foreground" : "text-foreground/60 group-hover:text-foreground",
                       )}
                     >
                       {item.title}
                     </span>
-                    {(meta || followedIds.has(item.id)) && (
-                      <span className="sensitive block truncate text-xs text-muted-foreground">
-                        {[followedIds.has(item.id) && "Who you follow", meta].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
+                    <span className="sensitive block truncate text-xs text-muted-foreground">{metaOf(item)}</span>
                   </span>
                 </button>
               </li>
@@ -1247,7 +1231,7 @@ export function EndCard({ stills }: { stills: MediaCardItem[] }) {
         <button
           type="button"
           onClick={() => setSurprising(true)}
-          className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform hover:scale-[1.04]"
+          className="flex items-center gap-2 rounded-full bg-foreground px-6 py-2.5 text-sm font-bold text-background transition-transform"
         >
           <Shuffle className="size-4" />
           Tempt me

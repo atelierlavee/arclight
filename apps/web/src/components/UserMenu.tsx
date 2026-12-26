@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Contrast, EyeOff, Flame, Lock, LogOut, Settings, TriangleAlert, VenetianMask, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Contrast, EyeOff, Flame, History, Lock, LogOut, Settings, TriangleAlert, VenetianMask, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchAuthStatus, logout, type AuthStatus } from "@/lib/authApi";
 import { useToast } from "@/lib/toast";
@@ -161,7 +161,7 @@ export function UserMenu() {
             </div>
           </div>
 
-          {/* Where you go: You, which opens on Sins (Activity is its other tab). */}
+          {/* Where you go: You (Sins) and Activity, its two pages. */}
           <div className="py-1">
             <Link
               to="/sins"
@@ -173,6 +173,16 @@ export function UserMenu() {
               <Flame className="size-4" />
               You
               <RankLine />
+            </Link>
+            <Link
+              to="/diary"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              activeProps={{ className: "text-foreground" }}
+            >
+              <History className="size-4" />
+              Activity
             </Link>
             {isOwner && <HealthLine onOpen={() => setOpen(false)} />}
           </div>

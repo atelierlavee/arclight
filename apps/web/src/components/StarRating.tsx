@@ -82,7 +82,7 @@ export function StarRating({
           title={rating === stars ? "Clear rating" : `Rate ${stars}`}
           onMouseEnter={() => setHovered(stars)}
           onClick={() => mutation.mutate(rating === stars ? null : stars)}
-          className="p-0.5 transition-transform hover:scale-110"
+          className="p-0.5 transition-transform"
         >
           <Star
             className={cn(

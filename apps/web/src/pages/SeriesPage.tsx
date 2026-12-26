@@ -195,7 +195,7 @@ function RelatedSeriesRow({ seriesId }: { seriesId: number }) {
                   src={thumbnailUrl({ id: entry.representativeItemId })}
                   alt=""
                   loading="lazy"
-                  className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  className="sensitive size-full object-cover transition-transform duration-500"
                 />
               ) : (
                 <span className="flex size-full items-center justify-center">
@@ -300,7 +300,7 @@ function SeriesPoster({ id, coverFile }: { id: number; coverFile: string | null 
             type="button"
             disabled={busy}
             onClick={() => input.current?.click()}
-            className="w-full rounded-full bg-white px-3 py-1 text-xs font-semibold text-black transition-transform hover:scale-105 disabled:opacity-50"
+            className="w-full rounded-full bg-white px-3 py-1 text-xs font-semibold text-black transition-transform disabled:opacity-50"
           >
             Change
           </button>
@@ -517,7 +517,7 @@ export function SeriesPage() {
                             src={thumbnailUrl(episode)}
                             alt=""
                             loading="lazy"
-                            className="sensitive size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                            className="sensitive size-full object-cover transition-transform duration-500"
                           />
                           <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
                             <span className="flex size-11 items-center justify-center rounded-full bg-white text-black">

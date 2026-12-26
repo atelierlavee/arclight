@@ -288,7 +288,7 @@ function UpcomingSlider({ items }: { items: Upcoming["items"] }) {
                   src={thumbnailUrl(item)}
                   alt=""
                   loading="lazy"
-                  className="sensitive size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="sensitive size-full object-cover transition-transform duration-300"
                 />
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2.5 pb-2 pt-6">
                   <span className="sensitive line-clamp-2 text-xs font-medium leading-snug text-white">

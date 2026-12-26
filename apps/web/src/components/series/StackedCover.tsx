@@ -28,7 +28,7 @@ export function StackedCover({
   // At rest, and — on hover — fanned further. Offsets are a share of the
   // cover's width, so the fan keeps its shape at any size.
   const tilt = [
-    "rotate-0 group-hover:-translate-y-1 group-hover:scale-[1.03]",
+    "rotate-0 group-hover:-translate-y-1",
     "rotate-3 translate-x-[7%] group-hover:rotate-[9deg] group-hover:translate-x-[20%]",
     "-rotate-6 -translate-x-[8%] group-hover:-rotate-[13deg] group-hover:-translate-x-[20%]",
   ];

@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { needsOwnHistoryButtons, useHistoryReach } from "@/lib/navHistory";
 import { cn } from "@/lib/utils";
 import { useIsOwner } from "@/lib/profile";
 import { BrandLogo, BrandMark } from "./BrandLogo";
-import { isLibrarySubpage } from "@/lib/navData";
+import { sectionNamed } from "@/lib/navData";
 
 /**
  * Plain words, no boxes: the current page is the brighter one, with a short
@@ -25,7 +25,6 @@ const lit = "text-foreground after:opacity-100";
  * along the top bar. Phones get the same places in a drawer (Sidebar).
  */
 export function TopNav() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isOwner = useIsOwner();
 
   return (
@@ -60,18 +59,9 @@ export function TopNav() {
         <Link to="/" className={linkClass} activeOptions={{ exact: true }}>
           Home
         </Link>
-        <Link to="/feed" className={linkClass}>
-          Feed
-        </Link>
-        <Link
-          to="/browse"
-          className={cn(linkClass, (pathname.startsWith("/browse") || isLibrarySubpage(pathname)) && lit)}
-        >
-          Library
-        </Link>
-        <Link to="/performers" className={linkClass}>
-          Muses
-        </Link>
+        <SectionLink section="Feed" label="Feed" />
+        <SectionLink section="Library" label="Library" />
+        <SectionLink section="Muses" label="Muses" />
         <Link to="/channels" className={linkClass}>
           Channels
         </Link>
@@ -81,6 +71,58 @@ export function TopNav() {
           </Link>
         )}
       </nav>
+    </div>
+  );
+}
+
+/**
+ * A main link with its section's pages in a small menu under it, opened by
+ * hovering or by tabbing onto it. The link itself still goes to the first
+ * page, and it's lit on any of the section's pages.
+ */
+function SectionLink({ section: name, label }: { section: string; label: string }) {
+  const location = useRouterState({ select: (state) => state.location });
+  const isOwner = useIsOwner();
+  const search = (location.search ?? {}) as Record<string, unknown>;
+  const section = sectionNamed(name);
+  const tabs = section.tabs.filter((tab) => !tab.ownerOnly || isOwner);
+  const first = tabs[0];
+  const inSection = tabs.some((tab) => tab.active(location.pathname, search));
+  return (
+    <div className="group/menu relative">
+      <Link to={first.to} search={first.search ?? {}} className={cn(linkClass, "gap-1", inSection && lit)}>
+        {label}
+        {/* Says there's a menu; turns over while it's open. */}
+        <ChevronDown
+          aria-hidden
+          className="size-3.5 opacity-60 transition-transform duration-200 group-hover/menu:rotate-180 group-focus-within/menu:rotate-180"
+        />
+      </Link>
+      {/* pt-3 bridges the gap, so moving down onto the menu keeps it open. */}
+      <div className="invisible absolute left-1/2 top-full z-40 -translate-x-1/2 pt-3 opacity-0 transition-opacity duration-150 group-hover/menu:visible group-hover/menu:opacity-100 group-focus-within/menu:visible group-focus-within/menu:opacity-100">
+        <nav
+          aria-label={section.name}
+          className="flex min-w-44 flex-col divide-y divide-white/[0.06] rounded-xl bg-popover/95 py-1 shadow-2xl ring-1 ring-white/5 backdrop-blur-xl"
+        >
+          {tabs.map((tab) => {
+            const active = tab.active(location.pathname, search);
+            return (
+              <Link
+                key={tab.label}
+                to={tab.to}
+                search={tab.search ?? {}}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "whitespace-nowrap px-5 py-2.5 text-sm transition-colors",
+                  active ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }

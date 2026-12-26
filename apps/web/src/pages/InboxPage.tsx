@@ -504,7 +504,7 @@ function InboxPageContent() {
                   triageAllMutation.mutate();
               }}
               disabled={busy}
-              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
             >
               <CheckCheck className="size-4" />
               Mark all done

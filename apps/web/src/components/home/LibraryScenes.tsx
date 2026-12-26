@@ -7,7 +7,6 @@ import { fetchCategories } from "@/lib/categoryApi";
 import { IMAGE_EPOCH, thumbnailUrl } from "@/lib/mediaItemApi";
 import { qk } from "@/lib/queryKeys";
 import { PageRibbon } from "../PageRibbon";
-import { cn } from "@/lib/utils";
 
 /*
  * The home page's library, cast and studios scenes:
@@ -49,7 +48,7 @@ export function LibraryScene() {
   };
 
   return (
-    <section className="relative isolate -mx-4 overflow-hidden px-6 pb-16 pt-4 md:-mx-6 md:px-14 md:pb-24 md:pt-6">
+    <section className="relative isolate -mx-4 overflow-hidden px-6 md:-mx-6 md:px-14">
       <PageRibbon />
 
       <div className="mb-10 flex justify-center md:mb-12">
@@ -84,10 +83,7 @@ export function LibraryScene() {
                       transform: `scale(${category.coverScale / 100})`,
                       transformOrigin: `${category.coverPositionX}% ${category.coverPositionY}%`,
                     }}
-                    className={cn(
-                      // Black and white at rest; colour comes up on hover.
-                      "sensitive absolute inset-0 size-full object-cover grayscale transition-[filter] duration-500 group-hover:grayscale-0",
-                    )}
+                    className="sensitive absolute inset-0 size-full object-cover"
                   />
                 )}
                 <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-black/40" />

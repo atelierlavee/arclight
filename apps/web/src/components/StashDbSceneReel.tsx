@@ -54,7 +54,7 @@ export function StashDbSceneReel({
                   loading="lazy"
                   referrerPolicy="no-referrer"
                   className={cn(
-                    "sensitive size-full object-cover transition-transform duration-500 group-hover/release:scale-[1.03]",
+                    "sensitive size-full object-cover transition-transform duration-500",
                     scene.owned && "opacity-50 grayscale",
                   )}
                 />

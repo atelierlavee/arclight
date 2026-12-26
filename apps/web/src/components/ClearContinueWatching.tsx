@@ -70,7 +70,7 @@ export function ClearContinueWatching() {
         type="button"
         onClick={() => clear.mutate()}
         disabled={clear.isPending}
-        className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1 font-medium text-background transition-transform hover:scale-[1.03] disabled:opacity-50"
+        className="flex items-center gap-1.5 rounded-md bg-foreground px-2.5 py-1 font-medium text-background transition-transform disabled:opacity-50"
       >
         {clear.isPending && <Loader2 className="size-3 animate-spin" />}
         Yes

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { ClearContinueWatching } from "@/components/ClearContinueWatching";
-import { EditorialHome, EndCard } from "@/components/home/EditorialHome";
+import { EditorialHome, EndCard, SCENE_GAP } from "@/components/home/EditorialHome";
 import { MuseTakeover } from "@/components/home/MuseTakeover";
 import type { MediaCardItem } from "@/components/MediaCard";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
@@ -80,7 +80,7 @@ export function HomePage() {
   return (
     <PageScope name="home">
       <AppShell>
-        <div className="stagger space-y-6 px-4 pb-6 pt-[72px] md:space-y-9 md:px-6 md:pb-8 md:pt-[80px]">
+        <div className={`stagger flex flex-col px-4 pb-6 pt-[72px] md:px-6 md:pb-8 md:pt-[80px] ${SCENE_GAP}`}>
           <EditorialHome
             featured={night ? intenseItemsFirst(withoutFolders(heroItems)) : withoutFolders(heroItems)}
             continueWatching={continueWatching?.items ?? []}

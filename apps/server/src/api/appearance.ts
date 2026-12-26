@@ -32,7 +32,6 @@ const PERCENT_KEYS = {
 } as const;
 
 const BOOLEAN_KEYS = [
-  "hoverZoom",
   "hoverPreview",
   "modalPreview",
   "discreet",

@@ -186,9 +186,7 @@ export type Appearance = {
   tileShape: TileShape;
   /** How much air sits between and inside cards. */
   density: Density;
-  /** Whether hovering a tile expands it into a preview card. */
-  hoverZoom: boolean;
-  /** Whether that card plays the video's preview clip, or just holds the still. */
+  /** Whether hovering a tile plays the video's preview clip in it. */
   hoverPreview: boolean;
   /**
    * Whether opening an item starts its preview clip, or opens on the still
@@ -349,7 +347,6 @@ export const DEFAULTS: Appearance = {
   // it was before the setting existed.
   tileShape: "landscape",
   density: "comfortable",
-  hoverZoom: true,
   hoverPreview: true,
   modalPreview: true,
   ambientLight: true,
@@ -481,10 +478,6 @@ function parseStored(raw: string | null): Appearance {
       density: DENSITIES.some((option) => option.value === parsed.density)
         ? (parsed.density as Density)
         : DEFAULTS.density,
-      hoverZoom:
-        typeof parsed.hoverZoom === "boolean"
-          ? parsed.hoverZoom
-          : DEFAULTS.hoverZoom,
       hoverPreview:
         typeof parsed.hoverPreview === "boolean"
           ? parsed.hoverPreview

@@ -270,7 +270,7 @@ function RewardPin({
           aria-label={tip}
           disabled={!wearable || disabled}
           onClick={onWear}
-          className="rounded-full enabled:hover:scale-110 disabled:cursor-default"
+          className="rounded-full disabled:cursor-default"
         >
           <RewardDot reward={reward} worn={worn} />
         </button>

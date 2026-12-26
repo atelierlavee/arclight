@@ -93,7 +93,7 @@ export function FeedBulkPost({
                   src={thumbnailUrl(item)}
                   alt=""
                   loading="lazy"
-                  className="sensitive absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
+                  className="sensitive absolute inset-0 size-full object-cover transition duration-500"
                 />
                 {duration && (
                   <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">

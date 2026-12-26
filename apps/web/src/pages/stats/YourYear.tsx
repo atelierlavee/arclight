@@ -111,7 +111,7 @@ function MonthStory({
           onClick={() => onOpenItem(recap.mostWatched!.item.id)}
           className="group mt-8 flex items-center gap-5 text-left"
         >
-          <img src={thumbnailUrl(recap.mostWatched.item)} alt="" className="aspect-video w-40 shrink-0 rounded-lg object-cover transition-[scale] duration-500 group-hover:scale-[1.04]" />
+          <img src={thumbnailUrl(recap.mostWatched.item)} alt="" className="aspect-video w-40 shrink-0 rounded-lg object-cover transition-[scale] duration-500" />
           <span className="min-w-0">
             <span className="block text-[11px] uppercase tracking-wider text-muted-foreground">On repeat</span>
             <span className="sensitive line-clamp-2 text-lg font-semibold transition-colors group-hover:text-foreground/80">{recap.mostWatched.item.title}</span>
