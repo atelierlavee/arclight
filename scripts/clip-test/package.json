@@ -9,5 +9,9 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.7.0"
+  },
+  "overrides": {
+    "sharp": "^0.35.5",
+    "tar": "^8.0.2"
   }
 }
