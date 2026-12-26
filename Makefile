@@ -48,8 +48,11 @@ ps: ## Show what is running
 shell: ## Open a shell inside the app container
 	$(COMPOSE) exec app sh
 
+# --build every time: the node_modules volume is seeded from the image, so the
+# image has to match package-lock.json. A stale image seeded a fresh volume
+# without umap-js on 2026-12-26. The layer cache makes it a no-op otherwise.
 dev: ## Start in development mode (live reload) on http://localhost:5173
-	$(LAN) $(DEV) up -d
+	$(LAN) $(DEV) up -d --build
 
 dev-down: ## Stop development mode
 	$(DEV) down --remove-orphans

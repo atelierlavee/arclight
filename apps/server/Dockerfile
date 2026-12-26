@@ -26,7 +26,8 @@ FROM base AS deps
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
-RUN npm ci
+# CUDA skipped, as in prod-deps: CLIP runs on the CPU.
+RUN ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
 
 # ---- build web: produces apps/web/dist ----
 FROM deps AS build-web
