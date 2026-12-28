@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** five features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** seven features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -22,6 +22,12 @@
   "For: Everyone →" picker on Wanted; opening Wanted or the calendar from a
   muse's page shows only her scenes. Full plan:
   [wanted-muse-filter-plan.md](wanted-muse-filter-plan.md).
+- **Headphones guard** (queued 2026-12-28). When headphones or AirPods
+  disconnect mid-video, everything pauses and mutes before sound reaches the
+  speakers. Full plan: [headphones-guard-plan.md](headphones-guard-plan.md).
+- **Muse notes** (queued 2026-12-28). A private note on a muse's page,
+  searchable from ⌘K. Brings back performer notes removed on 2026-12-18.
+  Full plan: [muse-notes-plan.md](muse-notes-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
