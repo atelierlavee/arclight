@@ -47,6 +47,7 @@ import { useQueueAdvance } from "./mediaDetail/useQueueAdvance";
 import { useDesktopNowPlaying } from "@/lib/desktopNowPlaying";
 import { useScreenModes } from "./mediaDetail/useScreenModes";
 import { useVideoPlayback, type PlayerMode } from "./mediaDetail/useVideoPlayback";
+import { usePicture } from "./mediaDetail/usePicture";
 import { qk } from "@/lib/queryKeys";
 import { useIsOwner } from "@/lib/profile";
 import { adjacentPositionStart } from "@/lib/markerApi";
@@ -175,6 +176,7 @@ export function MediaPlayer({
 
   const { showPlayerControls, revealPlayerControls, scheduleHideControls } =
     usePlayerControlsVisibility(mode);
+  const picture = usePicture(viewingId);
   const playback = useVideoPlayback({
     videoRef,
     item,
@@ -627,6 +629,7 @@ export function MediaPlayer({
                 revealPlayerControls();
               }}
               onVideoDoubleClick={screenModes.toggleFullscreen}
+              pictureFilter={picture.filter}
             />
 
             {mode === "playing" && isVideo && !mini && (
@@ -727,9 +730,24 @@ export function MediaPlayer({
                 pipSupported={screenModes.pipSupported}
                 hasNextQueued={!!nextQueuedItem}
                 onSkip={playback.skip}
-                onToggleRates={() => playback.setShowRates((v) => !v)}
+                onToggleRates={() => {
+                  picture.setOpen(false);
+                  playback.setShowRates((v) => !v);
+                }}
                 onApplyRate={playback.applyRate}
-                onToggleSkipOptions={() => playback.setShowSkipOptions((v) => !v)}
+                onToggleSkipOptions={() => {
+                  picture.setOpen(false);
+                  playback.setShowSkipOptions((v) => !v);
+                }}
+                picture={picture.picture}
+                showPicture={picture.open}
+                onTogglePicture={() => {
+                  playback.setShowRates(false);
+                  playback.setShowSkipOptions(false);
+                  picture.setOpen((v) => !v);
+                }}
+                onChangePicture={picture.set}
+                onResetPicture={picture.reset}
                 onApplySkipSeconds={playback.applySkipSeconds}
                 onFire={addFireMark}
                 oCount={item.oCount}

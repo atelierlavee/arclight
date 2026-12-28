@@ -2,7 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PLAYBACK_RATES, readRate, readVolume, writeRate, writeVolume } from "./playerPrefs.js";
+import {
+  PICTURE_DEFAULT,
+  PLAYBACK_RATES,
+  pictureFilter,
+  readPicture,
+  readRate,
+  readVolume,
+  writePicture,
+  writeRate,
+  writeVolume,
+} from "./playerPrefs.js";
 
 afterEach(() => {
   localStorage.clear();
@@ -77,5 +87,37 @@ describe("when localStorage is unavailable", () => {
     });
     expect(() => writeVolume(0.5)).not.toThrow();
     expect(() => writeRate(2)).not.toThrow();
+  });
+});
+
+describe("picture", () => {
+  it("defaults to the file as it is", () => {
+    expect(readPicture(7)).toEqual(PICTURE_DEFAULT);
+    expect(pictureFilter(readPicture(7))).toBeUndefined();
+  });
+
+  it("round-trips per video", () => {
+    writePicture(7, { brightness: 120, contrast: 110, saturation: 90 });
+    expect(readPicture(7)).toEqual({ brightness: 120, contrast: 110, saturation: 90 });
+    expect(readPicture(8)).toEqual(PICTURE_DEFAULT);
+  });
+
+  it("stores nothing at the default, which also clears an earlier value", () => {
+    writePicture(7, { brightness: 120, contrast: 100, saturation: 100 });
+    writePicture(7, PICTURE_DEFAULT);
+    expect(localStorage.getItem("player-picture-7")).toBeNull();
+  });
+
+  it("clamps stored values and survives bad JSON", () => {
+    localStorage.setItem("player-picture-7", JSON.stringify({ brightness: 999, contrast: 1, saturation: "x" }));
+    expect(readPicture(7)).toEqual({ brightness: 150, contrast: 50, saturation: 100 });
+    localStorage.setItem("player-picture-7", "{nope");
+    expect(readPicture(7)).toEqual(PICTURE_DEFAULT);
+  });
+
+  it("builds the CSS filter", () => {
+    expect(pictureFilter({ brightness: 120, contrast: 110, saturation: 90 })).toBe(
+      "brightness(120%) contrast(110%) saturate(90%)",
+    );
   });
 });

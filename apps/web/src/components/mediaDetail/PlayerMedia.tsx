@@ -25,6 +25,7 @@ export function PlayerMedia({
   onVolumeChange,
   onVideoClick,
   onVideoDoubleClick,
+  pictureFilter,
 }: {
   item: MediaItemDetail | undefined;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -45,6 +46,8 @@ export function PlayerMedia({
   onVideoClick?: () => void;
   /** Double-clicking it: the player's own fullscreen. */
   onVideoDoubleClick?: () => void;
+  /** The video's own picture as a CSS filter; only applied to real playback. */
+  pictureFilter?: string;
 }) {
   const [transcodeError, setTranscodeError] = useState<string | null>(null);
   const transcodeRequired =
@@ -230,6 +233,7 @@ export function PlayerMedia({
             // leave the frame blank.
             opacity: seeked || stillOnly ? 1 : 0,
             transition: "opacity 300ms ease-out",
+            filter: mode === "playing" ? pictureFilter : undefined,
           }}
           className={cn(
             "absolute inset-0 h-full w-full",

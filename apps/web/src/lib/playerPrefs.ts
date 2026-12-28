@@ -75,3 +75,67 @@ export function readSkipSeconds(): number {
 export function writeSkipSeconds(seconds: number): void {
   write(SKIP_KEY, String(seconds));
 }
+
+/**
+ * A video's own picture: brightness, contrast and saturation, as
+ * percentages where 100 is the file as it is. Applied as a CSS filter on the
+ * playing <video>, so the file is never touched. Kept per video, because a
+ * fix for one dark scene would spoil every well-lit one.
+ */
+export type Picture = { brightness: number; contrast: number; saturation: number };
+
+export const PICTURE_DEFAULT: Picture = { brightness: 100, contrast: 100, saturation: 100 };
+export const PICTURE_MIN = 50;
+export const PICTURE_MAX = 150;
+
+const pictureKey = (videoId: number) => `player-picture-${videoId}`;
+
+function clampPercent(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 100;
+  return Math.min(PICTURE_MAX, Math.max(PICTURE_MIN, Math.round(n)));
+}
+
+export function isDefaultPicture(picture: Picture): boolean {
+  return picture.brightness === 100 && picture.contrast === 100 && picture.saturation === 100;
+}
+
+export function readPicture(videoId: number): Picture {
+  const raw = read(pictureKey(videoId));
+  if (raw === null) return PICTURE_DEFAULT;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Picture> | null;
+    if (!parsed || typeof parsed !== "object") return PICTURE_DEFAULT;
+    return {
+      brightness: clampPercent(parsed.brightness ?? 100),
+      contrast: clampPercent(parsed.contrast ?? 100),
+      saturation: clampPercent(parsed.saturation ?? 100),
+    };
+  } catch {
+    return PICTURE_DEFAULT;
+  }
+}
+
+/** Saves a video's picture; back at the default, nothing is kept for it. */
+export function writePicture(videoId: number, picture: Picture): void {
+  const clean = {
+    brightness: clampPercent(picture.brightness),
+    contrast: clampPercent(picture.contrast),
+    saturation: clampPercent(picture.saturation),
+  };
+  if (isDefaultPicture(clean)) {
+    try {
+      localStorage.removeItem(pictureKey(videoId));
+    } catch {
+      // Nothing stored to clear, or storage is off.
+    }
+    return;
+  }
+  write(pictureKey(videoId), JSON.stringify(clean));
+}
+
+/** The CSS filter for a picture, or undefined when it is the file as it is. */
+export function pictureFilter(picture: Picture): string | undefined {
+  if (isDefaultPicture(picture)) return undefined;
+  return `brightness(${picture.brightness}%) contrast(${picture.contrast}%) saturate(${picture.saturation}%)`;
+}

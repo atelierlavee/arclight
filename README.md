@@ -18,8 +18,9 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
   ratings, favourites, notes, fire marks, collections (manual or rule-based),
   series and albums.
 - **Watching.** Hover previews, a seek bar with thumbnails and a "most
-  watched" curve, chapters, subtitles, a queue, and casting to Chromecast or
-  AirPlay. Videos the browser can't play are converted on the fly.
+  watched" curve, chapters, subtitles, a queue, per-video picture settings
+  (brightness, contrast, saturation), and casting to Chromecast or AirPlay.
+  Videos the browser can't play are converted on the fly.
   **Scene reading** gives every video chapters where ThePornDB has none,
   named by position (learned from your videos that have ThePornDB chapters),
   and a guess at its best part, from your fire marks and the sound, before
