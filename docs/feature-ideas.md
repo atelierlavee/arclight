@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** one feature queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** three features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -8,6 +8,13 @@
   Made for tonight, Surprise me, Channels' For you or Ask; picks follow it
   until 6 am, and each mood learns from what you watch in it. Full plan:
   [taste-moods-plan.md](taste-moods-plan.md).
+- **Skip to the action** (queued 2026-12-28). A "Skip to the action · 6:42"
+  button at the start of a video, and an optional "Start at the action" setting.
+  The point is the first sexual contact, found from ThePornDB chapters, the
+  picture, or set by hand. Full plan: [skip-to-action-plan.md](skip-to-action-plan.md).
+- **Even volume** (queued 2026-12-28). Every video plays at about the same
+  loudness, using the loudness scene reading already measures. A switch in
+  Settings › Playback. Full plan: [even-volume-plan.md](even-volume-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
