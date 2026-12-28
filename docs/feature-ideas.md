@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** four features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** five features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -18,6 +18,10 @@
 - **Hide logo by cropping** (queued 2026-12-28). Finds a studio's corner
   watermark and crops that strip off during playback (no blur, no stretch),
   per video or per studio. Full plan: [hide-logo-plan.md](hide-logo-plan.md).
+- **Wanted and the calendar, filtered to one muse** (queued 2026-12-28). A
+  "For: Everyone →" picker on Wanted; opening Wanted or the calendar from a
+  muse's page shows only her scenes. Full plan:
+  [wanted-muse-filter-plan.md](wanted-muse-filter-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
