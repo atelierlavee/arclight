@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** seven features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** nine features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -28,6 +28,12 @@
 - **Muse notes** (queued 2026-12-28). A private note on a muse's page,
   searchable from ⌘K. Brings back performer notes removed on 2026-12-18.
   Full plan: [muse-notes-plan.md](muse-notes-plan.md).
+- **Pause screen** (queued 2026-12-28). After a few seconds paused, the
+  video dims and shows "You're watching": title, studio, date, time left,
+  muses, chapter and description. Full plan: [pause-screen-plan.md](pause-screen-plan.md).
+- **Rate on the end card** (queued 2026-12-28). When a video finishes, one
+  card with stars and the o button, plus Up next when something is queued.
+  Full plan: [end-card-rating-plan.md](end-card-rating-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
