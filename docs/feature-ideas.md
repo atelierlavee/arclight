@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** three features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** four features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -15,6 +15,9 @@
 - **Even volume** (queued 2026-12-28). Every video plays at about the same
   loudness, using the loudness scene reading already measures. A switch in
   Settings › Playback. Full plan: [even-volume-plan.md](even-volume-plan.md).
+- **Hide logo by cropping** (queued 2026-12-28). Finds a studio's corner
+  watermark and crops that strip off during playback (no blur, no stretch),
+  per video or per studio. Full plan: [hide-logo-plan.md](hide-logo-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
