@@ -8,7 +8,7 @@ Studios master their sound very differently, so going from one video to the next
 
 ## What the user sees
 - Every video plays at about the same loudness. Your own volume setting still works on top of it.
-- A switch in Settings › Playback: **Even volume** (on by default).
+- A switch in the Playback group of Settings › Look: **Even volume** (on by default).
 - Videos whose sound hasn't been read yet play as they are.
 - Casting is unaffected, because the TV plays the file itself.
 
@@ -22,7 +22,7 @@ Studios master their sound very differently, so going from one video to the next
    - A new `useEvenVolume(videoRef, gainDb, enabled)` hook routes the playing `<video>` through Web Audio. It creates the context once per element (MediaElementSource → GainNode), the same pattern as [components/cover/FocusCover.tsx](../apps/web/src/components/cover/FocusCover.tsx).
    - Gain is applied only in "playing" mode, and ramped over 0.2 s to avoid clicks.
    - The setting is stored in [lib/playerPrefs.ts](../apps/web/src/lib/playerPrefs.ts).
-   - The switch goes in Settings › Playback.
+   - The switch goes in the Playback group of Settings › Look (shared with the pause screen and skip to the action).
 3. **Docs:** a Guide entry, and the README Watching bullet.
 
 ## Verification

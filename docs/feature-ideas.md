@@ -14,13 +14,14 @@
   picture, or set by hand. Full plan: [skip-to-action-plan.md](skip-to-action-plan.md).
 - **Even volume** (queued 2026-12-28). Every video plays at about the same
   loudness, using the loudness scene reading already measures. A switch in
-  Settings › Playback. Full plan: [even-volume-plan.md](even-volume-plan.md).
+  Settings › Look. Full plan: [even-volume-plan.md](even-volume-plan.md).
 - **Hide logo by cropping** (queued 2026-12-28). Finds a studio's corner
   watermark and crops that strip off during playback (no blur, no stretch),
   per video or per studio. Full plan: [hide-logo-plan.md](hide-logo-plan.md).
 - **Wanted and the calendar, filtered to one muse** (queued 2026-12-28). A
-  "For: Everyone →" picker on Wanted; opening Wanted or the calendar from a
-  muse's page shows only her scenes. Full plan:
+  "For: Everyone →" picker on Wanted and the calendar; a muse's page links to
+  her releases on the calendar (its own Wanted tab already lists her missing
+  scenes). Full plan:
   [wanted-muse-filter-plan.md](wanted-muse-filter-plan.md).
 - **Headphones guard** (queued 2026-12-28). When headphones or AirPods
   disconnect mid-video, everything pauses and mutes before sound reaches the
@@ -35,8 +36,8 @@
   card with stars and the o button, plus Up next when something is queued.
   Full plan: [end-card-rating-plan.md](end-card-rating-plan.md).
 - **Mac app privacy** (queued 2026-12-28). Three small fixes: the window is
-  blank in screen shares and screenshots; the app pauses and locks when the
-  Mac sleeps or locks; thumbnails move out of Spotlight's reach. Full plan:
+  blank in screen shares and screenshots; the Mac sleeping pauses playback
+  (and locks, with "Lock when I switch away" on); thumbnails move out of Spotlight's reach. Full plan:
   [mac-privacy-plan.md](mac-privacy-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,

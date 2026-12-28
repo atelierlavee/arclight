@@ -6,7 +6,8 @@ build only when asked.
 ## Context
 - **Wanted ignores the muse you came from.** A muse's page links to it ("Everyone you're missing →", and "Open Wanted" in Home's muse takeover), but `/wanted` takes no parameters. So you always land on every muse at once.
 - **Wanted has no way to narrow to one muse.** The release calendar (Feed › Released, [pages/ReleasesPage.tsx](../apps/web/src/pages/ReleasesPage.tsx)) has a "From: Everyone →" sheet with a search box, but Wanted has nothing like it.
-- **The user wants:** to pick one of their own muses and see only her scenes they don't have yet, on both Wanted and the calendar. Coming from a muse's page should open them already filtered to her. They chose "filter by my muses", not a search of all of StashDB.
+- **The user wants:** to pick one of their own muses and see only her scenes they don't have yet, on both Wanted and the calendar. They chose "filter by my muses", not a search of all of StashDB.
+- **Revised 2026-12-28 after an overlap check:** a muse's page already has a Wanted tab ([PerformerWanted.tsx](../apps/web/src/components/PerformerWanted.tsx)) listing all her missing scenes from every studio. So the muse page doesn't open a filtered copy of Wanted. Its link is renamed so it's clear it goes to all muses, and it gains a link to her releases on the calendar, which her page doesn't show. The owner agreed. The filtered view remains, reached from Wanted's own picker.
 
 ## What the user sees
 **Wanted**
@@ -28,9 +29,11 @@ build only when asked.
 - **Choosing in "From"** updates the URL the same way. Picking a studio clears `performerId`, since studios are picked by name.
 - **"In Wanted →"** appears when filtered to a muse, linking to her filtered Wanted.
 
-**Links that carry the muse**
-- **Muse page Wanted tab** ([components/PerformerWanted.tsx](../apps/web/src/components/PerformerWanted.tsx)): "Everyone you're missing →" becomes **"Open in Wanted →"**, going to `/wanted?performer=id&studios=all`, so the count matches the page. It also gets "On the calendar →".
-- **"Open Wanted"** in [components/home/MuseTakeover.tsx](../apps/web/src/components/home/MuseTakeover.tsx) carries the muse too.
+**Links from a muse**
+- **Muse page Wanted tab** ([components/PerformerWanted.tsx](../apps/web/src/components/PerformerWanted.tsx)):
+  - "Everyone you're missing →" is renamed **"All muses in Wanted →"** and still opens the whole of Wanted. The tab itself is already her filtered list, so no copy of it is made.
+  - A new link, **"Her releases on the calendar →"**, goes to `/feed?view=calendar&performerId=id`.
+- **"Open Wanted"** in [components/home/MuseTakeover.tsx](../apps/web/src/components/home/MuseTakeover.tsx) becomes **"All muses in Wanted"**, for the same reason.
 
 ## Changes
 1. **Shared picker:** move the calendar's `SourcePicker` out of `ReleasesPage.tsx` into `components/SourcePicker.tsx`.
@@ -50,7 +53,7 @@ build only when asked.
    - FeedPage passes `performerId` to the calendar.
    - The calendar resolves it to a name with `fetchPerformer`, sets `source` once, and writes picks back to the URL with `navigate({ replace: true })`.
    - The "In Wanted →" link.
-6. **Links:** PerformerWanted and MuseTakeover, as above.
+6. **Links:** PerformerWanted and MuseTakeover, as above: renamed, plus the calendar link.
 7. **Guide:** update the Wanted entry in [pages/GuidePage.tsx](../apps/web/src/pages/GuidePage.tsx) (pick a muse; opening from her page filters to her).
 
 The server needs no changes.
@@ -60,10 +63,11 @@ The server needs no changes.
   - WantedPage: with `?performer`, only her scenes and the right heading; the studios switch changes the request; Everyone clears it.
   - SourcePicker: keyed items and search.
   - ReleasesPage: opens filtered from `performerId`.
-  - PerformerWanted: its links carry the id.
+  - PerformerWanted: the calendar link carries the id, and the Wanted link reads "All muses in Wanted".
 - **Commands:** `npx tsc -p tsconfig.app.json`, and the full web test suite.
 - **In the dev app:**
-  - From a muse's page, Open in Wanted shows only her, and the count matches her page.
+  - From a muse's page, "All muses in Wanted" opens the whole page, and "Her releases on the calendar" opens the calendar set to her.
+  - On Wanted, picking her in "For:" shows only her scenes.
   - Switching studios changes the list.
   - On the calendar, she's preselected, and back and forward keep the filter.
   - Picking Everyone restores the full page.
