@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { Contrast, Droplet, SunMedium, type LucideIcon } from "lucide-react";
-import { PICTURE_DEFAULT, PICTURE_MAX, PICTURE_MIN, isDefaultPicture, type Picture } from "@/lib/playerPrefs";
+import { PICTURE_DEFAULT, PICTURE_RANGE, isDefaultPicture, type Picture } from "@/lib/playerPrefs";
 import { cn } from "@/lib/utils";
 
 /** One-tap looks for the usual problems; the sliders fine-tune from there. */
@@ -96,6 +96,7 @@ export function PictureControl({
             {SLIDERS.map(({ key, label, icon: Icon }) => (
               <PictureSlider
                 key={key}
+                {...PICTURE_RANGE[key]}
                 label={label}
                 icon={Icon}
                 value={picture[key]}
@@ -115,19 +116,23 @@ export function PictureControl({
  * Double-click puts it back.
  */
 function PictureSlider({
+  min,
+  max,
   label,
   icon: Icon,
   value,
   onChange,
 }: {
+  min: number;
+  max: number;
   label: string;
   icon: LucideIcon;
   value: number;
   onChange: (value: number) => void;
 }) {
-  const span = PICTURE_MAX - PICTURE_MIN;
-  const position = ((value - PICTURE_MIN) / span) * 100;
-  const centre = ((100 - PICTURE_MIN) / span) * 100;
+  const span = max - min;
+  const position = ((value - min) / span) * 100;
+  const centre = ((100 - min) / span) * 100;
   const offset = value - 100;
 
   return (
@@ -136,7 +141,11 @@ function PictureSlider({
         <Icon className="size-3.5 text-white/60" />
         <span className="flex-1">{label}</span>
         <span className={cn("tabular-nums", offset === 0 ? "text-white/40" : "text-white")}>
-          {offset === 0 ? "Normal" : `${offset > 0 ? "+" : "−"}${Math.abs(offset)}`}
+          {offset === 0
+            ? "Normal"
+            : value === 0 && label === "Colour"
+              ? "Black & white"
+              : `${offset > 0 ? "+" : "−"}${Math.abs(offset)}`}
         </span>
       </span>
       <span className="relative mt-2 block h-4">
@@ -151,8 +160,8 @@ function PictureSlider({
         />
         <input
           type="range"
-          min={PICTURE_MIN}
-          max={PICTURE_MAX}
+          min={min}
+          max={max}
           step={5}
           value={value}
           onChange={(event) => onChange(Number(event.target.value))}

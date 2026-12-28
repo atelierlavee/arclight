@@ -111,8 +111,15 @@ describe("picture", () => {
   it("clamps stored values and survives bad JSON", () => {
     localStorage.setItem("player-picture-7", JSON.stringify({ brightness: 999, contrast: 1, saturation: "x" }));
     expect(readPicture(7)).toEqual({ brightness: 150, contrast: 50, saturation: 100 });
+    localStorage.setItem("player-picture-7", JSON.stringify({ brightness: 100, contrast: 100, saturation: -20 }));
+    expect(readPicture(7)).toEqual({ brightness: 100, contrast: 100, saturation: 0 });
     localStorage.setItem("player-picture-7", "{nope");
     expect(readPicture(7)).toEqual(PICTURE_DEFAULT);
+  });
+
+  it("lets colour go all the way to black and white", () => {
+    writePicture(7, { brightness: 100, contrast: 100, saturation: 0 });
+    expect(pictureFilter(readPicture(7))).toBe("brightness(100%) contrast(100%) saturate(0%)");
   });
 
   it("builds the CSS filter", () => {

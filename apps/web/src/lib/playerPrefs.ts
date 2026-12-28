@@ -85,15 +85,24 @@ export function writeSkipSeconds(seconds: number): void {
 export type Picture = { brightness: number; contrast: number; saturation: number };
 
 export const PICTURE_DEFAULT: Picture = { brightness: 100, contrast: 100, saturation: 100 };
-export const PICTURE_MIN = 50;
-export const PICTURE_MAX = 150;
+/**
+ * How far each slider goes. Colour can drop all the way to 0, which is black
+ * and white; brightness and contrast stop at half, past which the picture is
+ * just lost.
+ */
+export const PICTURE_RANGE: Record<keyof Picture, { min: number; max: number }> = {
+  brightness: { min: 50, max: 150 },
+  contrast: { min: 50, max: 150 },
+  saturation: { min: 0, max: 150 },
+};
 
 const pictureKey = (videoId: number) => `player-picture-${videoId}`;
 
-function clampPercent(value: unknown): number {
+function clampPercent(value: unknown, key: keyof Picture): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return 100;
-  return Math.min(PICTURE_MAX, Math.max(PICTURE_MIN, Math.round(n)));
+  const { min, max } = PICTURE_RANGE[key];
+  return Math.min(max, Math.max(min, Math.round(n)));
 }
 
 export function isDefaultPicture(picture: Picture): boolean {
@@ -107,9 +116,9 @@ export function readPicture(videoId: number): Picture {
     const parsed = JSON.parse(raw) as Partial<Picture> | null;
     if (!parsed || typeof parsed !== "object") return PICTURE_DEFAULT;
     return {
-      brightness: clampPercent(parsed.brightness ?? 100),
-      contrast: clampPercent(parsed.contrast ?? 100),
-      saturation: clampPercent(parsed.saturation ?? 100),
+      brightness: clampPercent(parsed.brightness ?? 100, "brightness"),
+      contrast: clampPercent(parsed.contrast ?? 100, "contrast"),
+      saturation: clampPercent(parsed.saturation ?? 100, "saturation"),
     };
   } catch {
     return PICTURE_DEFAULT;
@@ -119,9 +128,9 @@ export function readPicture(videoId: number): Picture {
 /** Saves a video's picture; back at the default, nothing is kept for it. */
 export function writePicture(videoId: number, picture: Picture): void {
   const clean = {
-    brightness: clampPercent(picture.brightness),
-    contrast: clampPercent(picture.contrast),
-    saturation: clampPercent(picture.saturation),
+    brightness: clampPercent(picture.brightness, "brightness"),
+    contrast: clampPercent(picture.contrast, "contrast"),
+    saturation: clampPercent(picture.saturation, "saturation"),
   };
   if (isDefaultPicture(clean)) {
     try {
