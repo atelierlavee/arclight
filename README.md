@@ -28,8 +28,8 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
   - Muse and studio pages, and a feed of new scenes from who you follow,
     including ones on StashDB you don't have yet.
   - A **taste engine** that learns from your ratings, o's, fire marks and
-    rewatches, and picks for you: Made for tonight on Home, For you in
-    Surprise me and Channels. "Not for me" teaches it.
+    rewatches, and picks for you: Made for tonight on Home (built around one
+    muse), For you in Surprise me and Channels. "Not for me" teaches it.
   - The **library map**: every video on one zoomable map, similar scenes side
     by side in named regions. View it by your taste or by what you haven't
     explored.
