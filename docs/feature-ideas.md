@@ -1,6 +1,6 @@
 # Feature ideas queue
 
-**Status:** nine features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** ten features queued (below). The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
 - **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
@@ -34,6 +34,10 @@
 - **Rate on the end card** (queued 2026-12-28). When a video finishes, one
   card with stars and the o button, plus Up next when something is queued.
   Full plan: [end-card-rating-plan.md](end-card-rating-plan.md).
+- **Mac app privacy** (queued 2026-12-28). Three small fixes: the window is
+  blank in screen shares and screenshots; the app pauses and locks when the
+  Mac sleeps or locks; thumbnails move out of Spotlight's reach. Full plan:
+  [mac-privacy-plan.md](mac-privacy-plan.md).
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
