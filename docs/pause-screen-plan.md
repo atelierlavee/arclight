@@ -32,7 +32,7 @@ you what you're watching and how much is left.
    - Track "paused for 3 s" from the existing play/pause sync (`setVideoPlaying`).
    - Mount PauseScreen over the player area, beneath the controls.
    - Hide it on `revealPlayerControls`, on play, and in mini, discreet or casting.
-3. **Settings:** the switch, next to the other player preferences.
+3. **Settings:** the switch, in the Playback group of Settings › Look (shared with even volume and skip to the action).
 4. **Guide:** one line in the player section.
 
 ## Verification
