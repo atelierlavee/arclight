@@ -13,6 +13,8 @@ import { setWatchLater } from "@/lib/mediaItemApi";
 import { invalidateItem } from "@/lib/invalidate";
 import { addItemsToCollection } from "@/lib/bulkActions";
 import { useFollowToggle } from "@/lib/useFollowToggle";
+import { setMood } from "@/lib/tasteApi";
+import { refreshAfterMood } from "@/lib/useMood";
 import {
   ask,
   deleteAllChats,
@@ -479,6 +481,8 @@ function describe(action: AskAction): string {
       return `Add ${titles(action.videos)} to “${action.collection.name}”`;
     case "createSmartCollection":
       return `Create smart collection “${action.name}”: ${action.summary.join(", ")}`;
+    case "setMood":
+      return action.mood ? `Set tonight’s mood to ${action.mood.name}` : "Go back to Any mood";
   }
 }
 
@@ -549,6 +553,13 @@ function ActionCard({
           }
           void queryClient.invalidateQueries({ queryKey: qk.collections });
           toast({ title: `Created “${action.name}”` });
+          break;
+        }
+        case "setMood": {
+          // Until the next 6 am, like choosing it on Home.
+          const state = await setMood(action.mood?.id ?? null);
+          refreshAfterMood(queryClient, state);
+          toast({ title: action.mood ? `Mood: ${action.mood.name}` : "Any mood" });
           break;
         }
       }

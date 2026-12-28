@@ -1,7 +1,6 @@
 # Plan: Wanted and the calendar, filtered to one muse
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 - **Wanted ignores the muse you came from.** A muse's page links to it ("Everyone you're missing →", and "Open Wanted" in Home's muse takeover), but `/wanted` takes no parameters. So you always land on every muse at once.

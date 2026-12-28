@@ -3,17 +3,20 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/lib/toast";
-import { dismissPick, fetchTastePicks, type TastePick } from "@/lib/tasteApi";
-import { MadeForTonight, spotlightMuse } from "./MadeForTonight";
+import { dismissPick, fetchMoods, fetchTastePicks, undoDismiss, type TastePick } from "@/lib/tasteApi";
+import { MadeForTonight, moodLine, spotlightMuse } from "./MadeForTonight";
 
 vi.mock("@/lib/tasteApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/tasteApi")>()),
   fetchTastePicks: vi.fn(),
+  fetchMoods: vi.fn(),
   dismissPick: vi.fn(),
   undoDismiss: vi.fn(),
 }));
+
+const ROUGH = { id: 3, name: "Rough", tags: [], maxMinutes: null };
 
 vi.mock("@/lib/performerApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/performerApi")>()),
@@ -32,6 +35,10 @@ vi.mock("@tanstack/react-router", () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+beforeEach(() => {
+  vi.mocked(fetchMoods).mockResolvedValue({ moods: [ROUGH], active: null, until: null });
 });
 
 const AVA = { id: 7, name: "Ava" };
@@ -85,7 +92,7 @@ describe("Made for tonight", () => {
     vi.mocked(fetchTastePicks)
       .mockResolvedValueOnce({ ready: true, items })
       .mockResolvedValue({ ready: true, items: items.filter((i) => i.id !== 1) });
-    vi.mocked(dismissPick).mockResolvedValue();
+    vi.mocked(dismissPick).mockResolvedValue({ moodId: null });
     const onOpen = renderRow(vi.fn(), [4]);
 
     expect(await screen.findByRole("heading", { name: "Ava" })).toBeInTheDocument();
@@ -116,5 +123,35 @@ describe("Made for tonight", () => {
     expect(await screen.findByRole("heading", { name: "Ava" })).toBeInTheDocument();
     expect(screen.getByText("Your weakness: Outdoor")).toBeInTheDocument();
     expect(screen.getByText("If Rooftop did it for you")).toBeInTheDocument();
+  });
+
+  it("follows tonight's mood, and says so when nothing fits it", async () => {
+    const mood = { id: ROUGH.id, name: ROUGH.name };
+    vi.mocked(fetchMoods).mockResolvedValue({ moods: [ROUGH], active: mood, until: "2026-12-29T06:00:00.000Z" });
+    vi.mocked(fetchTastePicks).mockResolvedValue({ ready: true, items: [], mood });
+    renderRow();
+    expect(await screen.findByText("Nothing in your library fits this mood yet.")).toBeInTheDocument();
+    expect(screen.getByText(moodLine(mood))).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Rough", pressed: true })).toBeInTheDocument();
+  });
+
+  it("shows even one pick in a mood, and takes a Not for me back in that mood", async () => {
+    const mood = { id: ROUGH.id, name: ROUGH.name };
+    vi.mocked(fetchTastePicks).mockResolvedValue({ ready: true, items: [pick(1, { kind: "tag", name: "Rough Sex" })], mood });
+    vi.mocked(dismissPick).mockResolvedValue({ moodId: ROUGH.id });
+    vi.mocked(undoDismiss).mockResolvedValue();
+    renderRow();
+    expect(await screen.findByText("Scene 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not for me: Scene 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(undoDismiss).toHaveBeenCalledWith(1, ROUGH.id));
+  });
+});
+
+describe("moodLine", () => {
+  it("speaks to the starters, and to a mood of your own", () => {
+    expect(moodLine(null)).toMatch(/No judgement/);
+    expect(moodLine({ id: 1, name: "Quickie" })).toBe("Short, sharp, and exactly enough.");
+    expect(moodLine({ id: 9, name: "Late" })).toBe("Late, and nothing else. Everything here agrees.");
   });
 });

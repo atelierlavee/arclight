@@ -3,6 +3,7 @@
 
 import { useEffect, useRef } from "react";
 import { pkey } from "./profileStorage";
+import { onDesktopSleep } from "./desktopBridge";
 import { FOCUS, applyToTab, readDisguise } from "./disguise";
 
 /**
@@ -85,9 +86,9 @@ function somethingPlaying(): boolean {
   return Array.from(document.querySelectorAll("video")).some((video) => !video.paused && !video.ended);
 }
 
-/** Stops every video on the page at once, before anything else happens. */
+/** Stops every video and sound on the page at once, before anything else happens. */
 export function pauseEverything(): void {
-  for (const video of Array.from(document.querySelectorAll("video"))) video.pause();
+  for (const media of Array.from(document.querySelectorAll<HTMLMediaElement>("video, audio"))) media.pause();
 }
 
 /**
@@ -160,6 +161,20 @@ export function useLockTriggers({
       window.removeEventListener(PREFS_EVENT, onPrefs);
     };
   }, [active]);
+
+  // The Mac app: the lid closing, the Mac going to sleep or its screen
+  // locking (desktop/src/main.ts). Nothing should still be playing when it
+  // wakes, so that always pauses, locked or not. It is also one more way of
+  // switching away, so it locks when "Lock when I switch away" is on, the
+  // same way the idle timer does.
+  useEffect(
+    () =>
+      onDesktopSleep(() => {
+        pauseEverything();
+        if (active && readAutoLockPrefs().lockWhenHidden) handlers.current.onIdle();
+      }),
+    [active],
+  );
 }
 
 // The disguise's own name and icon: a locked tab, or the decoy, says the

@@ -17,7 +17,10 @@ import { resetDatabase, signIn, testApp } from "../test/harness.js";
 import { attachFile, makeItem, makeLibrary, ownerProfileId } from "../test/fixtures.js";
 import {
   cutChapters,
+  EVEN_TARGET_DB,
+  evenGainDb,
   HEAT_BUCKETS,
+  levelOf,
   LoudnessMeter,
   predictHeat,
   runReadingPass,
@@ -92,6 +95,41 @@ describe("loudness", () => {
     const meter = new LoudnessMeter(10, 100);
     meter.push(Buffer.alloc(2000));
     expect(meter.result()).toBeNull();
+  });
+});
+
+describe("even volume", () => {
+  const flat = (db: number) => new Array(HEAT_BUCKETS).fill(db);
+
+  it("takes a steady video's level as its loudness", () => {
+    expect(levelOf(flat(-26))).toBeCloseTo(-26, 1);
+    expect(evenGainDb(flat(-26))).toBeCloseTo(EVEN_TARGET_DB + 26, 1);
+  });
+
+  it("ignores silence and the quiet stretches", () => {
+    // A third silent, a little whispering, the rest at -18: the level is the loud part's.
+    const curve = [...new Array(15).fill(-90), ...new Array(5).fill(-50), ...new Array(30).fill(-18)];
+    expect(levelOf(curve)).toBeGreaterThan(-20);
+    expect(levelOf(curve)).toBeLessThan(-17);
+  });
+
+  it("averages as power, so the loud stretches count for more", () => {
+    const curve = [...new Array(25).fill(-30), ...new Array(25).fill(-10)];
+    // The plain mean of the loudest 70% would be about -18.6 dB.
+    expect(levelOf(curve)).toBeGreaterThan(-15);
+  });
+
+  it("keeps the gain within 12 dB either way", () => {
+    expect(evenGainDb(flat(-60))).toBe(12);
+    expect(evenGainDb(flat(-1))).toBe(-12);
+  });
+
+  it("gives no gain for an unread or silent video", () => {
+    expect(levelOf(null)).toBeNull();
+    expect(evenGainDb(null)).toBeNull();
+    expect(evenGainDb(undefined)).toBeNull();
+    expect(evenGainDb([])).toBeNull();
+    expect(evenGainDb(flat(-90))).toBeNull();
   });
 });
 
@@ -226,8 +264,18 @@ describe("reading the library", () => {
     expect(reading.loudness![40] - reading.loudness![10]).toBeGreaterThan(20);
     expect((await runReadingPass()).sounds).toBe(0);
 
+    // Even volume: the detail carries the gain worked out from the curve.
+    const detail = (await get(`/api/media-items/${id}`)).json();
+    expect(detail.gainDb).toBe(evenGainDb(reading.loudness));
+    expect(typeof detail.gainDb).toBe("number");
+
     const heat = (await get(`/api/media-items/${id}/heatmap`)).json();
     expect(heat.predicted[40]).toBeGreaterThan(heat.predicted[10]);
+  });
+
+  it("leaves a video whose sound isn't read without a gain", async () => {
+    const id = await makeItem(libraryId, { title: "Unread", durationSeconds: 60 });
+    expect((await get(`/api/media-items/${id}`)).json().gainDb).toBeNull();
   });
 
   it("learns hot pictures from this profile's fire marks", async () => {

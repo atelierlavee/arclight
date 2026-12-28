@@ -116,11 +116,34 @@ export function adjacentPositionStart(
   return starts.filter((start) => start <= current - RESTART_WITHIN).at(-1);
 }
 
+/**
+ * Where the action starts, for Skip to the action: set by hand, from
+ * ThePornDB's chapters, from the picture, or from the first read position.
+ */
+export type ActionPoint = { start: number; source: "manual" | "tpdb" | "picture" | "position" };
+
+/** A video's chapters and where its action starts, as the player keeps them. */
+export type MarkerData = { markers: Marker[]; action: ActionPoint | null };
+
+/** Sets where the action starts by hand (the owner's), or clears it with null so the guess comes back. */
+export async function setActionStart(itemId: number, seconds: number | null): Promise<ActionPoint | null> {
+  const res = await fetch(`/api/media-items/${itemId}/action-start`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ seconds }),
+  });
+  return (await json<{ action: ActionPoint | null }>(res)).action;
+}
+
 export function useMarkers(itemId: number, enabled = true) {
   return useQuery({
     queryKey: qk.markers(itemId),
-    queryFn: async () =>
-      (await json<{ markers: Marker[] }>(await fetch(`/api/media-items/${itemId}/markers`))).markers,
+    queryFn: async (): Promise<MarkerData> => {
+      const data = await json<{ markers: Marker[]; action?: ActionPoint | null }>(
+        await fetch(`/api/media-items/${itemId}/markers`),
+      );
+      return { markers: data.markers, action: data.action ?? null };
+    },
     enabled,
     // Looked up on ThePornDB the first time a video is opened, then stored;
     // nothing new turns up while it plays.

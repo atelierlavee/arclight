@@ -161,6 +161,8 @@ export const qk = {
     all: ["taste"] as const,
     picks: ["taste", "picks"] as const,
     learned: ["taste", "learned"] as const,
+    /** The profile's moods and tonight's (lib/tasteApi.ts); under `all`, so choosing one refreshes the picks too. */
+    moods: ["taste", "moods"] as const,
   },
   relatedItems: {
     all: ["related-items"] as const,
@@ -297,7 +299,8 @@ export const qk = {
     all: ["stashdb-wanted"] as const,
     library: ["stashdb-wanted", "library"] as const,
     performers: ["stashdb-wanted", "performer"] as const,
-    performer: (id: Id) => ["stashdb-wanted", "performer", id] as const,
+    /** One performer's: every studio's ("all") unless asked for only the studios you collect. */
+    performer: (id: Id, studios: "all" | "collected" = "all") => ["stashdb-wanted", "performer", id, studios] as const,
     summary: ["stashdb-wanted", "summary"] as const,
     suggestions: ["stashdb-wanted", "suggestions"] as const,
   },

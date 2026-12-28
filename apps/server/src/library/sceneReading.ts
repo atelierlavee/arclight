@@ -11,6 +11,7 @@ import { busyReason } from "../ai/busy.js";
 import { IMAGE_MODEL, visualSearchEnabled } from "../ai/clip.js";
 import { imageQueueRunning } from "../ai/imageQueue.js";
 import { positionReader } from "./positionChapters.js";
+import { learnActionCentres, readAction } from "./actionStart.js";
 
 /**
  * Scene reading: chapters and a guess at the hot stretches for every video,
@@ -58,18 +59,19 @@ export type Frame = { at: number; v: number[] };
 export type ReadChapter = { start: number; end: number; label: string | null };
 type Piece = { start: number; end: number; first: number; last: number; sum: number[] };
 
-const dot = (a: number[], b: number[]) => {
+/** Shared with library/actionStart.ts, which reads the same stored vectors. */
+export const dot = (a: number[], b: number[]) => {
   let s = 0;
   for (let i = 0; i < a.length; i++) s += a[i] * b[i];
   return s;
 };
 
-function unit(v: number[]): number[] {
+export function unit(v: number[]): number[] {
   const n = Math.sqrt(dot(v, v));
   return n > 0 ? v.map((x) => x / n) : v;
 }
 
-function parseVector(text: string): number[] {
+export function parseVector(text: string): number[] {
   return text.slice(1, -1).split(",").map(Number);
 }
 
@@ -186,6 +188,38 @@ export class LoudnessMeter {
   }
 }
 
+/** Even volume brings every video to about this level, in dBFS. */
+export const EVEN_TARGET_DB = -20;
+/** Past this either way a video is left louder or quieter than the rest: a near-silent file boosted 30 dB would only be hiss. */
+const EVEN_MAX_GAIN_DB = 12;
+/** The share of the loudest fiftieths a video's level is taken from. */
+const LEVEL_SHARE = 0.7;
+
+/**
+ * A video's level in dBFS from its loudness curve: the energy mean of its
+ * loudest 70% of fiftieths. Quiet intros, fades and silence would otherwise
+ * drag the level down, and the gain up, for the part you actually hear.
+ * Null when there's no curve or nothing in it but silence.
+ */
+export function levelOf(loudness: number[] | null | undefined): number | null {
+  if (!loudness || loudness.length === 0) return null;
+  const heard = loudness.filter((db) => Number.isFinite(db) && db > SILENCE_DB).sort((a, b) => b - a);
+  if (heard.length === 0) return null;
+  const loudest = heard.slice(0, Math.max(1, Math.ceil(loudness.length * LEVEL_SHARE)));
+  // Averaged as power, not as decibels: a loud stretch and a quiet one sound
+  // nearer the loud one, and the plain mean of dB values says otherwise.
+  const power = loudest.reduce((sum, db) => sum + 10 ** (db / 10), 0) / loudest.length;
+  return Math.round(10 * Math.log10(power) * 10) / 10;
+}
+
+/** The gain, in dB, that brings a video to the even-volume target; null when its sound hasn't been read. */
+export function evenGainDb(loudness: number[] | null | undefined): number | null {
+  const level = levelOf(loudness);
+  if (level === null) return null;
+  const gain = Math.min(EVEN_MAX_GAIN_DB, Math.max(-EVEN_MAX_GAIN_DB, EVEN_TARGET_DB - level));
+  return Math.round(gain * 10) / 10;
+}
+
 /** A list of numbers spread over 0–1 between two percentiles; null when it barely moves. */
 function spread(values: number[], low: number, high: number, least: number): number[] | null {
   const sorted = [...values].sort((a, b) => a - b);
@@ -283,13 +317,18 @@ type Candidate = {
   readKey: string | null;
   positionsKey: string | null;
   loudnessDone: boolean | null;
+  /** The action guess's key as stored, and as it would be now (null when there's nothing to read it with). */
+  actionKey: string | null;
+  actionWanted: string | null;
+  chapters: ReadChapter[] | null;
 };
 
 /**
  * Videos with new frames to read chapters from, chapters named by an older
- * position check (`positionsKey`), or sound not yet read.
+ * position check (`positionsKey`), an action guess made from other centres
+ * or other ThePornDB chapters (`actionKey`), or sound not yet read.
  */
-async function candidates(positionsKey: string | null): Promise<Candidate[]> {
+async function candidates(positionsKey: string | null, actionKey: string | null): Promise<Candidate[]> {
   const { rows } = await db.execute<{
     id: number;
     duration: number | null;
@@ -298,10 +337,17 @@ async function candidates(positionsKey: string | null): Promise<Candidate[]> {
     read_key: string | null;
     positions_key: string | null;
     loudness_done: boolean | null;
+    action_key: string | null;
+    action_wanted: string | null;
+    chapters: ReadChapter[] | null;
   }>(sql`
     select mi.id, mi.duration_seconds as duration,
       (select mf.path from media_files mf where mf.media_item_id = mi.id order by mf.id limit 1) as path,
-      fk.key as frames_key, r.frames_key as read_key, r.positions_key, r.loudness_done
+      fk.key as frames_key, r.frames_key as read_key, r.positions_key, r.loudness_done,
+      r.action_key, r.chapters,
+      -- This video's own ThePornDB chapters are part of the key: a re-sync
+      -- replaces them with new rows, so their count and newest id change.
+      ${actionKey}::text || '|' || coalesce(mk.key, '-') as action_wanted
     from media_items mi
     join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
     left join video_readings r on r.media_item_id = mi.id
@@ -309,10 +355,15 @@ async function candidates(positionsKey: string | null): Promise<Candidate[]> {
       select media_item_id, ${IMAGE_MODEL} || ':' || count(*) || ':' || max(id) as key
       from video_frame_embeddings where model = ${IMAGE_MODEL} group by 1
     ) fk on fk.media_item_id = mi.id
+    left join (
+      select media_item_id, count(*) || ':' || max(id) as key from media_item_markers group by 1
+    ) mk on mk.media_item_id = mi.id
     where mi.in_scope and mi.missing_since is null
       and (
         (fk.key is not null and (fk.key is distinct from r.frames_key
-          or (${positionsKey}::text is not null and r.positions_key is distinct from ${positionsKey}::text)))
+          or (${positionsKey}::text is not null and r.positions_key is distinct from ${positionsKey}::text)
+          or (${actionKey}::text is not null
+            and r.action_key is distinct from ${actionKey}::text || '|' || coalesce(mk.key, '-'))))
         or r.loudness_done is not true
       )
     order by mi.id`);
@@ -324,7 +375,17 @@ async function candidates(positionsKey: string | null): Promise<Candidate[]> {
     readKey: r.read_key,
     positionsKey: r.positions_key,
     loudnessDone: r.loudness_done,
+    actionKey: r.action_key,
+    actionWanted: r.action_wanted,
+    chapters: r.chapters,
   }));
+}
+
+/** A video's own ThePornDB chapters, for the action guess. */
+async function markersOf(mediaItemId: number): Promise<{ title: string; start: number }[]> {
+  const { rows } = await db.execute<{ title: string; start: number }>(sql`
+    select title, start_seconds as start from media_item_markers where media_item_id = ${mediaItemId} order by start_seconds`);
+  return rows.map((r) => ({ title: r.title, start: Number(r.start) }));
 }
 
 async function save(mediaItemId: number, values: Partial<typeof videoReadings.$inferInsert>): Promise<void> {
@@ -334,9 +395,14 @@ async function save(mediaItemId: number, values: Partial<typeof videoReadings.$i
     .onConflictDoUpdate({ target: videoReadings.mediaItemId, set: { ...values, readAt: new Date() } });
 }
 
-export type ReadingOutcome = { chapters: number; sounds: number; stoppedBecause: string | null };
+export type ReadingOutcome = { chapters: number; actions: number; sounds: number; stoppedBecause: string | null };
 
 let running: Promise<ReadingOutcome> | null = null;
+
+/** Whether a pass is working now (logo detection waits for it). */
+export function readingPassRunning(): boolean {
+  return running !== null;
+}
 
 /** One pass over whatever needs reading. Exported for tests. */
 export function runReadingPass(): Promise<ReadingOutcome> {
@@ -347,24 +413,35 @@ export function runReadingPass(): Promise<ReadingOutcome> {
 }
 
 async function readAll(): Promise<ReadingOutcome> {
-  const outcome: ReadingOutcome = { chapters: 0, sounds: 0, stoppedBecause: null };
+  const outcome: ReadingOutcome = { chapters: 0, actions: 0, sounds: 0, stoppedBecause: null };
   // One background job at a time on a small machine.
   if (imageQueueRunning()) return { ...outcome, stoppedBecause: "the visual index is working" };
   const first = await busyReason();
   if (first) return { ...outcome, stoppedBecause: first };
   // The position check runs here when it's due; it only reads stored data.
   const positions = visualSearchEnabled() ? await positionReader() : null;
-  const todo = await candidates(positions?.key ?? null);
+  // So is the action guess, learned the same way from the same examples.
+  const action = positions ? await learnActionCentres() : null;
+  const todo = await candidates(positions?.key ?? null, action?.key ?? null);
 
-  // Chapters first: arithmetic on stored vectors, quick for the whole library.
-  const withFrames = todo.filter(
-    (c) => c.framesKey && (c.framesKey !== c.readKey || c.positionsKey !== positions?.key) && c.duration,
-  );
-  if (withFrames.length > 0 && positions) {
+  // Chapters and the action guess first: arithmetic on stored vectors,
+  // quick for the whole library.
+  const chaptersDue = (c: Candidate) => c.framesKey !== c.readKey || c.positionsKey !== positions?.key;
+  const withFrames = todo.filter((c) => c.framesKey && c.duration && (chaptersDue(c) || c.actionKey !== c.actionWanted));
+  if (withFrames.length > 0 && positions && action) {
     for (const c of withFrames) {
-      const chapters = positions.read(await framesOf(c.id), c.duration!, c.id, cutChapters);
-      await save(c.id, { chapters, framesKey: c.framesKey, positionsKey: positions.key });
-      outcome.chapters++;
+      const frames = await framesOf(c.id);
+      const rechapter = chaptersDue(c);
+      const chapters = rechapter ? positions.read(frames, c.duration!, c.id, cutChapters) : (c.chapters ?? []);
+      const found = readAction({ markers: await markersOf(c.id), frames, chapters, duration: c.duration!, centres: action.centres });
+      await save(c.id, {
+        ...(rechapter ? { chapters, framesKey: c.framesKey, positionsKey: positions.key } : {}),
+        actionStart: found?.start ?? null,
+        actionSource: found?.source ?? null,
+        actionKey: c.actionWanted,
+      });
+      if (rechapter) outcome.chapters++;
+      outcome.actions++;
     }
   }
 

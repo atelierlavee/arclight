@@ -26,6 +26,7 @@ export function PlayerMedia({
   onVideoClick,
   onVideoDoubleClick,
   pictureFilter,
+  cropStyle,
 }: {
   item: MediaItemDetail | undefined;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -48,6 +49,12 @@ export function PlayerMedia({
   onVideoDoubleClick?: () => void;
   /** The video's own picture as a CSS filter; only applied to real playback. */
   pictureFilter?: string;
+  /**
+   * Hide logo: where the video sits with its watermark strip cropped off
+   * (lib/logoCrop.ts). Only applied to real playback, so posters and
+   * preview clips are left whole.
+   */
+  cropStyle?: React.CSSProperties;
 }) {
   const [transcodeError, setTranscodeError] = useState<string | null>(null);
   const transcodeRequired =
@@ -228,6 +235,7 @@ export function PlayerMedia({
           onDoubleClick={mode === "playing" && !mini ? onVideoDoubleClick : undefined}
           controlsList={mini ? "nofullscreen" : undefined}
           style={{
+            ...(mode === "playing" ? cropStyle : undefined),
             // Nothing will ever seek when there is no clip loaded, so
             // the still has to be shown outright or the fade-in would
             // leave the frame blank.

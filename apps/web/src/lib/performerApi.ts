@@ -95,6 +95,8 @@ export type PerformerDetail = PerformerSummary & PerformerFacts & {
   stashdbId?: string | null;
   /** When the current profile followed them, or null. */
   followedAt: string | null;
+  /** The current profile's private note on them, or null. */
+  note: string | null;
   studios: StudioGroup[];
   years: YearGroup[];
   watch: { watched: number; inProgress: number; unwatched: number };
@@ -471,6 +473,16 @@ export async function setPerformerFollowed(id: number, follow: boolean): Promise
     body: JSON.stringify({ follow }),
   });
   if (!res.ok) throw new Error(`Failed to update following: ${res.status}`);
+}
+
+/** Sets the current profile's private note on a performer; null clears it. */
+export async function savePerformerNote(id: number, note: string | null): Promise<void> {
+  const res = await fetch(`/api/performers/${id}/note`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+  });
+  if (!res.ok) throw new Error(`Failed to save the note: ${res.status}`);
 }
 
 export async function setPerformerArchived(id: number, archived: boolean): Promise<void> {

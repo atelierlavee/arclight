@@ -271,6 +271,8 @@ export async function createBackup(
         // the frames, the sound and ThePornDB's chapters.
         "--exclude-table-data=video_readings",
         "--exclude-table-data=position_checks",
+        // Logo detection: found again from the videos themselves.
+        "--exclude-table-data=video_logos",
         "--file",
         path.join(workDir, "db.sql"),
       ],

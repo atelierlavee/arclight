@@ -30,7 +30,7 @@ export function usePlayerData({
 }) {
   const { toast } = useToast();
   const isVideo = item?.itemType === "video";
-  const { data: markerData } = useMarkers(viewingId, isVideo && !mini);
+  const { data: markerData, isFetched: markersFetched } = useMarkers(viewingId, isVideo && !mini);
   // Fetched before playback too: the list under the video shows them.
   const { data: fireMarks = [] } = useFireMarks(viewingId, isVideo);
   const fireMutations = useFireMarkMutations(viewingId);
@@ -81,7 +81,11 @@ export function usePlayerData({
   return {
     fireMarks,
     addFireMark,
-    markers: markerData ?? [],
+    markers: markerData?.markers ?? [],
+    /** Where the action starts, for Skip to the action; null when unknown. */
+    action: markerData?.action ?? null,
+    /** Whether `action` is the answer, rather than not asked for yet. */
+    actionKnown: markersFetched,
     scrubSprite,
     heatmapBuckets: heatmapData?.buckets,
     predictedHeat: heatmapData?.predicted ?? undefined,

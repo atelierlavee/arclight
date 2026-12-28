@@ -53,6 +53,7 @@ import {
   itemNoteMatches,
   itemRating,
   itemWatchLaterFilter,
+  performerNoteMatches,
 } from "../library/profileState.js";
 export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
   app.get<{
@@ -526,8 +527,14 @@ export async function mediaItemRoutes(app: FastifyInstance): Promise<void> {
         )
       )
       // Archived performers stay findable through their videos, just not
-      // suggested by name.
-      .where(and(ilike(performers.name, pattern), isNull(performers.archivedAt)))
+      // suggested by name. A word from this profile's own note on her finds
+      // her too; another profile's note never does.
+      .where(
+        and(
+          or(ilike(performers.name, pattern), performerNoteMatches(profile, performers.id, pattern)),
+          isNull(performers.archivedAt)
+        )
+      )
       .groupBy(
         performers.id,
         performers.name,

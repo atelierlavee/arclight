@@ -13,6 +13,7 @@ import {
   mediaItems,
   playbackStates,
   studios,
+  videoReadings,
 } from "../db/schema.js";
 import { decoyGate, itemReachable, visibleItems } from "../library/visibility.js";
 import {
@@ -32,6 +33,8 @@ import { itemNote } from "../library/profileState.js";
 import { aiEnabled, EMBED_MODEL } from "../ai/ollama.js";
 import { vectorsReady } from "../ai/vectorStore.js";
 import { tasteFor } from "../library/taste.js";
+import { evenGainDb } from "../library/sceneReading.js";
+import { logoCropFor } from "../library/logoDetect.js";
 export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/media-items/:id", async (request, reply) => {
     const profile = profileId(request);
@@ -66,8 +69,45 @@ export async function mediaItemDetailRoutes(app: FastifyInstance): Promise<void>
       if (updated) item.extraMetadata = updated;
     }
     const related = await fetchRelated([id]);
-    return withPlayback(item, related);
+    // Even volume (library/sceneReading.ts): the gain that brings this video
+    // to the same loudness as the rest, from the sound scene reading already
+    // read. Null until it has been, and the video then plays as it is.
+    let gainDb: number | null = null;
+    if (item.itemType === "video") {
+      const [reading] = await db
+        .select({ loudness: videoReadings.loudness })
+        .from(videoReadings)
+        .where(eq(videoReadings.mediaItemId, id));
+      gainDb = evenGainDb(reading?.loudness);
+    }
+    // Hide logo (library/logoDetect.ts): the strip that holds the studio's
+    // watermark, and whether it is cropped off. Null when none was found.
+    const logoCrop = item.itemType === "video" ? await logoCropFor(id) : null;
+    return { ...withPlayback(item, related), gainDb, logoCrop };
   });
+
+  /**
+   * Hide logo for one video: true or false is this video's own choice,
+   * null follows its studio again. Shared by every profile, like the
+   * details, so it is the owner's (auth/ownerRoutes.ts).
+   */
+  app.put<{ Params: { id: string }; Body: { hide?: unknown } | undefined }>(
+    "/api/media-items/:id/hide-logo",
+    async (request, reply) => {
+      const id = Number(request.params.id);
+      if (!Number.isInteger(id) || !(await itemReachable(request, id))) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const hide = request.body?.hide;
+      if (hide !== true && hide !== false && hide !== null) {
+        reply.code(400);
+        return { error: "hide must be true, false or null" };
+      }
+      await db.update(mediaItems).set({ hideLogo: hide }).where(eq(mediaItems.id, id));
+      return { logoCrop: await logoCropFor(id) };
+    },
+  );
 
   /**
    * The still images that live in the same folder as this item's file.

@@ -50,6 +50,7 @@ export function PlayerControls({
   showPicture,
   onTogglePicture,
   onChangePicture,
+  hideLogo,
   onFire,
   oCount,
   onCountO,
@@ -86,6 +87,8 @@ export function PlayerControls({
   showPicture?: boolean;
   onTogglePicture?: () => void;
   onChangePicture?: (change: Partial<Picture>) => void;
+  /** The Picture panel's Hide logo switch, when this video has a watermark to crop. */
+  hideLogo?: { on: boolean; onChange: (on: boolean) => void };
   /** The fire button; the control is left out when not given. */
   onFire?: () => void;
   /** The current profile's count for this item. */
@@ -204,6 +207,7 @@ export function PlayerControls({
           open={!!showPicture}
           onToggle={onTogglePicture}
           onChange={onChangePicture}
+          hideLogo={hideLogo}
         />
       )}
 

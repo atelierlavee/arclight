@@ -183,6 +183,11 @@ const SECTIONS: Section[] = [
             ["Chapters", "Scene chapters appear as a row of frames that follows playback. [ and ] jump to the previous or next one. They come from ThePornDB, or, where it has none, are read from the picture itself: each part is named after the position it shows (Missionary, Cowgirl, Doggystyle…), learned from your videos that do have ThePornDB chapters, or numbered when it isn't sure. A position is only named once it's right often enough; Settings › Library shows which ones it knows."],
             ["Likely best part", <>Before you've replayed anything, the seek bar shows a dashed guess at where a video heats up, from how much it looks like the moments you've marked hot and how loud it gets. <Kbd>H</Kbd> or <strong>Likely best part</strong> jumps there. Once you've replayed parts, your real curve takes over. Videos are read in the background while nothing is playing.</>],
             ["Picture", "The sun button over the video fixes a scene that looks dark or flat: one tap for Brighter, Punchy or Vivid, or fine-tune brightness, contrast and colour. Each video keeps its own, the file is never changed, and Original puts it back. Double-click a slider to reset just that one."],
+            ["Hide logo", "When a studio stamps its watermark in a corner, the Picture panel offers Hide logo: the strip holding it is cropped off while you watch. Nothing is blurred, stretched or zoomed; the picture just gets a little shorter. A studio's page has Hide its watermark to do it for all its videos, and a video's own switch still wins. Logos are found in the background, and casting is never cropped."],
+            ["Skip to the action", "Before anything happens, a Skip to the action pill beside Best part jumps past the talking to first contact, and a small tick marks the spot on the seek bar. The point comes from ThePornDB chapters, the picture or read positions, or set it yourself from More › Action starts here. Turn on Start at the action in Settings › Look › Playback to begin there every time; resuming and chapter jumps still win."],
+            ["Pause screen", "Leave a video paused for a few seconds and it dims to show what you're watching: title, studio, date, time left, muses, the current chapter and the description. Move the mouse and it's gone. Never shown in discreet mode; turn it off in Settings › Look › Playback."],
+            ["End card", "When a video finishes, rate it and add an o right there, with Up next when something is queued."],
+            ["Even volume", "Every video plays at about the same loudness, so a quiet scene isn't followed by one that blasts. On by default in Settings › Look › Playback; the file is never changed."],
             ["X-Ray", "Shows who's in the scene, with a link to each muse."],
             ["Contact sheet", "The whole video laid out as a grid of frames; click one to play from there."],
             ["Queue", "Line up what plays next from any tile's menu, or start Play From Here on any grid to carry on through it."],
@@ -220,7 +225,7 @@ const SECTIONS: Section[] = [
             ["Collections", "Your own sets. Hand-pick what goes in, or set rules (a tag, a muse, a rating) and let them keep themselves up to date as the library grows."],
             ["Series", <>Related scenes, in order, with covers. See <To to="/series">Series</To>.</>],
             ["Photos", <>Photo sets that came with your videos, with a slideshow and zoom, and the stills you've hearted. See <To to="/albums">Photos</To> in Library.</>],
-            ["Notes", "Private notes on videos and muses."],
+            ["Notes", "Private notes on videos, and on a muse's page under About. Only your profile sees them, and ⌘K search finds a muse by what you wrote about her."],
             ["Missing videos", <>Files the library can no longer find on disk are listed on <To to="/missing">Missing</To>. Everything you added to them is kept, ready for when the file comes back.</>],
           ]}
         />
@@ -242,10 +247,11 @@ const SECTIONS: Section[] = [
             ["Muses", <>Profiles, photos, a career timeline and everyone they've worked with. Find them on <To to="/performers">Muses</To>.</>],
             ["Following", <>Follow muses and studios from their pages. <strong>Manage</strong> on <To to="/feed">Feed</To> lists them and suggests more from what you watch.</>],
             ["Feed", <>New videos from who you follow, as one stream to scroll. See <To to="/feed">Feed</To>.</>],
-            ["Wanted", <>Scenes on StashDB from muses you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. See <To to="/wanted">Wanted</To>, a tab of Feed.</>],
-            ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
+            ["Wanted", <>Scenes on StashDB from muses you follow, at studios you already collect, that you don't have yet. Whether you have one is judged by its synced match, its release date or its title. <strong>For: Everyone →</strong> narrows it to one muse, with every studio or just the ones you collect, and a muse's page opens it already narrowed to her. See <To to="/wanted">Wanted</To>, a tab of Feed.</>],
+            ["Releases", <>A calendar of releases from who you follow, the last six months up to today, with the ones you already have greyed out. <strong>From</strong> narrows it to one muse or studio. It's the <strong>Released</strong> tab of <To to="/feed">Feed</To>.</>],
             ["Home", "What you were in the middle of, picks made for tonight, new arrivals, your categories, your moods and the muse of the week, together on one page."],
             ["Made for tonight", "Picks from what you keep going back to: your ratings, o's, fire marks and what you finish and rewatch, each with the reason it was chosen. The ✕ on one says Not for me and teaches it. It also drives For you in Surprise me and Channels, and nudges More like this. See what it has learned, or start it over, in Settings › Your taste."],
+            ["Moods", "Set tonight's mood above Made for tonight, or in Surprise me: Slow & sensual, Rough, Solo, Girls only, Group or Quickie, or moods of your own. It lasts until 6 am on every device, and your picks, Surprise me and Channels' For you follow it. Each mood learns from what you watch while it's on, and Not for me in a mood only means not for that mood. Edit moods to rename, reorder or delete them, choose their tags and set a length limit. Ask can set one too: \"I'm in the mood for something slow\"."],
             ["Map", <>Every scene on one map, the ones most alike side by side, gathered into named regions. Drag to move, scroll or pinch to zoom; close in and the dots become posters. Hover for a preview, click to open. The lens shows it by region, by your taste, or by what you've left unexplored, and the search box flies to a title or lights up every scene with a muse, tag or studio. The ring marks the last thing you played. The owner can rename a region from the Regions list. It redraws itself in the background as the library grows. See <To to="/map">Map</To>.</>],
             ["Channels", <>Your library as live TV: favourites, top rated, unwatched, each category and who you follow, each its own channel, always part-way through something. Arrow keys change channel, G opens a guide of the next couple of hours and S sets a sleep timer. Any muse, studio or tag can be watched as a channel too, with the TV button on its page. Nothing watched there goes into your history. The Wall switch at the top swaps the set for a grid of silent previews that keep changing; tap one to play it. See <To to="/channels">Channels</To>.</>],
             ["Moments", <>Your library as a feed of short stretches, one at a time, full screen: your best bits, chapters, the middle of videos you've never opened and the later parts of ones you gave up on early. Swipe, scroll or press ↓ for the next; Enter watches the whole video from there. What you stay on and what you swipe past re-orders what comes next, for as long as the feed is open; nothing is saved and nothing goes into your history. It's the <strong>Moments</strong> switch at the top of <To to="/channels">Channels</To>.</>],
@@ -293,6 +299,8 @@ const SECTIONS: Section[] = [
             ["Discreet mode", <><Kbd>{DISCREET_SHORTCUT}</Kbd> blurs every image and preview instantly. Turning it off again can ask for your password.</>],
             ["Private viewing", "Watch without anything being recorded: no history, no stats, no saved position."],
             ["Disguise", "The browser tab, its icon and the sign-in screen always look like Focus, an ordinary focus timer. The decoy password and the panic key open a working timer."],
+            ["Headphones guard", "If headphones or AirPods disconnect while something is playing, everything pauses and mutes before it reaches the speakers. Switch it off in Settings › Look › Playback."],
+            ["Mac app", "On the Mac app the window is blank in screen sharing, screenshots and recordings, though not to a camera pointed at the screen (Hide from Screen Sharing in the menu bar icon), closing the lid or locking the screen pauses playback and locks too if Lock when I switch away is on, and thumbnails are kept out of Spotlight."],
             ["Decoy", "An optional second password signs in to a working cover app, such as notes or a calculator, instead of your library."],
           ]}
         />
@@ -313,7 +321,7 @@ const SECTIONS: Section[] = [
         <Points
           items={[
             ["Personal", "Your name, how you sign in, what keeps discreet mode locked, and the other profiles on this server."],
-            ["Look", "Accent colour, interface size, how much animates, and per-page layout."],
+            ["Look", "Accent colour, interface size, how much animates, per-page layout, and Playback: even volume, the pause screen, the headphones guard and starting at the action."],
             ["Home", "What the Home page opens on."],
             ["Library", "The folders it scans, scanning, and what's missing or duplicated."],
             ["Network", "Turn on local network access to use Arc Light from a phone or TV on your wifi. It shows the address to open and a QR code to scan."],

@@ -29,9 +29,17 @@ export type LibraryWanted = {
   complete: { performer: { id: number; name: string }; owned: number }[];
 };
 
-export async function fetchPerformerWanted(performerId: number): Promise<PerformerWanted> {
-  // Every studio's scenes: on their own page, all of what they've made.
-  const res = await fetch(`/api/performers/${performerId}/missing-scenes?studios=all`);
+/**
+ * One performer's missing scenes. `allStudios` asks for every studio's, as
+ * their own page shows; without it, only the studios you collect, as Wanted
+ * shows. Left out, it is every studio, so callers from before the option keep
+ * what they had.
+ */
+export async function fetchPerformerWanted(
+  performerId: number,
+  { allStudios }: { allStudios: boolean } = { allStudios: true },
+): Promise<PerformerWanted> {
+  const res = await fetch(`/api/performers/${performerId}/missing-scenes${allStudios ? "?studios=all" : ""}`);
   if (!res.ok) throw new Error(`Could not load scenes you don't have: ${res.status}`);
   return res.json();
 }

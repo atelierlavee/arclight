@@ -14,6 +14,8 @@
  * here would take the whole modal down.
  */
 
+import { useSyncExternalStore } from "react";
+
 const VOLUME_KEY = "player-volume";
 const RATE_KEY = "player-rate";
 const SKIP_KEY = "player-skip-seconds";
@@ -147,4 +149,53 @@ export function writePicture(videoId: number, picture: Picture): void {
 export function pictureFilter(picture: Picture): string | undefined {
   if (isDefaultPicture(picture)) return undefined;
   return `brightness(${picture.brightness}%) contrast(${picture.contrast}%) saturate(${picture.saturation}%)`;
+}
+
+/**
+ * The on/off switches in Settings › Look › Playback. Most are on until
+ * turned off; those in OFF_BY_DEFAULT wait to be turned on. Either way the
+ * choice is stored as "on" or "off".
+ */
+export type PlaybackSwitch = "evenVolume" | "pauseDetails" | "headphonesGuard" | "startAtAction";
+
+const SWITCH_KEYS: Record<PlaybackSwitch, string> = {
+  evenVolume: "player-even-volume",
+  pauseDetails: "player-pause-details",
+  headphonesGuard: "player-headphones-guard",
+  startAtAction: "player-start-at-action",
+};
+
+/**
+ * Starting at the action skips part of every video, so it's something you
+ * ask for rather than something you find already happening.
+ */
+const OFF_BY_DEFAULT: ReadonlySet<PlaybackSwitch> = new Set(["startAtAction"]);
+
+const switchListeners = new Set<() => void>();
+
+export function readPlaybackSwitch(name: PlaybackSwitch): boolean {
+  const stored = read(SWITCH_KEYS[name]);
+  return OFF_BY_DEFAULT.has(name) ? stored === "on" : stored !== "off";
+}
+
+export function writePlaybackSwitch(name: PlaybackSwitch, on: boolean): void {
+  write(SWITCH_KEYS[name], on ? "on" : "off");
+  // The player and the settings page can both be on screen (the mini player
+  // over Settings), so a change is told to whoever is reading it.
+  switchListeners.forEach((listener) => listener());
+}
+
+function subscribeSwitches(listener: () => void): () => void {
+  switchListeners.add(listener);
+  // Another tab changing it arrives as a storage event.
+  window.addEventListener("storage", listener);
+  return () => {
+    switchListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+/** A playback switch's value, kept current as it changes. */
+export function usePlaybackSwitch(name: PlaybackSwitch): boolean {
+  return useSyncExternalStore(subscribeSwitches, () => readPlaybackSwitch(name));
 }

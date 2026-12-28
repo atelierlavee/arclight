@@ -317,10 +317,21 @@ const missingRoute = createRoute({
   component: MissingPage,
 });
 
-// StashDB scenes of your performers that you don't have.
+// StashDB scenes of your performers that you don't have. performerId
+// narrows it to one muse (named as on the feed, since Browse's performer is a
+// name and search params share one type across routes); allStudios then
+// lists every studio's scenes of hers, not only the studios you collect
+// (not "studios", which the muse network uses for something else).
 const wantedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/wanted",
+  validateSearch: (search: Record<string, unknown>): { performerId?: number; allStudios?: true } => {
+    const n = Number(search.performerId);
+    return {
+      performerId: Number.isInteger(n) && n > 0 ? n : undefined,
+      allStudios: search.allStudios === true || search.allStudios === "true" ? true : undefined,
+    };
+  },
   component: WantedPage,
 });
 

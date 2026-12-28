@@ -41,6 +41,12 @@ export type Settings = {
    * and Ask in ⌘K. Off by default; nothing leaves the Mac either way.
    */
   localAi: boolean;
+  /**
+   * Blank the app's windows in screen sharing, screenshots and screen
+   * recordings. Only software capture: a camera pointed at the screen still
+   * sees them.
+   */
+  hideFromCapture: boolean;
   /** Where Ollama listens, if not its default. */
   ollamaUrl?: string;
   /** The chat model for Ask, if not the server's default (a 4B model sized for 8 GB). */
@@ -69,6 +75,7 @@ export function loadSettings(): Settings {
     notifyNewDrops: false,
     searchShortcut: DEFAULT_SEARCH_SHORTCUT,
     localAi: false,
+    hideFromCapture: true,
   };
   if (!existsSync(file)) return defaults;
   return { ...defaults, ...(JSON.parse(readFileSync(file, "utf8")) as Partial<Settings>) };

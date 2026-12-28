@@ -17,7 +17,9 @@ import { AlbumRow } from "@/components/AlbumRow";
 import { MediaGrid } from "@/components/MediaGrid";
 import { PerformerCoPerformers } from "@/components/PerformerCoPerformers";
 import { thumbnailUrl } from "@/lib/mediaItemApi";
-import { fetchStudio, setStudioFollowed, type StudioDetail } from "@/lib/studioApi";
+import { fetchStudio, saveStudio, setStudioFollowed, type StudioDetail } from "@/lib/studioApi";
+import { Switch } from "@/components/SettingsSection";
+import { useToast } from "@/lib/toast";
 import { PlaySurface } from "@/components/PlaySurface";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { StudioNetwork } from "@/components/StudioNetwork";
@@ -243,6 +245,7 @@ export function StudioPage() {
           <div className="mt-4">
             <StudioNetwork studio={studio} />
           </div>
+          {isOwner && studio.hasLogo && <HideWatermark studio={studio} />}
         </div>
       )}
 
@@ -276,5 +279,42 @@ export function StudioPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+/**
+ * Hide logo for a whole studio: the default for all its videos, shown once
+ * the same watermark was found across several of them. A video's own
+ * choice in the player still wins.
+ */
+function HideWatermark({ studio }: { studio: StudioDetail }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+
+  async function change(hideLogo: boolean) {
+    setSaving(true);
+    try {
+      await saveStudio(studio.id, { hideLogo });
+      await queryClient.invalidateQueries({ queryKey: qk.studio.detail(studio.id) });
+      // Every open video of theirs picks up the new default.
+      await queryClient.invalidateQueries({ queryKey: qk.mediaItem.all });
+    } catch {
+      toast({ title: "Could not change Hide its watermark", variant: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex max-w-md items-center gap-3">
+      <label htmlFor="studio-hide-logo" className="flex-1">
+        <span className="block text-sm font-medium">Hide its watermark</span>
+        <span className="block text-xs text-muted-foreground">
+          Crops it off while its videos play. Each video can still be changed in the player's Picture panel.
+        </span>
+      </label>
+      <Switch id="studio-hide-logo" checked={studio.hideLogo ?? false} disabled={saving} onChange={(next) => void change(next)} />
+    </div>
   );
 }

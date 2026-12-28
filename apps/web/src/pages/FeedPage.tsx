@@ -40,9 +40,10 @@ const AUTOPLAY_MIN_VISIBLE = 0.6;
  * Keys: J and K move between posts, L favourites, Enter plays.
  */
 export function FeedPage() {
-  const { view } = routeApi.useSearch();
-  // Released: the release calendar, under the same tabs.
-  if (view === "calendar") return <ReleasesPage tabs={<FeedTabs view="calendar" />} />;
+  const { view, performerId } = routeApi.useSearch();
+  // Released: the release calendar, under the same tabs, narrowed to the muse
+  // in the URL when there is one.
+  if (view === "calendar") return <ReleasesPage tabs={<FeedTabs view="calendar" />} performerId={performerId} />;
   return <FeedStream />;
 }
 

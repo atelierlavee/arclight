@@ -38,7 +38,7 @@ import { parsePerformerDetails, type PerformerDetailsBody } from "./performerDet
 
 import { profileId } from "../auth/profileContext.js";
 import { performerIsFollowed } from "../library/following.js";
-import { itemRating } from "../library/profileState.js";
+import { itemRating, parseNote, setPerformerNote } from "../library/profileState.js";
 import {
   fetchRelated,
   itemColumnsFor,
@@ -95,13 +95,16 @@ function dedupeNames(names: string[]): string[] {
   return out;
 }
 
-/** When this profile started following one performer, or null. */
-async function performerStateFor(profile: number, performerId: number): Promise<{ followedAt: Date | null }> {
+/** This profile's own state for one performer: when it followed them, and its note. */
+async function performerStateFor(
+  profile: number,
+  performerId: number,
+): Promise<{ followedAt: Date | null; note: string | null }> {
   const [row] = await db
-    .select({ followedAt: profilePerformerState.followedAt })
+    .select({ followedAt: profilePerformerState.followedAt, note: profilePerformerState.note })
     .from(profilePerformerState)
     .where(and(eq(profilePerformerState.profileId, profile), eq(profilePerformerState.performerId, performerId)));
-  return { followedAt: row?.followedAt ?? null };
+  return { followedAt: row?.followedAt ?? null, note: row?.note ?? null };
 }
 
 export async function performerRoutes(app: FastifyInstance): Promise<void> {
@@ -558,6 +561,8 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       imageVersion: performer.imageFile,
       bannerVersion: performer.bannerFile,
       followedAt: personal.followedAt,
+      // This profile's private note, never another's.
+      note: personal.note,
       archivedAt: performer.archivedAt,
       // Detail only, deliberately: a bio is prose, and the performers grid
       // renders every performer as a card that would carry text nothing shows.
@@ -596,6 +601,45 @@ export async function performerRoutes(app: FastifyInstance): Promise<void> {
       bannerItemId: recentItems[1]?.id ?? recentItems[0]?.id ?? null,
     };
   });
+
+  /**
+   * Sets this profile's private note on a performer; null or "" clears it.
+   * Its own route rather than a PATCH field, because PATCH is owner-only and
+   * a note is every profile's to write. Logged for the owner only, without
+   * the text, the same as a note on a video.
+   */
+  app.put<{ Params: { id: string }; Body: { note: string | null } }>(
+    "/api/performers/:id/note",
+    async (request, reply) => {
+      const id = Number(request.params.id);
+      if (!Number.isInteger(id)) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const parsed = parseNote((request.body as { note?: unknown } | undefined)?.note);
+      if (!parsed.ok) {
+        reply.code(400);
+        return { error: parsed.error };
+      }
+      const [performer] = await db
+        .select({ id: performers.id, name: performers.name })
+        .from(performers)
+        .where(eq(performers.id, id));
+      if (!performer) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      await setPerformerNote(profileId(request), id, parsed.note);
+      // The owner's notes only, and never their text: the log records that a
+      // note changed, not what it says.
+      if (request.profile?.isOwner) await logActivity(
+        "note",
+        parsed.note ? `Note on "${performer.name}" updated` : `Note on "${performer.name}" cleared`,
+        { performerId: id, cleared: !parsed.note },
+      );
+      return { ok: true, note: parsed.note };
+    },
+  );
 
   // 404 rather than a placeholder when nothing has been uploaded — the client
   // uses the failure to fall back to a frame from one of their videos.

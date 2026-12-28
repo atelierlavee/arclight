@@ -7,9 +7,11 @@ import {
   PLAYBACK_RATES,
   pictureFilter,
   readPicture,
+  readPlaybackSwitch,
   readRate,
   readVolume,
   writePicture,
+  writePlaybackSwitch,
   writeRate,
   writeVolume,
 } from "./playerPrefs.js";
@@ -126,5 +128,38 @@ describe("picture", () => {
     expect(pictureFilter({ brightness: 120, contrast: 110, saturation: 90 })).toBe(
       "brightness(120%) contrast(110%) saturate(90%)",
     );
+  });
+});
+
+describe("playback switches", () => {
+  it("are on until turned off", () => {
+    expect(readPlaybackSwitch("evenVolume")).toBe(true);
+    expect(readPlaybackSwitch("pauseDetails")).toBe(true);
+    expect(readPlaybackSwitch("headphonesGuard")).toBe(true);
+  });
+
+  it("round-trip each on its own", () => {
+    writePlaybackSwitch("pauseDetails", false);
+    expect(readPlaybackSwitch("pauseDetails")).toBe(false);
+    expect(readPlaybackSwitch("evenVolume")).toBe(true);
+    writePlaybackSwitch("pauseDetails", true);
+    expect(readPlaybackSwitch("pauseDetails")).toBe(true);
+  });
+
+  it("stay on when storage throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(readPlaybackSwitch("headphonesGuard")).toBe(true);
+    // And one that waits to be turned on stays off.
+    expect(readPlaybackSwitch("startAtAction")).toBe(false);
+  });
+
+  it("leave Start at the action off until it's turned on", () => {
+    expect(readPlaybackSwitch("startAtAction")).toBe(false);
+    writePlaybackSwitch("startAtAction", true);
+    expect(readPlaybackSwitch("startAtAction")).toBe(true);
+    writePlaybackSwitch("startAtAction", false);
+    expect(readPlaybackSwitch("startAtAction")).toBe(false);
   });
 });

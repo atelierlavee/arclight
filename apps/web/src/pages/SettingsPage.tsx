@@ -38,6 +38,7 @@ import { DecoyPasswordSettingsSection } from "@/components/DecoyPasswordSettings
 import { AppLockSettingsSection } from "@/components/AppLockSettingsSection";
 import { AccentColorSection } from "@/components/AccentColorSection";
 import { RewardFinishesSection } from "@/components/RewardFinishesSection";
+import { PlaybackSettingsSection } from "@/components/PlaybackSettingsSection";
 import { ThemeSection } from "@/components/ThemeSection";
 import { NightShiftSection } from "@/components/NightShiftSection";
 import { ScreensaverSection } from "@/components/ScreensaverSection";
@@ -198,6 +199,12 @@ const SETTINGS_INDEX: { tab: TabId; title: string; anchor: string; words: string
     title: "Accent colour",
     anchor: settingsAnchor("Accent colour"),
     words: "accent color colour theme hue pink tint highlight appearance",
+  },
+  {
+    tab: "look",
+    title: "Playback",
+    anchor: settingsAnchor("Playback"),
+    words: "player even volume loudness normalise normalize pause details headphones airpods disconnect speakers",
   },
   {
     tab: "personal",
@@ -582,6 +589,7 @@ function Chapter({
           <ScreensaverSection />
           <AccentColorSection />
           <RewardFinishesSection />
+          <PlaybackSettingsSection />
         </SettingsGroup>
       )}
       {id === "library" && (

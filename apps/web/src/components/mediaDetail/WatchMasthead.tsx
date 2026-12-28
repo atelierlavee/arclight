@@ -10,6 +10,7 @@ import {
   Droplets,
   Eye,
   EyeOff,
+  FastForward,
   Heart,
   Inbox,
   LayoutGrid,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Play,
   Trophy,
+  Undo2,
 } from "lucide-react";
 import { Breadcrumbs, type Breadcrumb } from "../Breadcrumbs";
 import { ContextMenu, type ContextMenuEntry, type ContextMenuState } from "../ContextMenu";
@@ -90,6 +92,8 @@ export function WatchMasthead({
   onToggleOrganised,
   onEdit,
   canEdit,
+  onActionStartsHere,
+  onClearActionStart,
 }: {
   item: MediaItemDetail;
   seriesName: string | null;
@@ -113,6 +117,10 @@ export function WatchMasthead({
   onEdit: () => void;
   /** Whether Edit details can open here (the owner, not on a phone). */
   canEdit: boolean;
+  /** Saves where the action starts as the current moment; absent when it can't be set here. */
+  onActionStartsHere?: () => void;
+  /** Clears a point set by hand; absent when there isn't one. */
+  onClearActionStart?: () => void;
 }) {
   const isVideo = item.itemType === "video";
   const pinned = hallOfFamePin === item.id;
@@ -199,6 +207,9 @@ export function WatchMasthead({
           icon: Droplets,
           onSelect: onCountO,
         },
+        // Skip to the action, fixed by hand: shared by every profile.
+        ...(onActionStartsHere ? [{ label: "Action starts here", icon: FastForward, onSelect: onActionStartsHere }] : []),
+        ...(onClearActionStart ? [{ label: "Clear action start", icon: Undo2, onSelect: onClearActionStart }] : []),
         { separator: true },
         {
           label: pinned ? "Unpin from Hall of fame" : "Pin to Hall of fame as #1",

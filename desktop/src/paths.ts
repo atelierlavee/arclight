@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { app } from "electron";
+import { existsSync, renameSync } from "node:fs";
 import path from "node:path";
 
 /** `npm run dev`: server from source with tsx watch, UI from Vite. */
@@ -31,14 +32,40 @@ export function useDataFolder(): void {
   app.setPath("userData", path.join(app.getPath("appData"), name));
 }
 
+/**
+ * The posters, previews, sprites and stills. Spotlight skips any folder whose
+ * name ends in ".noindex", so none of them turn up in Spotlight searches,
+ * Recents or Quick Look suggestions.
+ */
+const APP_DATA = "app-data.noindex";
+/** Where they lived before, renamed once by moveAppDataOutOfSpotlight. */
+const OLD_APP_DATA = "app-data";
+
 export function dataPaths() {
   const root = app.getPath("userData");
   return {
     root,
     pgData: path.join(root, "pg"),
-    appData: path.join(root, "app-data"),
+    appData: path.join(root, APP_DATA),
     backups: path.join(root, "backups"),
     logs: path.join(root, "logs"),
     settings: path.join(root, "settings.json"),
   };
+}
+
+/**
+ * Renames the old "app-data" folder to its ".noindex" name, once. Run before
+ * the server starts, so it finds every image where it expects them and
+ * regenerates nothing. Returns whether it moved anything.
+ *
+ * When both folders exist the old one is left alone: renaming over the new
+ * one would throw away whatever the server has written there since.
+ * Spotlight forgets what it had indexed under the old path by itself.
+ */
+export function moveAppDataOutOfSpotlight(root = app.getPath("userData")): boolean {
+  const from = path.join(root, OLD_APP_DATA);
+  const to = path.join(root, APP_DATA);
+  if (!existsSync(from) || existsSync(to)) return false;
+  renameSync(from, to);
+  return true;
 }

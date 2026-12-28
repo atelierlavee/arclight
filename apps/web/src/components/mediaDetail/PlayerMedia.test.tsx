@@ -63,13 +63,16 @@ const item: MediaItemDetail = {
   watchLaterAt: null,
 };
 
-function renderPlayer(video: MediaItemDetail) {
+function renderPlayer(
+  video: MediaItemDetail,
+  extra: { mode?: "preview" | "playing"; cropStyle?: React.CSSProperties; pictureFilter?: string } = {},
+) {
   const videoRef = createRef<HTMLVideoElement>();
   const result = render(
     <PlayerMedia
       item={video}
       videoRef={videoRef}
-      mode="playing"
+      mode={extra.mode ?? "playing"}
       mini={false}
       seeked={false}
       stillOnly={false}
@@ -81,6 +84,8 @@ function renderPlayer(video: MediaItemDetail) {
       onPause={() => {}}
       onEnded={() => {}}
       onVolumeChange={() => {}}
+      cropStyle={extra.cropStyle}
+      pictureFilter={extra.pictureFilter}
     />,
   );
   return { ...result, videoRef };
@@ -123,5 +128,25 @@ describe("PlayerMedia", () => {
     const { container } = renderPlayer(compatible);
     expect(container.querySelector("video")).toHaveAttribute("src", "/api/stream/8");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("crops the watermark only in real playback, alongside the picture settings", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const compatible = { ...item, playbackWarning: null };
+    const cropStyle = { left: 0, top: 10, width: 640, height: 330, objectFit: "cover", objectPosition: "center top" } as const;
+
+    const playing = renderPlayer(compatible, { cropStyle, pictureFilter: "brightness(1.2)" });
+    const video = playing.container.querySelector("video")!;
+    expect(video.style.height).toBe("330px");
+    expect(video.style.top).toBe("10px");
+    expect(video.style.objectPosition).toBe("center top");
+    // Combined with the picture settings, not instead of them.
+    expect(video.style.filter).toBe("brightness(1.2)");
+    playing.unmount();
+
+    const preview = renderPlayer(compatible, { mode: "preview", cropStyle });
+    const clip = preview.container.querySelector("video")!;
+    expect(clip.style.height).toBe("");
+    expect(clip.style.objectPosition).toBe("");
   });
 });

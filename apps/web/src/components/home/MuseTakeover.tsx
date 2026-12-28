@@ -239,7 +239,7 @@ function MuseOnStashDb({ muse }: { muse: Muse }) {
         {hasMissing &&
           (performer.followed ? (
             <Link to="/wanted" className="text-xs font-medium text-primary hover:underline">
-              Open Wanted
+              All muses in Wanted
             </Link>
           ) : (
             <button

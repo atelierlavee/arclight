@@ -69,7 +69,7 @@ export function AppLockSettingsSection() {
         </select>
       </SettingRow>
 
-      <SettingRow htmlFor="lock-hidden" label="Lock when I switch away" hint="To another tab or app.">
+      <SettingRow htmlFor="lock-hidden" label="Lock when I switch away" hint="To another tab or app, or when the Mac sleeps.">
         <Switch
           id="lock-hidden"
           checked={prefs.lockWhenHidden}

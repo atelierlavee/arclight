@@ -156,6 +156,8 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
         origin: studios.origin,
         defaultCategoryId: studios.defaultCategoryId,
         stashdbId: studios.stashdbId,
+        logoBox: studios.logoBox,
+        hideLogo: studios.hideLogo,
       })
       .from(studios)
       .where(eq(studios.id, id));
@@ -292,6 +294,10 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
       defaultCategoryId: studio.defaultCategoryId,
       // The StashDB studio it is linked to, or null.
       stashdbId: studio.stashdbId,
+      // Hide logo: whether a watermark was confirmed across its videos, and
+      // whether its videos play with it cropped off (library/logoDetect.ts).
+      hasLogo: studio.logoBox !== null,
+      hideLogo: studio.hideLogo,
       parent: parent ?? null,
       sites,
       videoCount: totals?.videoCount ?? 0,
@@ -358,7 +364,10 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
    * home tile its videos are filed under (null defers to its network). Either
    * change re-files the studio's videos — and its sites' — at once.
    */
-  app.patch<{ Params: { id: string }; Body: { parentId?: number | null; defaultCategoryId?: number | null } }>(
+  app.patch<{
+    Params: { id: string };
+    Body: { parentId?: number | null; defaultCategoryId?: number | null; hideLogo?: boolean };
+  }>(
     "/api/studios/:id",
     async (request, reply) => serialized("hierarchy", async () => {
       const id = Number(request.params.id);
@@ -413,7 +422,13 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
         categoryLabel = category.label;
       }
 
-      if (parentId === undefined && defaultCategoryId === undefined) {
+      const hideLogo = body.hideLogo;
+      if (hideLogo !== undefined && typeof hideLogo !== "boolean") {
+        reply.code(400);
+        return { error: "hideLogo must be true or false" };
+      }
+
+      if (parentId === undefined && defaultCategoryId === undefined && hideLogo === undefined) {
         reply.code(400);
         return { error: "Nothing to update" };
       }
@@ -423,9 +438,12 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
         .set({
           ...(parentId !== undefined ? { parentId } : {}),
           ...(defaultCategoryId !== undefined ? { defaultCategoryId } : {}),
+          ...(hideLogo !== undefined ? { hideLogo } : {}),
         })
         .where(eq(studios.id, id));
-      const refiled = await refileStudio(id);
+      // Only the network and category decide where its videos are filed.
+      const refiled =
+        parentId !== undefined || defaultCategoryId !== undefined ? await refileStudio(id) : 0;
       const changes: string[] = [];
       if (parentId !== undefined) {
         changes.push(parentName === null ? "taken out of its network" : `network set to ${parentName}`);
@@ -433,10 +451,12 @@ export async function studioRoutes(app: FastifyInstance): Promise<void> {
       if (defaultCategoryId !== undefined) {
         changes.push(categoryLabel === null ? "category follows its network" : `filed under ${categoryLabel}`);
       }
+      if (hideLogo !== undefined) changes.push(hideLogo ? "watermark hidden" : "watermark shown");
       await logActivity("metadata", `Studio "${studio.name}": ${changes.join(", ")}`, {
         studioId: id,
         ...(parentId !== undefined ? { parentId } : {}),
         ...(defaultCategoryId !== undefined ? { defaultCategoryId } : {}),
+        ...(hideLogo !== undefined ? { hideLogo } : {}),
         refiled,
       });
       return { ok: true, refiled };

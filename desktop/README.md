@@ -9,7 +9,7 @@ Everything the app keeps is in `~/Library/Application Support/Arc Light/`:
 | Folder / file   | What it holds                                         |
 |-----------------|-------------------------------------------------------|
 | `pg/`           | the database                                          |
-| `app-data/`     | posters, previews, sprites, uploaded images           |
+| `app-data.noindex/` | posters, previews, sprites, uploaded images (hidden from Spotlight) |
 | `backups/`      | backups (choose another folder from the menu bar)     |
 | `logs/`         | `server.log`, `postgres.log`                          |
 | `settings.json` | library folder, API keys, port, generated secrets     |

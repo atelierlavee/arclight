@@ -1,7 +1,6 @@
 # Plan: Mac app privacy — screen capture, sleep, Spotlight
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 The Mac app ([desktop/](../desktop/)) already has a disguise, a panic shortcut,

@@ -435,8 +435,8 @@ function parseVector(text: string): number[] {
   return text.slice(1, -1).split(",").map(Number);
 }
 
-/** Videos with ThePornDB chapters and indexed frames: the examples. */
-async function loadExampleVideos(): Promise<ExampleVideo[]> {
+/** Videos with ThePornDB chapters and indexed frames: the examples. Also what library/actionStart.ts learns from. */
+export async function loadExampleVideos(): Promise<ExampleVideo[]> {
   const { rows: items } = await db.execute<{ id: number; studio_id: number | null; duration: number }>(sql`
     select mi.id, mi.studio_id, mi.duration_seconds as duration from media_items mi
     where mi.duration_seconds > 0
@@ -471,7 +471,7 @@ async function loadExampleVideos(): Promise<ExampleVideo[]> {
 }
 
 /** Changes whenever an example video's chapters or frames do. */
-async function examplesSignature(): Promise<string> {
+export async function examplesSignature(): Promise<string> {
   const { rows } = await db.execute<{ markers: string; frames: string }>(sql`
     select
       (select count(*) || ':' || coalesce(max(id), 0) from media_item_markers) as markers,

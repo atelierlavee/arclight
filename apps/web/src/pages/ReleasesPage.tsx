@@ -3,16 +3,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, Search, Users, X } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PageBody } from "@/components/PageBody";
 import { PageRibbon } from "@/components/PageRibbon";
-import { PerformerAvatar } from "@/components/PerformerAvatar";
+import { SourcePicker } from "@/components/SourcePicker";
 import { isTypingTarget } from "@/lib/appEvents";
 import { fetchFollowing } from "@/lib/followingApi";
 import { useLastSeen } from "@/lib/lastSeen";
 import { fetchCalendar, type CalendarScene } from "@/lib/missingScenesApi";
-import { performerPortraitUrl } from "@/lib/performerApi";
+import { fetchPerformer } from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +35,13 @@ const OWNED_OPTIONS: { value: Owned; label: string }[] = [
  * one source, or to what you have or don't. Unlike Wanted, scenes you have
  * stay on it, marked, because this is what happened rather than what to look
  * for.
+ *
+ * `performerId` (Feed's search param) opens it narrowed to that muse, and a
+ * pick in "From" is written back to it, so reload and a shared link keep it.
  */
-export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
+export function ReleasesPage({ tabs, performerId }: { tabs?: React.ReactNode; performerId?: number } = {}) {
   const { data } = useQuery({ queryKey: qk.releaseCalendar, queryFn: fetchCalendar });
+  const navigate = useNavigate();
 
   const today = localDate(new Date());
   const thisMonth = today.slice(0, 7);
@@ -49,6 +54,43 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
   const [source, setSource] = useState<string | null>(null);
   const [owned, setOwned] = useState<Owned>("all");
   const sources = countBy(allScenes.flatMap((scene) => scene.sources));
+
+  // The calendar's sources are names, so the muse in the URL is looked up for
+  // hers, and a muse picked by name is looked up in who you follow for her id.
+  const { data: urlPerformer } = useQuery({
+    queryKey: qk.performer.detail(performerId ?? 0),
+    queryFn: () => fetchPerformer(performerId!),
+    enabled: performerId !== undefined,
+  });
+  const { data: following } = useQuery({ queryKey: qk.following.list, queryFn: fetchFollowing });
+  const followedIds = new Map((following?.performers ?? []).map((p) => [p.name, p.id]));
+  // Set from the URL once per muse, so a later pick isn't overwritten by it.
+  const appliedFor = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (performerId === undefined || appliedFor.current === performerId) return;
+    if (urlPerformer?.id !== performerId) return;
+    appliedFor.current = performerId;
+    setSource(urlPerformer.name);
+  }, [performerId, urlPerformer]);
+  const museIdOf = (name: string | null): number | undefined =>
+    name === null ? undefined : name === urlPerformer?.name ? urlPerformer.id : followedIds.get(name);
+  const sourceMuseId = museIdOf(source);
+  const pickSource = (name: string | null) => {
+    setSource(name);
+    // A studio (or Everyone) clears the muse: studios are picked by name only.
+    const id = museIdOf(name);
+    appliedFor.current = id;
+    void navigate({
+      to: "/feed",
+      search: (prev: Record<string, unknown>) => ({ ...prev, view: "calendar" as const, performerId: id }),
+      replace: true,
+    });
+  };
+  // A muse from the URL with nothing out lately is still shown as picked.
+  const sourceItems = [
+    ...sources.map(([name, count]) => ({ key: name, name, count })),
+    ...(source !== null && !sources.some(([name]) => name === source) ? [{ key: source, name: source, count: 0 }] : []),
+  ];
   const scenes = allScenes.filter(
     (scene) =>
       (source === null || scene.sources.includes(source)) && (owned === "all" || scene.owned === (owned === "owned")),
@@ -212,7 +254,24 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
 
           {ready && (
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <SourcePicker sources={sources} total={allScenes.length} source={source} onPick={setSource} />
+              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+                <SourcePicker
+                  label="From"
+                  items={sourceItems}
+                  total={allScenes.length}
+                  value={source}
+                  onPick={pickSource}
+                />
+                {sourceMuseId !== undefined && (
+                  <Link
+                    to="/wanted"
+                    search={{ performerId: sourceMuseId }}
+                    className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary"
+                  >
+                    In Wanted <ArrowRight className="size-3.5" />
+                  </Link>
+                )}
+              </div>
               <div
                 role="radiogroup"
                 aria-label="What you have"
@@ -379,155 +438,6 @@ export function ReleasesPage({ tabs }: { tabs?: React.ReactNode } = {}) {
         </PageBody>
       </div>
     </AppShell>
-  );
-}
-
-/**
- * "From: Everyone →": who the releases are from. It opens a sheet from the
- * right edge listing everyone with releases here, busiest first, each with
- * their photo (studios with a building) and count, with a search box.
- */
-function SourcePicker({
-  sources,
-  total,
-  source,
-  onPick,
-}: {
-  sources: [string, number][];
-  total: number;
-  source: string | null;
-  onPick: (source: string | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  // Faces from who this profile follows, matched by name.
-  const { data: following } = useQuery({ queryKey: qk.following.list, queryFn: fetchFollowing, enabled: open });
-  const faces = new Map((following?.performers ?? []).map((p) => [p.name, performerPortraitUrl(p)]));
-  const studios = new Set((following?.studios ?? []).map((s) => s.name));
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const needle = query.trim().toLowerCase();
-  const rows: [string | null, number][] = [
-    ...(needle ? [] : [[null, total] as [null, number]]),
-    ...sources.filter(([name]) => name.toLowerCase().includes(needle)),
-  ];
-  const choose = (name: string | null) => {
-    onPick(name);
-    setOpen(false);
-    setQuery("");
-  };
-
-  return (
-    <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="group/from flex min-w-0 items-center gap-2 text-sm"
-      >
-        <span className="text-muted-foreground">From:</span>
-        <span
-          className={cn(
-            "truncate font-semibold transition-colors group-hover/from:text-primary",
-            source !== null ? "sensitive text-primary" : "text-foreground",
-          )}
-        >
-          {source ?? "Everyone"}
-        </span>
-        <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/from:translate-x-0.5 group-hover/from:text-primary" />
-      </button>
-
-      {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Who it's from">
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => setOpen(false)}
-            className="absolute inset-0 cursor-default bg-black/50 animate-fade-in"
-          />
-          <div className="absolute inset-y-0 right-0 flex w-[22rem] max-w-full animate-slide-in-right flex-col border-l border-white/10 bg-background/95 shadow-2xl backdrop-blur-xl">
-            <div className="flex items-center justify-between px-5 pb-3 pt-5">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">From</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close"
-                className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="px-5 pb-3">
-              <div className="flex items-center gap-2 rounded-full bg-foreground/[0.06] px-3.5">
-                <Search className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  autoFocus
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search who you follow…"
-                  aria-label="Search who you follow"
-                  className="w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-            <ul className="scrollbar-hide flex-1 overflow-y-auto px-2 pb-6">
-              {rows.map(([name, count]) => {
-                const on = source === name;
-                return (
-                  <li key={name ?? ""}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => choose(name)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-foreground/[0.06]",
-                        on && "bg-primary/10",
-                      )}
-                    >
-                      {name === null ? (
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08] text-muted-foreground">
-                          <Users className="size-4" />
-                        </span>
-                      ) : studios.has(name) && !faces.has(name) ? (
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground/[0.08] text-muted-foreground">
-                          <Building2 className="size-4" />
-                        </span>
-                      ) : (
-                        <PerformerAvatar
-                          name={name}
-                          src={faces.get(name)}
-                          className={cn("sensitive size-10 shrink-0", on && "ring-2 ring-primary")}
-                        />
-                      )}
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate text-sm",
-                          on ? "font-semibold text-primary" : "text-foreground",
-                          name !== null && "sensitive",
-                        )}
-                      >
-                        {name ?? "Everyone"}
-                      </span>
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{count}</span>
-                    </button>
-                  </li>
-                );
-              })}
-              {rows.length === 0 && <li className="px-3 py-3 text-sm text-muted-foreground">No one by that name.</li>}
-            </ul>
-          </div>
-        </div>
-      )}
-    </>
   );
 }
 

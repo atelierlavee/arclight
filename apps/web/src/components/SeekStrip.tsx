@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { formatTimestamp, spriteFrameAt, type ScrubSprite } from "@/lib/scrubSprite";
 import { layoutMarkers, markerAt, markerColor, type Marker } from "@/lib/markerApi";
 import { cn } from "@/lib/utils";
+import { SkipToAction } from "./mediaDetail/SkipToAction";
 
 /** How close, in pixels, a press has to land to a fire mark to snap onto it. */
 const SNAP_PX = 8;
@@ -77,6 +78,7 @@ export function SeekStrip({
   visible,
   onSeek,
   onJumpToBest,
+  action,
   besidePanel = false,
 }: {
   duration: number;
@@ -106,6 +108,13 @@ export function SeekStrip({
   onSeek: (seconds: number) => void;
   /** Jumps to the most replayed part; the button only shows once there is one. */
   onJumpToBest?: () => void;
+  /**
+   * Where the action starts: a tick on the bar, and the Skip to the action
+   * pill beside Best part while playback is still before it. `startedAt` is
+   * where this play began, which decides whether the pill shows without the
+   * controls (components/mediaDetail/SkipToAction.tsx).
+   */
+  action?: { start: number; startedAt: number; onSkip: () => void };
   /** The queue is open over the right of the frame; stop short of it. */
   besidePanel?: boolean;
 }) {
@@ -173,145 +182,179 @@ export function SeekStrip({
     : 0;
   const frame = sprite && hover ? spriteFrameAt(sprite, hover.seconds) : null;
 
+  const bestShown = onJumpToBest && (heatmapMax > 1 || guessMax > 0);
+  const actionAt = action && action.start > 0 && action.start < duration ? action : undefined;
+
   return (
     <div
       className={cn(
-        "absolute bottom-14 left-4 z-20 transition-opacity duration-300",
+        "absolute bottom-14 left-4 z-20",
         besidePanel ? "right-[21.25rem]" : "right-4",
-        shown ? "opacity-100" : "pointer-events-none opacity-0",
+        !shown && "pointer-events-none",
       )}
     >
-      {onJumpToBest && (heatmapMax > 1 || guessMax > 0) && (
-        <button
-          type="button"
-          onClick={onJumpToBest}
-          title={heatmapMax > 1 ? "Jump to the most replayed part (H)" : "Jump to where it probably heats up (H)"}
-          className="absolute bottom-full right-0 mb-8 flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-black/85"
-        >
-          <Flame className="size-3 text-orange-400" />
-          {heatmapMax > 1 ? "Best part" : "Likely best part"}
-        </button>
-      )}
-
-      {hover && (
-        <div
-          className="pointer-events-none absolute bottom-5 flex -translate-x-1/2 flex-col items-center gap-1"
-          style={{ left: bubbleLeft }}
-        >
-          {sprite && frame && (
-            <div
-              className="overflow-hidden rounded-md shadow-xl ring-1 ring-white/25"
-              style={{
-                width: previewWidth,
-                height: previewHeight,
-                backgroundImage: `url(${sprite.url})`,
-                backgroundPosition: `-${frame.x * previewScale}px -${frame.y * previewScale}px`,
-                backgroundSize: `${sprite.columns * sprite.tileWidth * previewScale}px auto`,
-              }}
+      {/* One row of jumps: the start of the action, then the hottest part.
+          Each fades on its own, because Skip to the action can stay up
+          without the controls at the very start of a play. */}
+      {(bestShown || actionAt) && (
+        <div className="absolute bottom-full right-0 mb-8 flex items-center gap-2">
+          {actionAt && (
+            <SkipToAction
+              start={actionAt.start}
+              currentTime={currentTime}
+              controls={shown}
+              startedAt={actionAt.startedAt}
+              onSkip={actionAt.onSkip}
             />
           )}
-          <span className="max-w-[14rem] truncate rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
-            {formatTimestamp(hover.seconds)}
-            {hoveredMarker && (
-              <>
-                {" · "}
-                <span style={{ color: markerColor(hoveredMarker.title) }}>{hoveredMarker.title}</span>
-              </>
-            )}
-          </span>
+          {bestShown && (
+            <button
+              type="button"
+              onClick={onJumpToBest}
+              title={heatmapMax > 1 ? "Jump to the most replayed part (H)" : "Jump to where it probably heats up (H)"}
+              className={cn(
+                "flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white ring-1 ring-white/20 backdrop-blur transition-[opacity,background-color] duration-300 hover:bg-black/85",
+                shown ? "opacity-100" : "opacity-0",
+              )}
+            >
+              <Flame className="size-3 text-orange-400" />
+              {heatmapMax > 1 ? "Best part" : "Likely best part"}
+            </button>
+          )}
         </div>
       )}
 
-      <div
-        ref={trackRef}
-        role="slider"
-        tabIndex={-1}
-        aria-label="Seek with preview"
-        aria-valuemin={0}
-        aria-valuemax={Math.round(duration)}
-        aria-valuenow={Math.round(currentTime)}
-        aria-valuetext={formatTimestamp(currentTime)}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          setDragging(false);
-          setHover(null);
-        }}
-        onPointerLeave={(event) => {
-          if (!dragging && event.pointerType === "mouse") setHover(null);
-        }}
-        // A tall hit area around a thin line: the line is what you see, the
-        // padding is what a thumb can actually land on.
-        className="group relative flex h-5 cursor-pointer touch-none items-center"
-      >
-        {heatmapMax > 1 && heatmap && (
-          // How often each part has been watched, as one soft curve hugging
-          // the bar — read as a graph at a glance, where separate blocks
-          // looked like stray boxes when only a part had any history.
-          <svg
-            aria-hidden
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-x-0 bottom-1/2 h-8 w-full opacity-0 transition-opacity group-hover:opacity-100"
-          >
-            <path d={heatmapArea(heatmap, heatmapMax)} className="fill-white/15" />
-            <path
-              d={heatmapLine(heatmap, heatmapMax)}
-              fill="none"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-white/45"
-              strokeWidth={1.25}
-            />
-          </svg>
-        )}
-        {guessMax > 0 && guess && (
-          // The guess: a dashed line only, so it never reads as real history.
-          <svg
-            aria-hidden
-            data-testid="predicted-heat"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-x-0 bottom-1/2 h-8 w-full opacity-0 transition-opacity group-hover:opacity-100"
-          >
-            <path
-              d={heatmapLine(guess, guessMax)}
-              fill="none"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-orange-300/50"
-              strokeWidth={1.25}
-              strokeDasharray="3 3"
-            />
-          </svg>
-        )}
-        {fireMax > 0 && fire && (
-          <svg
-            aria-hidden
-            data-testid="fire-strip"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-x-0 bottom-1/2 h-6 w-full opacity-60 transition-opacity group-hover:opacity-100"
-          >
-            <defs>
-              <linearGradient id="fire-strip-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgb(251 146 60)" stopOpacity="0.85" />
-                <stop offset="100%" stopColor="rgb(239 68 68)" stopOpacity="0.15" />
-              </linearGradient>
-            </defs>
-            <path d={heatmapArea(fire, fireMax)} fill="url(#fire-strip-fill)" />
-          </svg>
-        )}
-        <div className="relative h-1 w-full rounded-full bg-white/25 transition-[height] group-hover:h-1.5">
+      <div className={cn("transition-opacity duration-300", shown ? "opacity-100" : "opacity-0")}>
+        {hover && (
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-white/80"
-            style={{ width: `${progress}%` }}
-          />
-          {hover && (
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-white/30"
-              style={{ width: `${(hover.seconds / duration) * 100}%` }}
-            />
+            className="pointer-events-none absolute bottom-5 flex -translate-x-1/2 flex-col items-center gap-1"
+            style={{ left: bubbleLeft }}
+          >
+            {sprite && frame && (
+              <div
+                className="overflow-hidden rounded-md shadow-xl ring-1 ring-white/25"
+                style={{
+                  width: previewWidth,
+                  height: previewHeight,
+                  backgroundImage: `url(${sprite.url})`,
+                  backgroundPosition: `-${frame.x * previewScale}px -${frame.y * previewScale}px`,
+                  backgroundSize: `${sprite.columns * sprite.tileWidth * previewScale}px auto`,
+                }}
+              />
+            )}
+            <span className="max-w-[14rem] truncate rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white">
+              {formatTimestamp(hover.seconds)}
+              {hoveredMarker && (
+                <>
+                  {" · "}
+                  <span style={{ color: markerColor(hoveredMarker.title) }}>{hoveredMarker.title}</span>
+                </>
+              )}
+            </span>
+          </div>
+        )}
+
+        <div
+          ref={trackRef}
+          role="slider"
+          tabIndex={-1}
+          aria-label="Seek with preview"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(currentTime)}
+          aria-valuetext={formatTimestamp(currentTime)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            setDragging(false);
+            setHover(null);
+          }}
+          onPointerLeave={(event) => {
+            if (!dragging && event.pointerType === "mouse") setHover(null);
+          }}
+          // A tall hit area around a thin line: the line is what you see, the
+          // padding is what a thumb can actually land on.
+          className="group relative flex h-5 cursor-pointer touch-none items-center"
+        >
+          {heatmapMax > 1 && heatmap && (
+            // How often each part has been watched, as one soft curve hugging
+            // the bar — read as a graph at a glance, where separate blocks
+            // looked like stray boxes when only a part had any history.
+            <svg
+              aria-hidden
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 bottom-1/2 h-8 w-full opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <path d={heatmapArea(heatmap, heatmapMax)} className="fill-white/15" />
+              <path
+                d={heatmapLine(heatmap, heatmapMax)}
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="stroke-white/45"
+                strokeWidth={1.25}
+              />
+            </svg>
           )}
+          {guessMax > 0 && guess && (
+            // The guess: a dashed line only, so it never reads as real history.
+            <svg
+              aria-hidden
+              data-testid="predicted-heat"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 bottom-1/2 h-8 w-full opacity-0 transition-opacity group-hover:opacity-100"
+            >
+              <path
+                d={heatmapLine(guess, guessMax)}
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                className="stroke-orange-300/50"
+                strokeWidth={1.25}
+                strokeDasharray="3 3"
+              />
+            </svg>
+          )}
+          {fireMax > 0 && fire && (
+            <svg
+              aria-hidden
+              data-testid="fire-strip"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 bottom-1/2 h-6 w-full opacity-60 transition-opacity group-hover:opacity-100"
+            >
+              <defs>
+                <linearGradient id="fire-strip-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgb(251 146 60)" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="rgb(239 68 68)" stopOpacity="0.15" />
+                </linearGradient>
+              </defs>
+              <path d={heatmapArea(fire, fireMax)} fill="url(#fire-strip-fill)" />
+            </svg>
+          )}
+          <div className="relative h-1 w-full rounded-full bg-white/25 transition-[height] group-hover:h-1.5">
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-white/80"
+              style={{ width: `${progress}%` }}
+            />
+            {hover && (
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-white/30"
+                style={{ width: `${(hover.seconds / duration) * 100}%` }}
+              />
+            )}
+            {actionAt && (
+              // Where the action starts: a small upright tick, unlike the heat
+              // curve, so the point can always be found again from the bar.
+              <div
+                aria-hidden
+                data-testid="action-tick"
+                className="pointer-events-none absolute top-1/2 h-2.5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-300 ring-1 ring-black/40"
+                style={{ left: `${(actionAt.start / duration) * 100}%` }}
+              />
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -16,6 +16,13 @@ import { MIN_RESUMABLE_SECONDS } from "./playerUtils";
 export type PlayerMode = "preview" | "playing";
 
 /**
+ * Where the action starts is asked for alongside the chapters, and can
+ * arrive a moment after playback has begun. Past this far into a play from
+ * the start, a late answer no longer moves it: you're already watching.
+ */
+const LATE_ACTION_SECONDS = 5;
+
+/**
  * The <video> element's playback: starting it, seeking, volume, speed and the
  * skip interval, plus the element events that keep React in step with it.
  */
@@ -30,6 +37,9 @@ export function useVideoPlayback({
   startAt,
   itemId,
   resolveStart,
+  startAtAction = false,
+  actionStart = null,
+  actionKnown = false,
 }: {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   item: MediaItemDetail | undefined;
@@ -44,6 +54,12 @@ export function useVideoPlayback({
   itemId: number;
   /** Lets a best-bits session move an autoplay's start to the clip it plays. */
   resolveStart?: (item: MediaItemDetail, requested: number) => number;
+  /** "Start at the action" is on: a play from the start begins at `actionStart`. */
+  startAtAction?: boolean;
+  /** Where the action starts in the video being viewed, or null. */
+  actionStart?: number | null;
+  /** Whether `actionStart` has been asked for and answered. */
+  actionKnown?: boolean;
 }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [seeked, setSeeked] = useState(false);
@@ -58,6 +74,8 @@ export function useVideoPlayback({
   const skipSeconds = useRef(readSkipSeconds());
   const startPosition = useRef(0);
   const autoPlayTriggered = useRef(false);
+  /** This play started from the top while the action point was still unknown. */
+  const awaitingAction = useRef(false);
 
   function skip(seconds: number) {
     const video = videoRef.current;
@@ -118,7 +136,48 @@ export function useVideoPlayback({
     setMuted(video.muted);
   }
 
+  /**
+   * Where a play "from the start" really starts: the action, when Start at
+   * the action is on and the point is known. Resume, a requested moment and
+   * chapter jumps never come through here, so they always win.
+   */
+  function startFromTheTop() {
+    if (startAtAction && actionStart !== null) {
+      startPlaying(actionStart);
+      return;
+    }
+    startPlaying(0);
+    // Not known yet: start at 0, and move once it arrives (below).
+    awaitingAction.current = startAtAction && !actionKnown;
+  }
+
+  /** Starts playing; a start at 0 is a play from the top, which may begin at the action. */
+  function playFromStart(positionSeconds: number) {
+    if (positionSeconds === 0) startFromTheTop();
+    else startPlaying(positionSeconds);
+  }
+
+  // The action point arrived after a play from the top began: move there,
+  // unless it has been running a while or was moved since.
+  useEffect(() => {
+    if (!awaitingAction.current || !actionKnown) return;
+    awaitingAction.current = false;
+    if (actionStart === null || !startAtAction || startPosition.current !== 0) return;
+    const video = videoRef.current;
+    if (video && video.currentTime > LATE_ACTION_SECONDS) return;
+    startPosition.current = actionStart;
+    // Before the file's metadata is in, handleLoadedMetadata seeks there itself.
+    if (video && video.readyState >= 1) {
+      video.currentTime = actionStart;
+      setCurrentTime(actionStart);
+    }
+    // videoRef is a ref; only the answer arriving should run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionKnown, actionStart, startAtAction]);
+
   function startPlaying(positionSeconds: number) {
+    // A direct start (a chapter, a moment) is never moved by a late answer.
+    awaitingAction.current = false;
     startPosition.current = positionSeconds;
     setMode("playing");
     setMuted(false);
@@ -148,7 +207,10 @@ export function useVideoPlayback({
           : resume && item.lastPositionSeconds > MIN_RESUMABLE_SECONDS
             ? item.lastPositionSeconds
             : 0;
-      startPlaying(resolveStart ? resolveStart(item, requested) : requested);
+      const start = resolveStart ? resolveStart(item, requested) : requested;
+      // A requested moment wins even at 0; otherwise a start at 0 is a play from the top.
+      if (startAt === undefined && start === 0) startFromTheTop();
+      else startPlaying(start);
     }
     // startPlaying is rebuilt every render; only these inputs should run it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,6 +271,7 @@ export function useVideoPlayback({
     nudgeVolume,
     toggleMuted,
     startPlaying,
+    playFromStart,
     handleLoadedMetadata,
     handleVolumeChange,
   };

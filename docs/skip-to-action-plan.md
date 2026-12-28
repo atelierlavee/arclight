@@ -1,7 +1,6 @@
 # Plan: skip to the action
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 Many scenes open with minutes of talking, story and arrival before anything

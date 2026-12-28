@@ -12,6 +12,7 @@ import { Portal } from "./Portal";
 import type { MediaCardItem } from "./MediaCard";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { fetchTasteSurprise, reasonLine } from "@/lib/tasteApi";
+import { MoodPicker } from "./MoodPicker";
 
 type Source = "forYou" | "any" | "unwatched" | "favourites";
 
@@ -49,6 +50,7 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
   const [empty, setEmpty] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [notReady, setNotReady] = useState(false);
+  const [moodOn, setMoodOn] = useState(false);
   const { discreet, discreetBlurPercent } = useAppearance();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -83,6 +85,7 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
         setPick(result.item);
         setReason(result.item ? reasonLine(result.item.reason) : null);
         setNotReady(!result.ready);
+        setMoodOn(Boolean(result.mood));
         setEmpty(result.ready && result.item === null);
       } catch {
         setPick(null);
@@ -191,6 +194,16 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
+          {/* For you follows tonight's mood; it can be chosen here too. */}
+          {source === "forYou" && (
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Mood
+              </span>
+              <MoodPicker />
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Length
@@ -262,8 +275,9 @@ export function SurpriseMe({ onClose }: { onClose: () => void }) {
           )}
           {empty && (
             <p className="text-xs text-muted-foreground">
-              Too picky, even for you. Widen the length, or allow things
-              you&rsquo;ve already played.
+              {source === "forYou" && moodOn
+                ? "Nothing in your library fits this mood yet."
+                : "Too picky, even for you. Widen the length, or allow things you’ve already played."}
             </p>
           )}
 

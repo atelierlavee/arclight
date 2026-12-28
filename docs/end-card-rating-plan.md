@@ -1,7 +1,6 @@
 # Plan: rate on the end card
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 Rating happens rarely because it means opening the details. The best moment

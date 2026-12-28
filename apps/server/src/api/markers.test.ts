@@ -229,3 +229,52 @@ describe("favourite chapters", () => {
     expect((await favorite(id, 12, true)).statusCode).toBe(404);
   });
 });
+
+describe("where the action starts", () => {
+  const setAction = (id: number, seconds: unknown, as = cookie) =>
+    app.inject({ method: "PUT", url: `/api/media-items/${id}/action-start`, headers: { cookie: as }, payload: { seconds } });
+
+  it("comes with the markers, from ThePornDB's first contact chapter", async () => {
+    fakeTpdb([mainEvent]);
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    expect((await getMarkers(id)).json().action).toEqual({ start: 519, source: "tpdb" });
+  });
+
+  it("is null when nothing says where it starts", async () => {
+    delete process.env.TPDB_API_KEY;
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    expect((await getMarkers(id)).json().action).toBeNull();
+  });
+
+  it("can be set by hand, beating the chapters, and cleared to bring the guess back", async () => {
+    fakeTpdb([mainEvent]);
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    await getMarkers(id);
+
+    const set = await setAction(id, 402.6);
+    expect(set.statusCode).toBe(200);
+    expect(set.json().action).toEqual({ start: 403, source: "manual" });
+    expect((await getMarkers(id)).json().action).toEqual({ start: 403, source: "manual" });
+
+    // Shared by every profile.
+    const { cookie: guest } = await signInOtherProfile("guest");
+    expect((await getMarkers(id, guest)).json().action).toEqual({ start: 403, source: "manual" });
+
+    expect((await setAction(id, null)).json().action).toEqual({ start: 519, source: "tpdb" });
+    const [item] = await db.select({ manual: mediaItems.actionStartManual }).from(mediaItems).where(eq(mediaItems.id, id));
+    expect(item.manual).toBeNull();
+  });
+
+  it("refuses a time outside the video, and a profile that can't edit details", async () => {
+    delete process.env.TPDB_API_KEY;
+    const id = await videoAt("Blacked Raw", "2020-02-13");
+    expect((await setAction(id, 5000)).statusCode).toBe(400);
+    expect((await setAction(id, -1)).statusCode).toBe(400);
+    expect((await setAction(id, "soon")).statusCode).toBe(400);
+
+    const { cookie: guest } = await signInOtherProfile("guest");
+    expect((await setAction(id, 120, guest)).statusCode).toBe(403);
+    const [item] = await db.select({ manual: mediaItems.actionStartManual }).from(mediaItems).where(eq(mediaItems.id, id));
+    expect(item.manual).toBeNull();
+  });
+});

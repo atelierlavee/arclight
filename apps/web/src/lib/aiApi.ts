@@ -23,7 +23,9 @@ export type AskAction =
       videos: { id: number; title: string }[];
       outcome?: Outcome;
     }
-  | { type: "createSmartCollection"; name: string; rule: unknown; summary: string[]; outcome?: Outcome };
+  | { type: "createSmartCollection"; name: string; rule: unknown; summary: string[]; outcome?: Outcome }
+  /** Tonight's mood for the taste engine; null is Any mood. */
+  | { type: "setMood"; mood: { id: number; name: string } | null; outcome?: Outcome };
 
 export type Outcome = "confirmed" | "cancelled" | null;
 

@@ -159,14 +159,15 @@ export const TOOLS: ChatTool[] = [
     function: {
       name: "suggest_action",
       description:
-        "Suggest a change for the user to confirm: watchLater, queue or play (videoIds), follow (performer or studio), addToCollection (collection + videoIds), createSmartCollection (name + filters). It is NOT done until the user confirms.",
+        "Suggest a change for the user to confirm: watchLater, queue or play (videoIds), follow (performer or studio), addToCollection (collection + videoIds), createSmartCollection (name + filters), setMood (mood name, or 'Any mood'). It is NOT done until the user confirms.",
       parameters: {
         type: "object",
         properties: {
           type: {
             type: "string",
-            enum: ["watchLater", "queue", "play", "follow", "addToCollection", "createSmartCollection"],
+            enum: ["watchLater", "queue", "play", "follow", "addToCollection", "createSmartCollection", "setMood"],
           },
+          mood: { type: "string", description: "Tonight's mood for the picks, e.g. 'Rough', or 'Any mood'" },
           videoIds: { type: "array", items: { type: "number" } },
           performer: { type: "string" },
           studio: { type: "string" },
@@ -779,9 +780,44 @@ async function suggestAction(ctx: AskContext, args: Record<string, unknown>): Pr
         action: { type: "createSmartCollection", name: name.slice(0, 80), rule: built.rule, summary: built.summary },
       };
     }
+    case "setMood":
+      return suggestMood(ctx, str(args.mood));
     default:
-      return { result: { error: "Unknown action. Use watchLater, queue, play, follow, addToCollection or createSmartCollection." } };
+      return { result: { error: "Unknown action. Use watchLater, queue, play, follow, addToCollection, createSmartCollection or setMood." } };
   }
+}
+
+/** Matches "any", "none", "no mood" and the like: back to Any mood. */
+const ANY_MOOD = /^(any( mood)?|none|no mood|off|clear|reset|normal)$/i;
+
+/**
+ * Tonight's mood (library/tasteMoods.ts), matched by name among this
+ * profile's own moods: exactly, then by a word in common, so "something
+ * slow" finds "Slow & sensual". The client sets it on confirm.
+ */
+async function suggestMood(ctx: AskContext, wanted: string | undefined): Promise<ToolOutcome> {
+  const { status, body } = await get(ctx, "/api/taste/moods");
+  if (status !== 200) return { result: { error: "Moods aren't available here." } };
+  const moods: { id: number; name: string }[] = (body?.moods ?? []).map((m: any) => ({ id: Number(m.id), name: String(m.name) }));
+  const names = ["Any mood", ...moods.map((m) => m.name)];
+  if (!wanted) return { result: { error: "Say which mood.", moods: names } };
+  if (ANY_MOOD.test(wanted.trim())) {
+    return {
+      result: { suggested: "setMood", mood: "Any mood", note: "Shown to the user to confirm." },
+      action: { type: "setMood", mood: null },
+    };
+  }
+  const lower = wanted.toLowerCase();
+  const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const match =
+    moods.find((m) => m.name.toLowerCase() === lower) ??
+    moods.find((m) => m.name.toLowerCase().includes(lower) || lower.includes(m.name.toLowerCase())) ??
+    moods.find((m) => words(m.name).some((w) => words(wanted).includes(w)));
+  if (!match) return { result: { error: `No mood called "${wanted}".`, moods: names } };
+  return {
+    result: { suggested: "setMood", mood: match.name, note: "Shown to the user to confirm." },
+    action: { type: "setMood", mood: { id: match.id, name: match.name } },
+  };
 }
 
 /**

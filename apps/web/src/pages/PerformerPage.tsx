@@ -61,7 +61,9 @@ import {
   savePortraitFraming,
   setPerformerArchived,
   setPerformerFollowed,
+  savePerformerNote,
 } from "@/lib/performerApi";
+import { NoteEditor } from "@/components/NoteEditor";
 import { useToast } from "@/lib/toast";
 import { qk } from "@/lib/queryKeys";
 import { openDetails, openWatchPage } from "@/lib/appEvents";
@@ -833,6 +835,7 @@ function MuseMore({
       </div>
       {current === "about" && (
         <div className="space-y-20">
+          <MuseNote performer={performer} />
           <div className="mx-auto max-w-5xl">
             <PerformerCareer performerId={performer.id} onSelect={onSelect} />
           </div>
@@ -845,6 +848,28 @@ function MuseMore({
       )}
       {current === "photos" && <PerformerPhotos performerId={performer.id} name={performer.name} />}
     </section>
+  );
+}
+
+/**
+ * This profile's private note on her, first in About: what you like about
+ * her, favourite scenes, what to look for next. ⌘K finds her by its words,
+ * so the suggestions are refreshed along with her page.
+ */
+export function MuseNote({ performer }: { performer: PerformerDetail }) {
+  const queryClient = useQueryClient();
+  return (
+    <div className="mx-auto max-w-2xl">
+      <NoteEditor
+        note={performer.note ?? null}
+        placeholder={`What you love about ${performer.name}, only for you…`}
+        onSave={async (note) => {
+          await savePerformerNote(performer.id, note);
+          await queryClient.invalidateQueries({ queryKey: qk.performer.detail(performer.id) });
+          void queryClient.invalidateQueries({ queryKey: qk.searchSuggestions.all });
+        }}
+      />
+    </div>
   );
 }
 

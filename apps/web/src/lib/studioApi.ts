@@ -66,6 +66,10 @@ export type StudioDetail = {
   defaultCategoryId: number | null;
   /** The StashDB studio it is linked to, or null. */
   stashdbId: string | null;
+  /** Whether a watermark was found in the same place across its videos. */
+  hasLogo?: boolean;
+  /** Whether its videos play with that watermark cropped off (a video can say otherwise). */
+  hideLogo?: boolean;
   parent: StudioRef | null;
   /** Its direct sites. */
   sites: StudioRef[];
@@ -123,12 +127,13 @@ export async function createStudio(name: string): Promise<StudioRef> {
 }
 
 /**
- * Sets the network a studio belongs to (null takes it out of one) and the
- * home tile its videos are filed under (null defers to the network).
+ * Sets the network a studio belongs to (null takes it out of one), the
+ * home tile its videos are filed under (null defers to the network), and
+ * whether its watermark is cropped off while its videos play.
  */
 export async function saveStudio(
   id: number,
-  patch: { parentId?: number | null; defaultCategoryId?: number | null },
+  patch: { parentId?: number | null; defaultCategoryId?: number | null; hideLogo?: boolean },
 ): Promise<void> {
   await send(`/api/studios/${id}`, "PATCH", patch);
 }

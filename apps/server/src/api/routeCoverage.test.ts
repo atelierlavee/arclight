@@ -207,6 +207,7 @@ const GATED_DELETES: Record<string, string> = {
 const UNGATED_DELETES: Record<string, string> = {
   "/api/fire-marks/:id": "one fire mark the user made; no library record or history goes",
   "/api/taste/dismissals/:id": "takes back a Not for me; only a suggestion comes back, nothing is removed",
+  "/api/taste/moods/:id": "one of this profile's own moods and when it was on; nothing in the library is touched",
   "/api/collections/:id": "a hand-made grouping; the items themselves are untouched",
   "/api/collections/:id/items/:mediaItemId": "takes an item out of a collection, not the library",
   "/api/performers/:id/image": "custom artwork; the performer and their links stay",

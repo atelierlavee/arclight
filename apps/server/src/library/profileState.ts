@@ -3,7 +3,7 @@
 
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { mediaItems, mediaItemTypes, profileItemState } from "../db/schema.js";
+import { mediaItems, mediaItemTypes, profileItemState, profilePerformerState } from "../db/schema.js";
 
 /**
  * Per-profile favourite / rating / watch later / note, as SQL fragments.
@@ -136,6 +136,26 @@ export function itemNote(profileId: number, item: ItemRef): SQL<string | null> {
 /** As a search condition: this profile's note on the item contains the pattern. */
 export function itemNoteMatches(profileId: number, item: ItemRef, pattern: string): SQL {
   return sql`exists (select 1 from profile_item_state pis where pis.profile_id = ${profileId} and pis.media_item_id = ${item} and pis.note ilike ${pattern})`;
+}
+
+/**
+ * Writes this profile's private note on a performer, creating the row if
+ * the profile has never touched them. An upsert for the same reason as
+ * setItemState: two quick saves cannot race into a duplicate key.
+ */
+export async function setPerformerNote(profileId: number, performerId: number, note: string | null): Promise<void> {
+  await db
+    .insert(profilePerformerState)
+    .values({ profileId, performerId, note })
+    .onConflictDoUpdate({
+      target: [profilePerformerState.profileId, profilePerformerState.performerId],
+      set: { note },
+    });
+}
+
+/** As a search condition: this profile's note on the performer contains the pattern. */
+export function performerNoteMatches(profileId: number, performer: ItemRef, pattern: string): SQL {
+  return sql`exists (select 1 from profile_performer_state pps where pps.profile_id = ${profileId} and pps.performer_id = ${performer} and pps.note ilike ${pattern})`;
 }
 
 /** One item's state for one profile, defaults when it has never been touched. */

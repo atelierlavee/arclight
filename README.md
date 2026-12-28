@@ -15,22 +15,28 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
 
 - **Organising.** New videos wait in an Inbox, where one **Sync** with StashDB
   fills in the title, date, tags, cover, muses, studio and chapters. Tags,
-  ratings, favourites, notes, fire marks, collections (manual or rule-based),
-  series and albums.
+  ratings, favourites, notes (on videos and muses), fire marks, collections
+  (manual or rule-based), series and albums.
 - **Watching.** Hover previews, a seek bar with thumbnails and a "most
   watched" curve, chapters, subtitles, a queue, per-video picture settings
-  (brightness, contrast, saturation), and casting to Chromecast or AirPlay.
-  Videos the browser can't play are converted on the fly.
+  (brightness, contrast, saturation), even volume across videos, a pause
+  screen with the video's details, rating on the end card, and casting to
+  Chromecast or AirPlay. Videos the browser can't play are converted on the
+  fly. **Hide logo** crops a studio's corner watermark off while playing
+  (found automatically; never blurred or stretched).
   **Scene reading** gives every video chapters where ThePornDB has none,
   named by position (learned from your videos that have ThePornDB chapters),
-  and a guess at its best part, from your fire marks and the sound, before
-  you've watched it.
+  a guess at its best part, from your fire marks and the sound, before
+  you've watched it, and **Skip to the action**: a jump past the intro to
+  first contact, or start there automatically.
 - **Discovery.**
   - Muse and studio pages, and a feed of new scenes from who you follow,
-    including ones on StashDB you don't have yet.
+    including ones on StashDB you don't have yet, all muses or one at a time.
   - A **taste engine** that learns from your ratings, o's, fire marks and
     rewatches, and picks for you: Made for tonight on Home (built around one
     muse), For you in Surprise me and Channels. "Not for me" teaches it.
+    Set tonight's **mood** (Slow & sensual, Rough, Quickie, or your own) and
+    picks follow it until 6 am; each mood learns separately.
   - The **library map**: every video on one zoomable map, similar scenes side
     by side in named regions. View it by your taste or by what you haven't
     explored.
@@ -38,7 +44,8 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
 - **Local AI (optional, runs on your machine through Ollama).**
   - Search by meaning, and More like this by meaning.
   - **Ask** (Tab in ⌘K): questions about your library and StashDB, and
-    actions like queueing or building a collection, always confirmed first.
+    actions like queueing, building a collection or setting a mood, always
+    confirmed first.
   - **Visual search**: find photos and moments inside videos by what the
     picture shows ("in the shower", "black lingerie").
   - It also sharpens the taste engine and the map. Everything works without
@@ -49,6 +56,9 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
   - Discreet mode blurs every image (`Ctrl/Cmd + Shift + H`).
   - Private viewing records nothing.
   - A decoy password opens an empty library.
+  - Playback pauses and mutes when headphones disconnect.
+  - On the Mac app: blank in screen sharing and screenshots, pauses (and can
+    lock) when the Mac sleeps, and thumbnails stay out of Spotlight.
 
 ## Running it
 

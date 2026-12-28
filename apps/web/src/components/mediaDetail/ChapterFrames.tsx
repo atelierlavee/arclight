@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { cellStyle } from "../ContactSheet";
 import { SharpFrame } from "../SharpFrame";
 import { formatTimestamp, useScrubSprite } from "@/lib/scrubSprite";
-import { setChapterFavorite, type Marker } from "@/lib/markerApi";
+import { setChapterFavorite, type Marker, type MarkerData } from "@/lib/markerApi";
 import { qk } from "@/lib/queryKeys";
 import { framingStyle, thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";
 import { cn, formatDuration } from "@/lib/utils";
@@ -40,9 +40,12 @@ export function ChapterFrames({
     mutationFn: ({ startSeconds, on }: { startSeconds: number; on: boolean }) =>
       setChapterFavorite(item.id, startSeconds, on),
     onMutate: ({ startSeconds, on }) => {
-      const previous = queryClient.getQueryData<Marker[]>(qk.markers(item.id));
-      queryClient.setQueryData<Marker[]>(qk.markers(item.id), (list) =>
-        list?.map((m) => (m.startSeconds === startSeconds ? { ...m, isFavorite: on } : m)),
+      const previous = queryClient.getQueryData<MarkerData>(qk.markers(item.id));
+      queryClient.setQueryData<MarkerData>(qk.markers(item.id), (data) =>
+        data && {
+          ...data,
+          markers: data.markers.map((m) => (m.startSeconds === startSeconds ? { ...m, isFavorite: on } : m)),
+        },
       );
       return { previous };
     },

@@ -1,41 +1,47 @@
 # Feature ideas queue
 
-**Status:** ten features queued (below). The eight fun features further down were all built on 2026-12-17.
+**Status:** one feature queued (below); the ten queued on 2026-12-28 were built the same day. The eight fun features further down were all built on 2026-12-17.
 
 ## Queued (not started)
-- **Moods for the taste engine** (queued 2026-12-28). Pick tonight's mood
+- **Ask remembers you** (queued 2026-12-28). Say "remember that…" in Ask
+  and, once you confirm, it keeps up to 10 short lines about you for every
+  future chat; listed and editable in Settings › Personal, private to each
+  profile. Full plan: [ask-memory-plan.md](ask-memory-plan.md).
+
+## Built 2026-12-28 (to check on the Mac)
+- **Moods for the taste engine** (built 2026-12-28). Pick tonight's mood
   (Slow & sensual, Rough, Solo, Girls only, Group, Quickie, or your own) in
   Made for tonight, Surprise me, Channels' For you or Ask; picks follow it
   until 6 am, and each mood learns from what you watch in it. Full plan:
   [taste-moods-plan.md](taste-moods-plan.md).
-- **Skip to the action** (queued 2026-12-28). A "Skip to the action · 6:42"
+- **Skip to the action** (built 2026-12-28). A "Skip to the action · 6:42"
   button at the start of a video, and an optional "Start at the action" setting.
   The point is the first sexual contact, found from ThePornDB chapters, the
   picture, or set by hand. Full plan: [skip-to-action-plan.md](skip-to-action-plan.md).
-- **Even volume** (queued 2026-12-28). Every video plays at about the same
+- **Even volume** (built 2026-12-28). Every video plays at about the same
   loudness, using the loudness scene reading already measures. A switch in
   Settings › Look. Full plan: [even-volume-plan.md](even-volume-plan.md).
-- **Hide logo by cropping** (queued 2026-12-28). Finds a studio's corner
+- **Hide logo by cropping** (built 2026-12-28). Finds a studio's corner
   watermark and crops that strip off during playback (no blur, no stretch),
   per video or per studio. Full plan: [hide-logo-plan.md](hide-logo-plan.md).
-- **Wanted and the calendar, filtered to one muse** (queued 2026-12-28). A
+- **Wanted and the calendar, filtered to one muse** (built 2026-12-28). A
   "For: Everyone →" picker on Wanted and the calendar; a muse's page links to
   her releases on the calendar (its own Wanted tab already lists her missing
   scenes). Full plan:
   [wanted-muse-filter-plan.md](wanted-muse-filter-plan.md).
-- **Headphones guard** (queued 2026-12-28). When headphones or AirPods
+- **Headphones guard** (built 2026-12-28). When headphones or AirPods
   disconnect mid-video, everything pauses and mutes before sound reaches the
   speakers. Full plan: [headphones-guard-plan.md](headphones-guard-plan.md).
-- **Muse notes** (queued 2026-12-28). A private note on a muse's page,
+- **Muse notes** (built 2026-12-28). A private note on a muse's page,
   searchable from ⌘K. Brings back performer notes removed on 2026-12-18.
   Full plan: [muse-notes-plan.md](muse-notes-plan.md).
-- **Pause screen** (queued 2026-12-28). After a few seconds paused, the
+- **Pause screen** (built 2026-12-28). After a few seconds paused, the
   video dims and shows "You're watching": title, studio, date, time left,
   muses, chapter and description. Full plan: [pause-screen-plan.md](pause-screen-plan.md).
-- **Rate on the end card** (queued 2026-12-28). When a video finishes, one
+- **Rate on the end card** (built 2026-12-28). When a video finishes, one
   card with stars and the o button, plus Up next when something is queued.
   Full plan: [end-card-rating-plan.md](end-card-rating-plan.md).
-- **Mac app privacy** (queued 2026-12-28). Three small fixes: the window is
+- **Mac app privacy** (built 2026-12-28). Three small fixes: the window is
   blank in screen shares and screenshots; the Mac sleeping pauses playback
   (and locks, with "Lock when I switch away" on); thumbnails move out of Spotlight's reach. Full plan:
   [mac-privacy-plan.md](mac-privacy-plan.md).

@@ -1,7 +1,6 @@
 # Plan: muse notes
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 **Note:** this brings back a removed feature. Performer notes were added in
 d5a377e and removed on 2026-12-18 in 6f06d24 ("remove overlapping features").

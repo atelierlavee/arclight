@@ -1,7 +1,6 @@
 # Plan: hide logo by cropping
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 Many studios stamp a logo in a corner for the whole video. The owner wants it

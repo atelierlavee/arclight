@@ -10,6 +10,7 @@ import { enableEmbedQueue } from "./ai/embedQueue.js";
 import { enableImageQueue } from "./ai/imageQueue.js";
 import { enableMapQueue } from "./library/map.js";
 import { enableSceneReading } from "./library/sceneReading.js";
+import { enableLogoDetection } from "./library/logoDetect.js";
 import { ensureVectorStore } from "./ai/vectorStore.js";
 import { startChatPruneSchedule } from "./ai/ask/chats.js";
 import { startScanSchedule } from "./scanner/schedule.js";
@@ -80,6 +81,9 @@ enableMapQueue();
 // Chapters and a heat guess for every video, read from its frames and sound
 // while the machine is free.
 enableSceneReading();
+// Where each studio's watermark sits, for Hide logo, from frames grabbed
+// while the machine is free.
+enableLogoDetection();
 // Saved Ask chats past their profile's Keep chats choice.
 startChatPruneSchedule();
 await startScanSchedule();

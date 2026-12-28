@@ -20,10 +20,10 @@ import { StashDbSceneReel } from "./StashDbSceneReel";
  */
 export function PerformerWanted({ performerId, bare = false }: { performerId: number; bare?: boolean }) {
   const isOwner = useIsOwner();
-  const key = qk.wanted.performer(performerId);
+  const key = qk.wanted.performer(performerId, "all");
   // The first visit can fetch the whole catalogue from StashDB, so it is kept
   // a while rather than asked for again on every return to the page.
-  const { data } = useQuery({ queryKey: key, queryFn: () => fetchPerformerWanted(performerId), staleTime: 10 * 60_000 });
+  const { data } = useQuery({ queryKey: key, queryFn: () => fetchPerformerWanted(performerId, { allStudios: true }), staleTime: 10 * 60_000 });
 
   if (!data?.configured) return null;
   if (!data.linked) {
@@ -37,6 +37,22 @@ export function PerformerWanted({ performerId, bare = false }: { performerId: nu
   if (data.missing.length === 0) return null;
 
   const count = data.missing.length;
+  // This is already her own list, so Wanted opens on everyone; the calendar
+  // shows when hers came out, which her page doesn't.
+  const links = (
+    <>
+      <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
+        All muses in Wanted <ArrowRight className="size-3.5" />
+      </Link>
+      <Link
+        to="/feed"
+        search={{ view: "calendar", performerId }}
+        className="ml-4 inline-flex items-center gap-1 font-medium text-foreground hover:text-primary"
+      >
+        Her releases on the calendar <ArrowRight className="size-3.5" />
+      </Link>
+    </>
+  );
   const reel = (
     <StashDbSceneReel
       scenes={data.missing}
@@ -50,9 +66,7 @@ export function PerformerWanted({ performerId, bare = false }: { performerId: nu
         <p className="text-center text-sm text-muted-foreground">
           <span className="font-semibold tabular-nums text-primary">{count.toLocaleString()}</span>{" "}
           {count === 1 ? "scene" : "scenes"} on StashDB you don't have, from every studio.{" "}
-          <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
-            Everyone you're missing <ArrowRight className="size-3.5" />
-          </Link>
+          {links}
         </p>
         {reel}
       </div>
@@ -72,9 +86,7 @@ export function PerformerWanted({ performerId, bare = false }: { performerId: nu
         </h2>
         <p className="text-sm text-muted-foreground">
           From every studio. Still out of reach.{" "}
-          <Link to="/wanted" className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary">
-            Everyone you're missing <ArrowRight className="size-3.5" />
-          </Link>
+          {links}
         </p>
       </div>
       {reel}

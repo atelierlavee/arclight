@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Contrast, Droplet, SunMedium, type LucideIcon } from "lucide-react";
 import { PICTURE_DEFAULT, PICTURE_RANGE, isDefaultPicture, type Picture } from "@/lib/playerPrefs";
 import { cn } from "@/lib/utils";
+import { Switch } from "@/components/SettingsSection";
 
 /** One-tap looks for the usual problems; the sliders fine-tune from there. */
 const PRESETS: { label: string; picture: Picture }[] = [
@@ -32,11 +33,14 @@ export function PictureControl({
   open,
   onToggle,
   onChange,
+  hideLogo,
 }: {
   picture: Picture;
   open: boolean;
   onToggle: () => void;
   onChange: (change: Partial<Picture>) => void;
+  /** Hide logo for this video; left out when no watermark was found or it isn't this profile's to change. */
+  hideLogo?: { on: boolean; onChange: (on: boolean) => void };
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const adjusted = !isDefaultPicture(picture);
@@ -104,6 +108,16 @@ export function PictureControl({
               />
             ))}
           </div>
+
+          {hideLogo && (
+            <div className="mt-4 flex items-center gap-3 border-t border-white/10 pt-3">
+              <label htmlFor="picture-hide-logo" className="flex-1">
+                <span className="block text-xs">Hide logo</span>
+                <span className="block text-[11px] text-white/50">Crops off the strip with the studio's watermark.</span>
+              </label>
+              <Switch id="picture-hide-logo" checked={hideLogo.on} onChange={hideLogo.onChange} />
+            </div>
+          )}
         </div>
       )}
     </div>

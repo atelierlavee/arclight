@@ -156,6 +156,24 @@ describe("asking", () => {
     expect(body.message.actions).toEqual([]);
   });
 
+  it("suggests tonight's mood by name, and leaves it to the user to confirm", async () => {
+    script("suggest_action", { type: "setMood", mood: "something slow" }, "Switch to Slow & sensual?");
+    const body = (await call(cookie, "POST", "/api/ai/ask", { message: "I'm in the mood for something slow" })).json();
+    expect(body.message.actions).toEqual([
+      { type: "setMood", mood: { id: expect.any(Number), name: "Slow & sensual" }, outcome: null },
+    ]);
+    expect((await call(cookie, "GET", "/api/taste/moods")).json().active).toBeNull();
+
+    model.calls = 0;
+    script("suggest_action", { type: "setMood", mood: "any mood" }, "Back to any mood?");
+    const any = (await call(cookie, "POST", "/api/ai/ask", { message: "any mood" })).json();
+    expect(any.message.actions).toEqual([{ type: "setMood", mood: null, outcome: null }]);
+
+    model.calls = 0;
+    script("suggest_action", { type: "setMood", mood: "Underwater" }, "Hm.");
+    expect((await call(cookie, "POST", "/api/ai/ask", { message: "underwater mood" })).json().message.actions).toEqual([]);
+  });
+
   it("doesn't let another profile suggest collection changes", async () => {
     await makeStudio("Vixen");
     const guest = await signInOtherProfile();

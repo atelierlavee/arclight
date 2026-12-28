@@ -144,6 +144,13 @@ export const mediaItems = pgTable("media_items", {
   // match was found, so a library-wide fetch does not ask about it again.
   tpdbSceneId: text("tpdb_scene_id"),
   tpdbCheckedAt: timestamp("tpdb_checked_at"),
+  // Where the action starts, in seconds, set by hand from the player's More
+  // menu (library/actionStart.ts). Shared by every profile and beats any guess.
+  actionStartManual: integer("action_start_manual"),
+  // Hide logo (library/logoDetect.ts): crop the studio's watermark while
+  // this video plays. Null follows the studio's choice; true or false is
+  // this video's own, and beats it. Shared by every profile.
+  hideLogo: boolean("hide_logo"),
   // The StashDB scene this video was synced from, and when. Re-sync opens
   // straight on it instead of searching again.
   stashdbSceneId: text("stashdb_scene_id"),
@@ -389,6 +396,12 @@ export const studios = pgTable(
     }),
     // The StashDB studio this one is, set by a sync (a network gets its own).
     stashdbId: text("stashdb_id"),
+    // Where its watermark sits, as fractions of the frame, once at least
+    // three of its videos agree (library/logoDetect.ts). Null until then.
+    logoBox: jsonb("logo_box").$type<LogoBox>(),
+    // Whether its videos play with that watermark cropped off, unless a
+    // video says otherwise (media_items.hide_logo).
+    hideLogo: boolean("hide_logo").notNull().default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   // Case-insensitive, same reasoning as performers: "[Vixen]" and a typed
@@ -881,9 +894,21 @@ export const profileTasteDismissals = pgTable(
     mediaItemId: integer("media_item_id")
       .notNull()
       .references(() => mediaItems.id, { onDelete: "cascade" }),
+    /**
+     * Said while a mood was on: "not for this mood", so it only keeps the
+     * video out of that mood (library/tasteMoods.ts). Null is "not for me" at all.
+     */
+    moodId: integer("mood_id").references(() => tasteMoods.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.profileId, table.mediaItemId] })],
+  // One "not for me" per video and mood, the plain one counting as mood 0.
+  (table) => [
+    uniqueIndex("profile_taste_dismissals_profile_item_mood_idx").on(
+      table.profileId,
+      table.mediaItemId,
+      sql`coalesce(${table.moodId}, 0)`,
+    ),
+  ],
 );
 
 /**
@@ -896,8 +921,55 @@ export const profileTaste = pgTable("profile_taste", {
   profileId: integer("profile_id")
     .primaryKey()
     .references(() => profiles.id, { onDelete: "cascade" }),
-  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+  /** Null until the first reset: the row can exist just to hold a mood. */
+  resetAt: timestamp("reset_at", { withTimezone: true }),
+  /** Tonight's mood (library/tasteMoods.ts), on every device until `moodUntil`. */
+  moodId: integer("mood_id").references(() => tasteMoods.id, { onDelete: "set null" }),
+  moodUntil: timestamp("mood_until", { withTimezone: true }),
+  /** The starter moods were made once; deleting them all must not bring them back. */
+  moodsSeeded: boolean("moods_seeded").default(false).notNull(),
 });
+
+/**
+ * A profile's moods for the taste engine (library/tasteMoods.ts): a name, the
+ * tags that make a video fit it, and an optional length limit. Six starters
+ * are made on first use; each profile edits its own.
+ */
+export const tasteMoods = pgTable(
+  "taste_moods",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tagIds: integer("tag_ids").array().default(sql`'{}'::integer[]`).notNull(),
+    maxMinutes: integer("max_minutes"),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("taste_moods_profile_idx").on(table.profileId, table.position)],
+);
+
+/**
+ * When each mood was on. What a profile did inside a mood's periods is what
+ * that mood learns from; `endedAt` is null while it is still on.
+ */
+export const tasteMoodPeriods = pgTable(
+  "taste_mood_periods",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    moodId: integer("mood_id")
+      .notNull()
+      .references(() => tasteMoods.id, { onDelete: "cascade" }),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (table) => [index("taste_mood_periods_profile_mood_idx").on(table.profileId, table.moodId)],
+);
 
 /**
  * The library map (library/map.ts): every video's place on one 2D map where
@@ -955,7 +1027,32 @@ export const videoReadings = pgTable("video_readings", {
   loudness: jsonb("loudness").$type<number[]>(),
   /** The sound has been read (or found missing), so it isn't tried again. */
   loudnessDone: boolean("loudness_done").notNull().default(false),
+  /** Where the action probably starts, in seconds (library/actionStart.ts); null when nothing was found. */
+  actionStart: integer("action_start"),
+  /** What found it: tpdb (its chapters), picture (the frames) or position (the read chapters). */
+  actionSource: text("action_source").$type<"tpdb" | "picture" | "position">(),
+  /** What the guess was made from (the learned centres and this video's chapters), to notice a change. */
+  actionKey: text("action_key"),
   readAt: timestamp("read_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** A watermark's place in the frame, every value a fraction of its width or height. */
+export type LogoBox = { x: number; y: number; w: number; h: number };
+
+/**
+ * Logo detection (library/logoDetect.ts): where each video's watermark sits,
+ * found by looking for a patch in a corner that stays still while the rest of
+ * the picture changes. Rebuilt from the files, so left out of backups.
+ */
+export const videoLogos = pgTable("video_logos", {
+  mediaItemId: integer("media_item_id")
+    .primaryKey()
+    .references(() => mediaItems.id, { onDelete: "cascade" }),
+  /** The watermark's box; null when none was found or the video couldn't tell. */
+  box: jsonb("box").$type<LogoBox>(),
+  /** Which file and which version of the check it was read with, to notice a change of either. */
+  framesKey: text("frames_key"),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 /**
@@ -1152,7 +1249,7 @@ export const mediaItemEmbeddings = pgTable(
 );
 /** An action the chatbot suggested, and what became of it. */
 export type AiChatAction = {
-  type: "watchLater" | "addToCollection" | "createSmartCollection" | "queue" | "play" | "follow";
+  type: "watchLater" | "addToCollection" | "createSmartCollection" | "queue" | "play" | "follow" | "setMood";
   /** Everything the client needs to carry it out; checked when it was proposed. */
   [key: string]: unknown;
   /** Null until the person confirms or cancels it. */

@@ -24,6 +24,8 @@ function listen<T extends unknown[]>(channel: string, callback: (...args: T) => 
  * - The menu bar companion: the main window reports what it shows and takes
  *   navigate and panic orders; the panel reads the report, opens pages in
  *   the main window and panics.
+ * - shell:sleep: the Mac is going to sleep or its screen is locking; the
+ *   main window pauses, and locks if "Lock when I switch away" is on.
  */
 contextBridge.exposeInMainWorld("arcDesktop", {
   touchId: (purpose: string, challenge: string): Promise<string | null> =>
@@ -37,6 +39,7 @@ contextBridge.exposeInMainWorld("arcDesktop", {
   onPing: (callback: () => void) => listen("shell:ping", callback),
   reportNowPlaying: (state: unknown) => ipcRenderer.send("shell:now-playing", state),
   onCommand: (callback: (command: unknown) => void) => listen("companion:command", callback),
+  onSleep: (callback: () => void) => listen("shell:sleep", callback),
 
   // Menu bar panel.
   shellState: (): Promise<unknown> => ipcRenderer.invoke("shell:state"),

@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { mediaItemMarkers, mediaItems, profileChapterFavorites, studios } from "../db/schema.js";
 import { readChapterMarkers } from "../library/sceneReading.js";
+import { actionFor } from "../library/actionStart.js";
 import { itemReachable, viewerProfile } from "../library/visibility.js";
 import {
   fetchTpdbMarkers,
@@ -154,12 +155,50 @@ export async function markerRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(mediaItemMarkers.mediaItemId, id))
       .orderBy(asc(mediaItemMarkers.startSeconds), asc(mediaItemMarkers.id))
       .limit(MAX_MARKERS_PER_ITEM);
+    // Where the action starts (library/actionStart.ts), for Skip to the action.
+    const action = await actionFor(id, markers);
     // ThePornDB's chapters when it has them; otherwise the ones read from
     // the picture (library/sceneReading.ts), if the video has been read.
-    if (markers.length > 0) return { markers, source: "tpdb" };
+    if (markers.length > 0) return { markers, source: "tpdb", action };
     const read = await readChapterMarkers(id, profile);
-    return { markers: read, source: read.length > 0 ? "read" : null };
+    return { markers: read, source: read.length > 0 ? "read" : null, action };
   });
+
+  // Sets where the action starts by hand, for every profile, or clears it
+  // (null) so the guess comes back. The owner's, like the rest of a video's
+  // details (auth/ownerRoutes.ts).
+  app.put<{ Params: { id: string }; Body: { seconds?: unknown } | undefined }>(
+    "/api/media-items/:id/action-start",
+    async (request, reply) => {
+      const id = Number(request.params.id);
+      if (!(await itemReachable(request, id))) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const seconds = request.body?.seconds;
+      const [item] = await db
+        .select({ duration: mediaItems.durationSeconds })
+        .from(mediaItems)
+        .where(eq(mediaItems.id, id));
+      const valid =
+        seconds === null ||
+        (typeof seconds === "number" &&
+          Number.isFinite(seconds) &&
+          seconds >= 0 &&
+          (item?.duration == null || seconds < item.duration));
+      if (!valid) {
+        reply.code(400);
+        return { error: "seconds must be a time within the video, or null" };
+      }
+      const manual = seconds === null ? null : Math.round(seconds);
+      await db.update(mediaItems).set({ actionStartManual: manual }).where(eq(mediaItems.id, id));
+      const markers = await db
+        .select({ title: mediaItemMarkers.title, startSeconds: mediaItemMarkers.startSeconds })
+        .from(mediaItemMarkers)
+        .where(eq(mediaItemMarkers.mediaItemId, id));
+      return { action: await actionFor(id, markers) };
+    },
+  );
 
   // Favourites a chapter for this profile, or takes it back. Named by the
   // chapter's start, which is what survives a re-sync replacing the markers.

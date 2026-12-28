@@ -8,7 +8,8 @@ import { Play, X } from "lucide-react";
 import type { MediaCardItem } from "../MediaCard";
 import { PageRibbon } from "../PageRibbon";
 import { PreviewClip } from "../PreviewClip";
-import { dismissPick, fetchTastePicks, reasonLine, undoDismiss, type TastePick } from "@/lib/tasteApi";
+import { MoodPicker } from "../MoodPicker";
+import { dismissPick, fetchTastePicks, reasonLine, undoDismiss, type MoodRef, type TastePick } from "@/lib/tasteApi";
 import { framingStyle, thumbnailUrl } from "@/lib/mediaItemApi";
 import { fetchPerformer, performerPortraitUrl, portraitStyle } from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
@@ -22,6 +23,22 @@ const ASKED = 24;
 const SHOWN = 12;
 
 type Muse = { id: number; name: string };
+
+/** The starter moods' lines; a mood of your own gets the last one. */
+const MOOD_LINES: Record<string, string> = {
+  "slow & sensual": "Nothing rushed tonight. Every touch lingers.",
+  rough: "No gentleness tonight. Just what you came for.",
+  solo: "One body, all of your attention.",
+  "girls only": "Soft hands, slow kisses. Just them.",
+  group: "Tonight, more is more.",
+  quickie: "Short, sharp, and exactly enough.",
+};
+
+/** The line under the heading: what it knows, or what tonight's mood asks for. */
+export function moodLine(mood: MoodRef): string {
+  if (!mood) return "It knows what you finished, and what you finished to. No judgement. Just more.";
+  return MOOD_LINES[mood.name.toLowerCase()] ?? `${mood.name}, and nothing else. Everything here agrees.`;
+}
 
 /**
  * The muse the section is built around: the one the engine names most often
@@ -54,6 +71,10 @@ export function spotlightMuse(picks: TastePick[]): Muse | null {
  * saying why). "Not for me" takes a pick away and teaches the
  * engine; the toast can take it back.
  *
+ * Tonight's mood is chosen in the header (MoodPicker); the picks and the
+ * line under the heading follow it, and a mood nothing fits says so rather
+ * than showing something else.
+ *
  * Renders nothing until the engine knows this profile well enough — a row
  * of guesses would be worse than no row.
  */
@@ -80,10 +101,11 @@ export function MadeForTonight({
         old ? { ...old, items: old.items.filter((item) => item.id !== id) } : old,
       );
     },
-    onSuccess: (_data, id) => {
+    onSuccess: ({ moodId }, id) => {
       toast({
         title: "Noted. Fewer like that.",
-        action: { label: "Undo", onClick: () => void undoDismiss(id).then(refresh) },
+        // Takes back only the one just said, in the mood it was said in.
+        action: { label: "Undo", onClick: () => void undoDismiss(id, moodId).then(refresh) },
       });
       refresh();
     },
@@ -94,7 +116,9 @@ export function MadeForTonight({
   const muse = spotlightMuse(all);
   const hers = muse ? all.filter((item) => item.performers?.some((p) => p.id === muse.id)) : [];
   const picks = [...hers, ...all.filter((item) => !hers.includes(item))].slice(0, SHOWN);
-  if (!data?.ready || picks.length < 3) return null;
+  const mood = data?.mood ?? null;
+  // With a mood on, even a few picks (or none) are shown: the mood asked for them.
+  if (!data?.ready || (picks.length < 3 && !mood)) return null;
 
   return (
     <section
@@ -120,34 +144,39 @@ export function MadeForTonight({
         <h2 id="made-for-tonight" className="text-4xl font-black leading-[0.95] tracking-tighter md:text-6xl">
           Your <span className="text-primary">usual sins</span>
         </h2>
-        <p className="max-w-xl text-sm text-muted-foreground md:text-base">
-          It knows what you finished, and what you finished to. No judgement. Just more.
-        </p>
+        <p className="max-w-xl text-sm text-muted-foreground md:text-base">{moodLine(mood)}</p>
+        <MoodPicker />
       </div>
 
-      {/* From tablet width up: her photo as a portrait column, and the picks
-          beside it as a strip two rows tall that scrolls sideways. */}
-      <div className="relative flex flex-col gap-4 md:h-[26rem] md:flex-row md:gap-5 lg:h-[30rem]">
-        <Spotlight muse={muse} fallback={picks[0]} />
-        <ul className="-mr-6 grid min-w-0 flex-1 snap-x auto-cols-[16rem] grid-flow-col grid-cols-none grid-rows-2 gap-4 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] md:-mr-14 md:auto-cols-[22rem] md:gap-5 md:pr-14 lg:auto-cols-[25.5rem]">
-          {picks.map((item, index) => (
-            <li
-              key={item.id}
-              className="animate-fade-in min-h-0 snap-start [animation-fill-mode:both]"
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              <Frame
-                item={item}
-                reason={muse && item.performers?.some((p) => p.id === muse.id) ? null : reasonLine(item.reason)}
-                preview={preview && hovered === item.id}
-                onHover={(on) => setHovered(on ? item.id : null)}
-                onOpen={onOpen}
-                onDismiss={() => dismiss.mutate(item.id)}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
+      {picks.length === 0 ? (
+        <p className="relative pb-6 text-sm text-muted-foreground md:text-base">
+          Nothing in your library fits this mood yet.
+        </p>
+      ) : (
+        // From tablet width up: her photo as a portrait column, and the picks
+        // beside it as a strip two rows tall that scrolls sideways.
+        <div className="relative flex flex-col gap-4 md:h-[26rem] md:flex-row md:gap-5 lg:h-[30rem]">
+          <Spotlight muse={muse} fallback={picks[0]} />
+          <ul className="-mr-6 grid min-w-0 flex-1 snap-x auto-cols-[16rem] grid-flow-col grid-cols-none grid-rows-2 gap-4 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] md:-mr-14 md:auto-cols-[22rem] md:gap-5 md:pr-14 lg:auto-cols-[25.5rem]">
+            {picks.map((item, index) => (
+              <li
+                key={item.id}
+                className="animate-fade-in min-h-0 snap-start [animation-fill-mode:both]"
+                style={{ animationDelay: `${index * 50}ms` }}
+              >
+                <Frame
+                  item={item}
+                  reason={muse && item.performers?.some((p) => p.id === muse.id) ? null : reasonLine(item.reason)}
+                  preview={preview && hovered === item.id}
+                  onHover={(on) => setHovered(on ? item.id : null)}
+                  onOpen={onOpen}
+                  onDismiss={() => dismiss.mutate(item.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

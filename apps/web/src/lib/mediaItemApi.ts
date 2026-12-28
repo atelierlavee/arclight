@@ -82,7 +82,21 @@ export type MediaItemDetail = {
   /** Detail responses only — the source file's own dates and size. */
   fileModifiedAt?: string | null;
   fileSizeBytes?: number | null;
+  /**
+   * Detail responses only — even volume's gain in dB for this video, from
+   * the sound scene reading measured; null until it has been read.
+   */
+  gainDb?: number | null;
+  /**
+   * Detail responses only — Hide logo: the strip holding the studio's
+   * watermark (a fraction of the picture, from one edge) and whether it is
+   * cropped off while playing. Null when no watermark was found.
+   */
+  logoCrop?: LogoCrop | null;
 };
+
+/** Where a watermark is cropped from, and how much of the picture goes with it. */
+export type LogoCrop = { edge: "top" | "bottom" | "left" | "right"; fraction: number; hidden: boolean };
 
 /**
  * Thumbnail URL for an item, carrying a version token.
@@ -298,6 +312,20 @@ export async function setItemNote(id: number, note: string | null): Promise<void
     body: JSON.stringify({ note }),
   });
   if (!res.ok) throw new Error(`Failed to save the note: ${res.status}`);
+}
+
+/**
+ * Hide logo for one video: true or false is its own choice, null follows its
+ * studio. Owner only. Resolves to the crop as it now stands.
+ */
+export async function setHideLogo(id: number, hide: boolean | null): Promise<LogoCrop | null> {
+  const res = await fetch(`/api/media-items/${id}/hide-logo`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hide }),
+  });
+  if (!res.ok) throw new Error(`Failed to update Hide logo: ${res.status}`);
+  return ((await res.json()) as { logoCrop: LogoCrop | null }).logoCrop;
 }
 
 /** Marks an item organised, or takes the mark back. Owner only. */

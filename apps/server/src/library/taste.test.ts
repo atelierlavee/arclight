@@ -25,7 +25,7 @@ beforeEach(async () => {
   ({ libraryId } = await makeLibrary());
 });
 
-const call = (method: "GET" | "POST" | "DELETE", url: string, body?: unknown, as = cookie) =>
+const call = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, as = cookie) =>
   app.inject({ method, url, headers: { cookie: as }, ...(body !== undefined ? { payload: body as object } : {}) });
 const picks = async (as = cookie) => (await call("GET", "/api/taste/picks?limit=24", undefined, as)).json();
 
@@ -42,7 +42,7 @@ describe("learning", () => {
     await scene("Liked 1", ava, 5);
     await scene("Liked 2", ava, 5);
     await scene("Unseen", ava);
-    expect(await picks()).toEqual({ ready: false, items: [] });
+    expect(await picks()).toEqual({ ready: false, items: [], mood: null });
   });
 
   it("puts the muse you keep rating highly first, and says so", async () => {
@@ -160,7 +160,7 @@ describe("what it suggests", () => {
 
     expect((await call("POST", "/api/taste/dismissals", { mediaItemId: one })).statusCode).toBe(200);
     expect((await picks()).items.map((i: { id: number }) => i.id)).not.toContain(one);
-    expect((await call("GET", "/api/taste")).json().dismissed).toEqual([{ id: one, title: "One" }]);
+    expect((await call("GET", "/api/taste")).json().dismissed).toEqual([{ id: one, title: "One", mood: null }]);
 
     await call("DELETE", `/api/taste/dismissals/${one}`);
     expect((await picks()).items.map((i: { id: number }) => i.id)).toContain(one);
@@ -253,9 +253,13 @@ describe("privacy", () => {
     const { userId } = await testAccount();
     const [decoy] = await db.insert(profiles).values({ userId, name: "tester", isDecoy: true }).returning();
     const decoyCookie = await sessionCookie(userId, decoy.id);
-    expect(await picks(decoyCookie)).toEqual({ ready: false, items: [] });
-    expect((await call("GET", "/api/taste/surprise", undefined, decoyCookie)).json()).toEqual({ ready: false, item: null });
+    expect(await picks(decoyCookie)).toEqual({ ready: false, items: [], mood: null });
+    expect((await call("GET", "/api/taste/surprise", undefined, decoyCookie)).json()).toEqual({ ready: false, item: null, mood: null });
     expect((await call("GET", "/api/taste", undefined, decoyCookie)).json().muses).toEqual([]);
+    // No moods either: none made, and none can be chosen.
+    expect((await call("GET", "/api/taste/moods", undefined, decoyCookie)).json()).toEqual({ moods: [], active: null, until: null });
+    expect((await call("PUT", "/api/taste/mood", { moodId: null, until: null }, decoyCookie)).statusCode).toBe(404);
+    expect((await call("GET", "/api/taste", undefined, decoyCookie)).json().moods).toEqual([]);
   });
 
   it("only learns from watch history since the reset", async () => {

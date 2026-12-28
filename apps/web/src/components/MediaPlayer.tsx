@@ -28,7 +28,12 @@ import { PlayerControls } from "./mediaDetail/PlayerControls";
 import { PlayerMedia } from "./mediaDetail/PlayerMedia";
 import { PreviewOverlay } from "./mediaDetail/PreviewOverlay";
 import { WatchMasthead } from "./mediaDetail/WatchMasthead";
-import { UpNextCard } from "./mediaDetail/UpNextCard";
+import { EndCard } from "./mediaDetail/EndCard";
+import { PauseScreen } from "./mediaDetail/PauseScreen";
+import { usePauseScreen } from "./mediaDetail/usePauseScreen";
+import { endCardVisible, pauseScreenAllowed } from "./mediaDetail/playerOverlays";
+import { useEvenVolume } from "./mediaDetail/useEvenVolume";
+import { usePlaybackSwitch } from "@/lib/playerPrefs";
 import { MIN_RESUMABLE_SECONDS } from "./mediaDetail/playerUtils";
 import { useCastStream } from "./mediaDetail/useCastStream";
 import { useToggleWatchLater } from "@/lib/watchLater";
@@ -42,6 +47,8 @@ import { usePlaybackProgress } from "./mediaDetail/usePlaybackProgress";
 import { useSubtitles, useSubtitleTracks } from "./mediaDetail/useSubtitles";
 import { usePlayerControlsVisibility } from "./mediaDetail/usePlayerControlsVisibility";
 import { usePlayerData } from "./mediaDetail/usePlayerData";
+import { useActionPointActions } from "./mediaDetail/SkipToAction";
+import { useHideLogoToggle, useLogoCrop } from "./mediaDetail/useLogoCrop";
 import { usePlayerKeyboard } from "./mediaDetail/usePlayerKeyboard";
 import { useQueueAdvance } from "./mediaDetail/useQueueAdvance";
 import { useDesktopNowPlaying } from "@/lib/desktopNowPlaying";
@@ -50,7 +57,7 @@ import { useVideoPlayback, type PlayerMode } from "./mediaDetail/useVideoPlaybac
 import { usePicture } from "./mediaDetail/usePicture";
 import { qk } from "@/lib/queryKeys";
 import { useIsOwner } from "@/lib/profile";
-import { adjacentPositionStart } from "@/lib/markerApi";
+import { adjacentPositionStart, layoutMarkers, markerAt } from "@/lib/markerApi";
 import { fetchSeriesDetail, nextEpisodeInSeries } from "@/lib/seriesApi";
 
 /**
@@ -153,8 +160,9 @@ export function MediaPlayer({
   const scrollRef = useRef<HTMLDivElement>(null);
   const playerAreaRef = useRef<HTMLDivElement>(null);
 
-  const { markers, scrubSprite, heatmapBuckets, predictedHeat, categories, fireMarks, addFireMark } =
+  const { markers, action, actionKnown, scrubSprite, heatmapBuckets, predictedHeat, categories, fireMarks, addFireMark } =
     usePlayerData({ viewingId, item, mode, mini, videoRef });
+  const actionPoint = useActionPointActions(viewingId);
   const { updateKind, toggleFavorite, saveFraming, toggleWatched, toggleOrganised, countO } =
     useItemActions({
       viewingId,
@@ -177,6 +185,8 @@ export function MediaPlayer({
   const { showPlayerControls, revealPlayerControls, scheduleHideControls } =
     usePlayerControlsVisibility(mode);
   const picture = usePicture(viewingId);
+  // Start at the action: a play from the start begins where the action does.
+  const startAtAction = usePlaybackSwitch("startAtAction");
   const playback = useVideoPlayback({
     videoRef,
     item,
@@ -188,8 +198,11 @@ export function MediaPlayer({
     startAt,
     itemId,
     resolveStart: leanBack.resolveStart,
+    startAtAction,
+    actionStart: action?.start ?? null,
+    actionKnown,
   });
-  const { skipSeconds, startPosition, seekTo, startPlaying } = playback;
+  const { skipSeconds, startPosition, seekTo, startPlaying, playFromStart } = playback;
 
   // The <video> is remounted when the mode changes, so listen afresh each time.
   useEffect(() => {
@@ -204,6 +217,16 @@ export function MediaPlayer({
     events.forEach((name) => video.addEventListener(name, sync));
     return () => events.forEach((name) => video.removeEventListener(name, sync));
   }, [mode, viewingId]);
+
+  // The end card: which video reached its end, and which one's card was
+  // closed. Both by id, so moving to another video resets them without an
+  // effect.
+  const [endedId, setEndedId] = useState<number | null>(null);
+  const [endCardClosedId, setEndCardClosedId] = useState<number | null>(null);
+  // Playing again (a replay, a seek back) means it is no longer at its end.
+  useEffect(() => {
+    if (videoPlaying) setEndedId(null);
+  }, [videoPlaying]);
 
   const subtitleTracks = useSubtitleTracks(viewingId, isVideo && mode === "playing");
   const subtitles = useSubtitles({ videoRef, tracks: subtitleTracks, mode, videoId: viewingId });
@@ -241,6 +264,39 @@ export function MediaPlayer({
       startPosition.current = seconds;
     },
   });
+
+  // Even volume: every video at about the same loudness. Not while casting,
+  // where the TV plays the file itself.
+  const evenVolume = usePlaybackSwitch("evenVolume");
+  useEvenVolume(
+    videoRef,
+    item?.id === viewingId ? item.gainDb : null,
+    evenVolume && mode === "playing" && isVideo && !cast.casting,
+  );
+
+  // Hide logo: the studio's watermark strip cropped off while playing. Not
+  // while casting either, where the TV plays the file itself.
+  const logoCrop = item?.id === viewingId ? (item.logoCrop ?? null) : null;
+  const cropStyle = useLogoCrop({
+    videoRef,
+    crop: logoCrop?.hidden ? logoCrop : null,
+    active: mode === "playing" && isVideo && !cast.casting,
+    mode,
+    videoId: viewingId,
+  });
+  const setHideLogo = useHideLogoToggle(viewingId);
+
+  // The pause screen: what you're watching, after a few seconds paused.
+  const pauseDetails = usePlaybackSwitch("pauseDetails");
+  const pauseScreenActive = pauseScreenAllowed({
+    setting: pauseDetails,
+    playing: mode === "playing",
+    isVideo,
+    mini,
+    discreet,
+    casting: cast.casting,
+  });
+  const pauseScreenShown = usePauseScreen({ videoRef, active: pauseScreenActive, playing: videoPlaying });
   const { miniPosition, miniWidth, dragHandlers, resizeHandlers } =
     useMiniPlayerFrame(mini, revealPlayerControls);
 
@@ -262,6 +318,13 @@ export function MediaPlayer({
     replayed ? heatmapBuckets : guessedHeat,
     item?.durationSeconds ?? videoRef.current?.duration ?? 0,
   );
+
+  /** The Skip to the action pill. */
+  function skipToAction() {
+    if (!action) return;
+    seekTo(action.start);
+    void videoRef.current?.play().catch(() => {});
+  }
 
   function jumpToBestPart() {
     if (bestPart === null) return;
@@ -342,7 +405,7 @@ export function MediaPlayer({
     markWatched: () => toggleWatched.mutate(true),
     showItem,
     startPlaying: (position) =>
-      startPlaying(item ? leanBack.resolveStart(item, position) : position),
+      playFromStart(item ? leanBack.resolveStart(item, position) : position),
   });
   const { queueBeside, nextQueuedItem } = queue;
   // The Mac app's menu bar panel shows and drives what plays here.
@@ -431,7 +494,7 @@ export function MediaPlayer({
       watchedPending={toggleWatched.isPending}
       organisedPending={toggleOrganised.isPending}
       hallOfFamePin={hallOfFamePin}
-      onStartPlaying={startPlaying}
+      onStartPlaying={playFromStart}
       onToggleFavorite={toggleFavorite}
       onToggleWatched={(next) => toggleWatched.mutate(next)}
       onToggleWatchLater={(next) => void toggleWatchLater(item, next)}
@@ -442,6 +505,12 @@ export function MediaPlayer({
       onToggleOrganised={(next) => toggleOrganised.mutate(next)}
       onEdit={() => setEditing(true)}
       canEdit={!isMobile && isOwner}
+      onActionStartsHere={
+        isOwner && isVideo && mode === "playing"
+          ? () => actionPoint.setHere(videoRef.current?.currentTime ?? playback.currentTime)
+          : undefined
+      }
+      onClearActionStart={isOwner && action?.source === "manual" ? actionPoint.clear : undefined}
     />
   );
 
@@ -619,6 +688,7 @@ export function MediaPlayer({
               onTimeUpdate={progress.handleTimeUpdate}
               onPause={progress.handlePause}
               onEnded={() => {
+                if (item) setEndedId(item.id);
                 queue.handleEnded();
                 // The last video of a session: nothing left to move on to.
                 if (leanBack.session && !nextQueuedItem) endLeanBack();
@@ -630,6 +700,7 @@ export function MediaPlayer({
               }}
               onVideoDoubleClick={screenModes.toggleFullscreen}
               pictureFilter={picture.filter}
+              cropStyle={cropStyle}
             />
 
             {mode === "playing" && isVideo && !mini && (
@@ -658,6 +729,11 @@ export function MediaPlayer({
                   visible={showPlayerControls}
                   onSeek={seekTo}
                   onJumpToBest={jumpToBestPart}
+                  action={
+                    action
+                      ? { start: action.start, startedAt: startPosition.current, onSkip: skipToAction }
+                      : undefined
+                  }
                   besidePanel={queueOverVideo}
                 />
               </>
@@ -668,9 +744,48 @@ export function MediaPlayer({
               <XRayPanel performers={item.performers} visible={showPlayerControls} />
             )}
 
-            {queue.showUpNext && nextQueuedItem && !leanBack.session && (
-              <UpNextCard item={nextQueuedItem} onPlayNext={queue.playNextQueued} />
+            {/* Not even mounted when it can't show, so discreet mode never
+                has the title in the page, faded out or not. */}
+            {pauseScreenActive && item?.itemType === "video" && (
+              <PauseScreen
+                visible={pauseScreenShown}
+                title={item.title}
+                studio={item.studio}
+                releaseDate={item.releaseDate}
+                durationSeconds={item.durationSeconds}
+                performers={item.performers}
+                description={item.description}
+                currentTime={playback.currentTime}
+                chapter={
+                  pauseScreenShown
+                    ? markerAt(
+                        layoutMarkers(markers, item.durationSeconds ?? videoRef.current?.duration ?? 0),
+                        playback.currentTime,
+                      )?.title ?? null
+                    : null
+                }
+              />
             )}
+
+            {/* The end card: rate it while it's fresh, and what's next. */}
+            {item &&
+              endCardVisible({
+                playing: mode === "playing",
+                isVideo,
+                mini,
+                leanBack: leanBack.session !== null,
+                lastStretchWithQueue: queue.showUpNext,
+                ended: endedId === item.id,
+                closed: endCardClosedId === item.id,
+              }) && (
+                <EndCard
+                  item={item}
+                  next={nextQueuedItem}
+                  onPlayNext={queue.playNextQueued}
+                  onCountO={countO}
+                  onClose={() => setEndCardClosedId(item.id)}
+                />
+              )}
 
             {leanBack.session && mode === "playing" && !mini && (
               <LeanBackBar
@@ -695,7 +810,7 @@ export function MediaPlayer({
                 item={item}
                 canResume={canResume}
                 muted={playback.muted}
-                onStartPlaying={startPlaying}
+                onStartPlaying={playFromStart}
                 onToggleMuted={playback.toggleMuted}
                 progressPercent={progressPercent}
               />
@@ -747,6 +862,9 @@ export function MediaPlayer({
                   picture.setOpen((v) => !v);
                 }}
                 onChangePicture={picture.set}
+                hideLogo={
+                  logoCrop && isOwner ? { on: logoCrop.hidden, onChange: (on) => void setHideLogo(on) } : undefined
+                }
                 onApplySkipSeconds={playback.applySkipSeconds}
                 onFire={addFireMark}
                 oCount={item.oCount}
@@ -832,7 +950,7 @@ export function MediaPlayer({
                       onTogglePlay={() =>
                         mode === "playing"
                           ? playback.togglePlay()
-                          : startPlaying(canResume ? item.lastPositionSeconds : 0)
+                          : playFromStart(canResume ? item.lastPositionSeconds : 0)
                       }
                       onBackToVideo={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                     />

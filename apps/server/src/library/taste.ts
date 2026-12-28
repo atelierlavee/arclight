@@ -1,12 +1,13 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { vectorsReady } from "../ai/vectorStore.js";
 import { EMBED_MODEL } from "../ai/ollama.js";
 import { IMAGE_MODEL } from "../ai/clip.js";
 import { visibleItemsSql } from "./visibility.js";
+import { activeMood, moodModel } from "./tasteMoods.js";
 
 /**
  * The taste engine: one private picture of what a profile likes, learned from
@@ -40,13 +41,17 @@ import { visibleItemsSql } from "./visibility.js";
  * missing a part (no vectors yet) is judged on the rest.
  *
  * Everything is computed from tables the app already keeps; nothing is
- * stored but "Not for me" and the reset time. One model per profile is kept
- * in memory and rebuilt when the profile's signals change.
+ * stored but "Not for me", the reset time and the moods. One model per
+ * profile is kept in memory and rebuilt when the profile's signals change.
+ *
+ * Moods (library/tasteMoods.ts) sit on top: while one is on, pickCandidates
+ * keeps only what fits it, and each mood learns from what happened while it
+ * was on, with the same signals and parts as here.
  */
 
 const HALF_LIFE_DAYS = 120;
 /** Below this many videos you have shown a liking for, there is nothing to go on. */
-const MIN_LIKED = 3;
+export const MIN_LIKED = 3;
 const PART_WEIGHTS = { people: 0.45, meaning: 0.3, picture: 0.25 } as const;
 /**
  * How long a built model is trusted without even checking the signals again:
@@ -82,9 +87,23 @@ export type TasteModel = {
   /** Internals the reasons are drawn from. */
   detail: Map<number, Detail>;
   likedVectors: { id: number; title: string; vector: number[] }[];
+  /** Who and what is in every visible video, kept for the moods (library/tasteMoods.ts). */
+  library: LibraryIndex | null;
 };
 
-type Affinity = { id: number; name: string; score: number };
+export type Affinity = { id: number; name: string; score: number };
+type Named = { id: number; name: string };
+
+/** Every visible video and who and what is in it, read once per model. */
+export type LibraryIndex = {
+  visible: Set<number>;
+  studioOf: Map<number, Named | null>;
+  castOf: Map<number, Named[]>;
+  tagsOf: Map<number, Named[]>;
+  durationOf: Map<number, number | null>;
+  /** 0–1: how rare a tag is in the library; tags everyone has say little. */
+  rarity: (tagId: number) => number;
+};
 type Detail = {
   people: number | null;
   meaning: number | null;
@@ -94,7 +113,7 @@ type Detail = {
   studio: Affinity | null;
 };
 
-type Signal = {
+export type Signal = {
   rating: number | null;
   os: number;
   fires: number;
@@ -149,15 +168,34 @@ async function signatureOf(profile: number): Promise<string> {
   return rows[0]?.s ?? "";
 }
 
-async function resetAt(profile: number): Promise<Date> {
+export async function resetAt(profile: number): Promise<Date> {
   const { rows } = await db.execute<{ reset_at: Date }>(
     sql`select reset_at from profile_taste where profile_id = ${profile}`,
   );
   return rows[0]?.reset_at ? new Date(rows[0].reset_at) : new Date(0);
 }
 
-/** Every video this profile has done something with, and what. */
-async function readSignals(profile: number, since: Date): Promise<Map<number, Signal>> {
+/**
+ * The condition that a dated row fell inside one of a mood's periods. Watch
+ * time is logged by the hour, so for it the period's start is rounded down
+ * to the hour too, or the first hour of a mood would never count.
+ */
+function inMood(profile: number, moodId: number | null, column: string, hourly = false): SQL {
+  if (moodId === null) return sql`true`;
+  const start = hourly ? sql`date_trunc('hour', tmp.started_at)` : sql`tmp.started_at`;
+  return sql`exists (select 1 from taste_mood_periods tmp
+    where tmp.profile_id = ${profile} and tmp.mood_id = ${moodId}
+    and ${sql.raw(column)} >= ${start} and ${sql.raw(column)} < coalesce(tmp.ended_at, now()))`;
+}
+
+/**
+ * Every video this profile has done something with, and what.
+ *
+ * With a mood, only what happened while that mood was on, and only that
+ * mood's "Not for me". Ratings carry no date, so they say nothing about a
+ * mood and are left to the overall taste.
+ */
+export async function readSignals(profile: number, since: Date, moodId: number | null = null): Promise<Map<number, Signal>> {
   const out = new Map<number, Signal>();
   const at = (id: number): Signal => {
     let s = out.get(id);
@@ -174,26 +212,30 @@ async function readSignals(profile: number, since: Date): Promise<Map<number, Si
   };
 
   const [rated, os, fires, watched, played, heat, dismissed] = await Promise.all([
-    db.execute<{ id: number; rating: number }>(sql`
-      select media_item_id as id, rating from profile_item_state
-      where profile_id = ${profile} and rating is not null`),
+    moodId === null
+      ? db.execute<{ id: number; rating: number }>(sql`
+          select media_item_id as id, rating from profile_item_state
+          where profile_id = ${profile} and rating is not null`)
+      : { rows: [] as { id: number; rating: number }[] },
     db.execute<{ id: number; n: number; last: Date }>(sql`
       select media_item_id as id, count(*)::int as n, max(created_at) as last from o_events
-      where profile_id = ${profile} and created_at > ${since} group by 1`),
+      where profile_id = ${profile} and created_at > ${since} and ${inMood(profile, moodId, "o_events.created_at")} group by 1`),
     db.execute<{ id: number; n: number; last: Date }>(sql`
       select media_item_id as id, count(*)::int as n, max(created_at) as last from fire_marks
-      where profile_id = ${profile} and created_at > ${since} group by 1`),
+      where profile_id = ${profile} and created_at > ${since} and ${inMood(profile, moodId, "fire_marks.created_at")} group by 1`),
     db.execute<{ id: number; secs: number; last: Date }>(sql`
       select media_item_id as id, sum(seconds)::int as secs, max(hour) as last from watch_log
-      where profile_id = ${profile} and hour > ${since} group by 1`),
+      where profile_id = ${profile} and hour > ${since} and ${inMood(profile, moodId, "watch_log.hour", true)} group by 1`),
     db.execute<{ id: number; completed: Date | null; plays: number; updated: Date }>(sql`
       select media_item_id as id, completed_at as completed, play_count as plays, updated_at as updated
-      from playback_states where profile_id = ${profile} and updated_at > ${since}`),
+      from playback_states where profile_id = ${profile} and updated_at > ${since}
+      and ${inMood(profile, moodId, "playback_states.updated_at")}`),
     db.execute<{ id: number; replays: number }>(sql`
       select media_item_id as id, sum(greatest(count - 1, 0))::int as replays from playback_heatmap
       where profile_id = ${profile} group by 1`),
     db.execute<{ id: number }>(sql`
-      select media_item_id as id from profile_taste_dismissals where profile_id = ${profile}`),
+      select media_item_id as id from profile_taste_dismissals where profile_id = ${profile}
+      and ${moodId === null ? sql`mood_id is null` : sql`mood_id = ${moodId}`}`),
   ]);
 
   for (const r of rated.rows) at(r.id).rating = r.rating;
@@ -291,7 +333,7 @@ function cosine(a: number[], b: number[]): number {
 }
 
 /** Each value's rank among the others, as 0–1 (ties share the middle). */
-function percentiles(values: Map<number, number>): Map<number, number> {
+export function percentiles(values: Map<number, number>): Map<number, number> {
   const sorted = [...values.entries()].sort((a, b) => a[1] - b[1]);
   const out = new Map<number, number>();
   const n = sorted.length;
@@ -311,11 +353,7 @@ async function buildModel(profile: number): Promise<TasteModel> {
   const since = await resetAt(profile);
   const signals = await readSignals(profile, since);
 
-  const weights = new Map<number, number>();
-  for (const [id, s] of signals) {
-    const w = weightOf(s, now);
-    if (w !== 0) weights.set(id, w);
-  }
+  const weights = weightsOf(signals, now);
   const liked = [...weights.entries()].filter(([, w]) => w > 0.25).map(([id]) => id);
   const dismissed = new Set([...signals].filter(([, s]) => s.dismissed).map(([id]) => id));
   const counts = {
@@ -338,123 +376,19 @@ async function buildModel(profile: number): Promise<TasteModel> {
     signals: counts,
     detail: new Map(),
     likedVectors: [],
+    library: null,
   };
   if (liked.length < MIN_LIKED) return empty;
 
-  // Every visible video, and who/what is in it.
-  const [videos, cast, tagged] = await Promise.all([
-    db.execute<{ id: number; studio_id: number | null; studio: string | null }>(sql`
-      select mi.id, mi.studio_id, s.name as studio from media_items mi
-      join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
-      left join studios s on s.id = mi.studio_id
-      where ${visibleItemsSql("mi", profile)}`),
-    db.execute<{ item: number; id: number; name: string }>(sql`
-      select mip.media_item_id as item, p.id, p.name from media_item_performers mip
-      join performers p on p.id = mip.performer_id`),
-    db.execute<{ item: number; id: number; name: string }>(sql`
-      select mit.media_item_id as item, t.id, t.name from media_item_tags mit
-      join tags t on t.id = mit.tag_id`),
-  ]);
-  const visible = new Set(videos.rows.map((v) => v.id));
-  const studioOf = new Map(videos.rows.map((v) => [v.id, v.studio_id !== null ? { id: v.studio_id, name: v.studio ?? "" } : null]));
-  // A video you reacted to that is no longer visible still says something about you.
-  const missingStudios = [...weights.keys()].filter((id) => !studioOf.has(id));
-  if (missingStudios.length > 0) {
-    const { rows } = await db.execute<{ id: number; studio_id: number | null; studio: string | null }>(sql`
-      select mi.id, mi.studio_id, s.name as studio from media_items mi
-      left join studios s on s.id = mi.studio_id where mi.id in ${missingStudios}`);
-    for (const r of rows) studioOf.set(r.id, r.studio_id !== null ? { id: r.studio_id, name: r.studio ?? "" } : null);
-  }
-  const group = (rows: { item: number; id: number; name: string }[]) => {
-    const byItem = new Map<number, { id: number; name: string }[]>();
-    for (const r of rows) {
-      const list = byItem.get(r.item) ?? [];
-      list.push({ id: r.id, name: r.name });
-      byItem.set(r.item, list);
-    }
-    return byItem;
-  };
-  const castOf = group(cast.rows);
-  const tagsOf = group(tagged.rows);
-
-  // How much you go for each muse, studio and tag: the weights of the videos
-  // they are in, over the square root of how many — so ten loved scenes of one
-  // muse beat one loved scene each of ten, but not by tenfold.
-  const affinity = (pick: (id: number) => { id: number; name: string }[]) => {
-    const sum = new Map<number, { name: string; total: number; n: number }>();
-    for (const [item, w] of weights) {
-      for (const e of pick(item)) {
-        const a = sum.get(e.id) ?? { name: e.name, total: 0, n: 0 };
-        a.total += w;
-        a.n += 1;
-        sum.set(e.id, a);
-      }
-    }
-    const out = new Map<number, Affinity>();
-    for (const [id, a] of sum) out.set(id, { id, name: a.name, score: a.total / Math.sqrt(a.n) });
-    return out;
-  };
-  const museAff = affinity((id) => castOf.get(id) ?? []);
-  const studioAff = affinity((id) => {
-    const s = studioOf.get(id);
-    return s ? [s] : [];
-  });
-  // Tags everyone has say little: weighted by how rare they are in the library.
-  const tagDf = new Map<number, number>();
-  for (const id of visible) for (const t of tagsOf.get(id) ?? []) tagDf.set(t.id, (tagDf.get(t.id) ?? 0) + 1);
-  const total = Math.max(visible.size, 2);
-  const rarity = (tagId: number) => Math.log((total + 1) / ((tagDf.get(tagId) ?? 0) + 1)) / Math.log(total + 1);
-  const tagAffRaw = affinity((id) => tagsOf.get(id) ?? []);
-  const tagAff = new Map([...tagAffRaw].map(([id, a]) => [id, { ...a, score: a.score * rarity(id) }]));
+  const library = await readLibrary(profile, weights);
+  const { visible } = library;
 
   // Part 1, people: the muse you go for most, the studio, the best few tags.
-  const peopleRaw = new Map<number, number>();
-  const detail = new Map<number, Detail>();
-  for (const id of visible) {
-    const muses = (castOf.get(id) ?? []).map((p) => museAff.get(p.id)).filter((a): a is Affinity => !!a);
-    const bestMuse = muses.sort((a, b) => b.score - a.score)[0] ?? null;
-    const s = studioOf.get(id);
-    const studio = s ? (studioAff.get(s.id) ?? null) : null;
-    const tagScores = (tagsOf.get(id) ?? [])
-      .map((t) => tagAff.get(t.id))
-      .filter((a): a is Affinity => !!a)
-      .sort((a, b) => b.score - a.score);
-    const topTags = tagScores.slice(0, 3);
-    const tagMean = topTags.length ? topTags.reduce((sum, a) => sum + a.score, 0) / 3 : 0;
-    const value = 0.5 * (bestMuse?.score ?? 0) + 0.2 * (studio?.score ?? 0) + 0.3 * tagMean;
-    peopleRaw.set(id, value);
-    detail.set(id, { people: null, meaning: null, picture: null, bestMuse, bestTag: tagScores[0] ?? null, studio });
-  }
+  const people = peopleScores(library, weights);
+  const detail = people.detail;
 
   // Part 2, meaning: the text vectors "More like this" uses.
-  const meaningRaw = new Map<number, number>();
-  const likedVectors: TasteModel["likedVectors"] = [];
-  if (vectorsReady()) {
-    const ids = [...weights.keys()];
-    const { rows } = await db.execute<{ id: number; v: string; title: string }>(sql`
-      select e.media_item_id as id, e.embedding::text as v, mi.title from media_item_embeddings e
-      join media_items mi on mi.id = e.media_item_id
-      where e.model = ${EMBED_MODEL} and e.media_item_id in ${ids}`);
-    let centre: number[] | null = null;
-    for (const r of rows) {
-      const w = weights.get(r.id) ?? 0;
-      const v = parseVector(r.v);
-      // Dislikes push away, but only half as hard: one bad night shouldn't
-      // throw the whole picture.
-      const k = w > 0 ? w : w * 0.5;
-      if (!centre) centre = new Array(v.length).fill(0);
-      for (let i = 0; i < v.length; i++) centre[i] += k * v[i];
-      if (w > 0.25) likedVectors.push({ id: r.id, title: r.title, vector: v });
-    }
-    const target = centre ? normalise(centre) : null;
-    if (target && likedVectors.length >= 2) {
-      const literal = `[${target.join(",")}]`;
-      const { rows: sims } = await db.execute<{ id: number; sim: number }>(sql`
-        select media_item_id as id, 1 - (embedding <=> ${literal}::vector) as sim
-        from media_item_embeddings where model = ${EMBED_MODEL}`);
-      for (const r of sims) if (visible.has(r.id)) meaningRaw.set(r.id, Number(r.sim));
-    }
-  }
+  const { raw: meaningRaw, likedVectors } = await meaningScores(weights, visible);
 
   // Part 3, picture: what was on screen at your fire marks.
   const pictureRaw = new Map<number, number>();
@@ -484,13 +418,13 @@ async function buildModel(profile: number): Promise<TasteModel> {
     }
   }
 
-  const people = percentiles(peopleRaw);
+  const peoplePct = percentiles(people.raw);
   const meaning = percentiles(meaningRaw);
   const picture = percentiles(pictureRaw);
   const scores = new Map<number, number>();
   for (const id of visible) {
     const d = detail.get(id)!;
-    d.people = people.get(id) ?? null;
+    d.people = peoplePct.get(id) ?? null;
     d.meaning = meaning.get(id) ?? null;
     d.picture = picture.get(id) ?? null;
     let sum = 0;
@@ -507,22 +441,170 @@ async function buildModel(profile: number): Promise<TasteModel> {
     scores.set(id, weight > 0 ? sum / weight : 0);
   }
 
-  const top = (aff: Map<number, Affinity>, n: number) =>
-    [...aff.values()].filter((a) => a.score > 0).sort((a, b) => b.score - a.score).slice(0, n);
-
   return {
     ready: true,
     scores,
     weights,
     dismissed,
-    muses: top(museAff, 8),
-    tags: top(tagAff, 10),
-    studios: top(studioAff, 5),
+    muses: topAffinities(people.muses, 8),
+    tags: topAffinities(people.tags, 10),
+    studios: topAffinities(people.studios, 5),
     parts: { meaning: meaningRaw.size > 0, picture: pictureRaw.size > 0 },
     signals: counts,
     detail,
     likedVectors,
+    library,
   };
+}
+
+/** How much each video was liked or not, leaving out the ones that say nothing. */
+export function weightsOf(signals: Map<number, Signal>, now = Date.now()): Map<number, number> {
+  const weights = new Map<number, number>();
+  for (const [id, s] of signals) {
+    const w = weightOf(s, now);
+    if (w !== 0) weights.set(id, w);
+  }
+  return weights;
+}
+
+/** Every visible video, who and what is in it, and how rare each tag is. */
+async function readLibrary(profile: number, weights: Map<number, number>): Promise<LibraryIndex> {
+  const [videos, cast, tagged] = await Promise.all([
+    db.execute<{ id: number; studio_id: number | null; studio: string | null; duration: number | null }>(sql`
+      select mi.id, mi.studio_id, s.name as studio, mi.duration_seconds as duration from media_items mi
+      join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
+      left join studios s on s.id = mi.studio_id
+      where ${visibleItemsSql("mi", profile)}`),
+    db.execute<{ item: number; id: number; name: string }>(sql`
+      select mip.media_item_id as item, p.id, p.name from media_item_performers mip
+      join performers p on p.id = mip.performer_id`),
+    db.execute<{ item: number; id: number; name: string }>(sql`
+      select mit.media_item_id as item, t.id, t.name from media_item_tags mit
+      join tags t on t.id = mit.tag_id`),
+  ]);
+  const visible = new Set(videos.rows.map((v) => v.id));
+  const durationOf = new Map(videos.rows.map((v) => [v.id, v.duration]));
+  const studioOf = new Map(videos.rows.map((v) => [v.id, v.studio_id !== null ? { id: v.studio_id, name: v.studio ?? "" } : null]));
+  // A video you reacted to that is no longer visible still says something about you.
+  const missingStudios = [...weights.keys()].filter((id) => !studioOf.has(id));
+  if (missingStudios.length > 0) {
+    const { rows } = await db.execute<{ id: number; studio_id: number | null; studio: string | null }>(sql`
+      select mi.id, mi.studio_id, s.name as studio from media_items mi
+      left join studios s on s.id = mi.studio_id where mi.id in ${missingStudios}`);
+    for (const r of rows) studioOf.set(r.id, r.studio_id !== null ? { id: r.studio_id, name: r.studio ?? "" } : null);
+  }
+  const group = (rows: { item: number; id: number; name: string }[]) => {
+    const byItem = new Map<number, Named[]>();
+    for (const r of rows) {
+      const list = byItem.get(r.item) ?? [];
+      list.push({ id: r.id, name: r.name });
+      byItem.set(r.item, list);
+    }
+    return byItem;
+  };
+  const castOf = group(cast.rows);
+  const tagsOf = group(tagged.rows);
+  // Tags everyone has say little: weighted by how rare they are in the library.
+  const tagDf = new Map<number, number>();
+  for (const id of visible) for (const t of tagsOf.get(id) ?? []) tagDf.set(t.id, (tagDf.get(t.id) ?? 0) + 1);
+  const total = Math.max(visible.size, 2);
+  const rarity = (tagId: number) => Math.log((total + 1) / ((tagDf.get(tagId) ?? 0) + 1)) / Math.log(total + 1);
+  return { visible, studioOf, castOf, tagsOf, durationOf, rarity };
+}
+
+/**
+ * How much you go for each muse, studio or tag: the weights of the videos
+ * they are in, over the square root of how many — so ten loved scenes of one
+ * muse beat one loved scene each of ten, but not by tenfold.
+ */
+export function affinity(weights: Map<number, number>, pick: (id: number) => Named[]): Map<number, Affinity> {
+  const sum = new Map<number, { name: string; total: number; n: number }>();
+  for (const [item, w] of weights) {
+    for (const e of pick(item)) {
+      const a = sum.get(e.id) ?? { name: e.name, total: 0, n: 0 };
+      a.total += w;
+      a.n += 1;
+      sum.set(e.id, a);
+    }
+  }
+  const out = new Map<number, Affinity>();
+  for (const [id, a] of sum) out.set(id, { id, name: a.name, score: a.total / Math.sqrt(a.n) });
+  return out;
+}
+
+export function topAffinities(aff: Map<number, Affinity>, n: number): Affinity[] {
+  return [...aff.values()].filter((a) => a.score > 0).sort((a, b) => b.score - a.score).slice(0, n);
+}
+
+/**
+ * The people part for every visible video: the muse you go for most, the
+ * studio and the best few tags, from these weights.
+ */
+export function peopleScores(library: LibraryIndex, weights: Map<number, number>) {
+  const { visible, castOf, studioOf, tagsOf, rarity } = library;
+  const muses = affinity(weights, (id) => castOf.get(id) ?? []);
+  const studios = affinity(weights, (id) => {
+    const s = studioOf.get(id);
+    return s ? [s] : [];
+  });
+  const tags = new Map(
+    [...affinity(weights, (id) => tagsOf.get(id) ?? [])].map(([id, a]) => [id, { ...a, score: a.score * rarity(id) }]),
+  );
+  const raw = new Map<number, number>();
+  const detail = new Map<number, Detail>();
+  for (const id of visible) {
+    const cast = (castOf.get(id) ?? []).map((p) => muses.get(p.id)).filter((a): a is Affinity => !!a);
+    const bestMuse = cast.sort((a, b) => b.score - a.score)[0] ?? null;
+    const s = studioOf.get(id);
+    const studio = s ? (studios.get(s.id) ?? null) : null;
+    const tagScores = (tagsOf.get(id) ?? [])
+      .map((t) => tags.get(t.id))
+      .filter((a): a is Affinity => !!a)
+      .sort((a, b) => b.score - a.score);
+    const topTags = tagScores.slice(0, 3);
+    const tagMean = topTags.length ? topTags.reduce((sum, a) => sum + a.score, 0) / 3 : 0;
+    raw.set(id, 0.5 * (bestMuse?.score ?? 0) + 0.2 * (studio?.score ?? 0) + 0.3 * tagMean);
+    detail.set(id, { people: null, meaning: null, picture: null, bestMuse, bestTag: tagScores[0] ?? null, studio });
+  }
+  return { raw, detail, muses, studios, tags };
+}
+
+/**
+ * The meaning part: every visible video's text vector against the centre of
+ * what these weights like. Empty until at least two liked videos have vectors.
+ */
+export async function meaningScores(
+  weights: Map<number, number>,
+  visible: Set<number>,
+): Promise<{ raw: Map<number, number>; likedVectors: TasteModel["likedVectors"] }> {
+  const raw = new Map<number, number>();
+  const likedVectors: TasteModel["likedVectors"] = [];
+  const ids = [...weights.keys()];
+  if (!vectorsReady() || ids.length === 0) return { raw, likedVectors };
+  const { rows } = await db.execute<{ id: number; v: string; title: string }>(sql`
+    select e.media_item_id as id, e.embedding::text as v, mi.title from media_item_embeddings e
+    join media_items mi on mi.id = e.media_item_id
+    where e.model = ${EMBED_MODEL} and e.media_item_id in ${ids}`);
+  let centre: number[] | null = null;
+  for (const r of rows) {
+    const w = weights.get(r.id) ?? 0;
+    const v = parseVector(r.v);
+    // Dislikes push away, but only half as hard: one bad night shouldn't
+    // throw the whole picture.
+    const k = w > 0 ? w : w * 0.5;
+    if (!centre) centre = new Array(v.length).fill(0);
+    for (let i = 0; i < v.length; i++) centre[i] += k * v[i];
+    if (w > 0.25) likedVectors.push({ id: r.id, title: r.title, vector: v });
+  }
+  const target = centre ? normalise(centre) : null;
+  if (target && likedVectors.length >= 2) {
+    const literal = `[${target.join(",")}]`;
+    const { rows: sims } = await db.execute<{ id: number; sim: number }>(sql`
+      select media_item_id as id, 1 - (embedding <=> ${literal}::vector) as sim
+      from media_item_embeddings where model = ${EMBED_MODEL}`);
+    for (const r of sims) if (visible.has(r.id)) raw.set(r.id, Number(r.sim));
+  }
+  return { raw, likedVectors };
 }
 
 /** Why a video was picked: whichever part of it is most yours. */
@@ -576,6 +658,11 @@ async function nearestLiked(model: TasteModel, id: number): Promise<string | nul
 /**
  * The videos to suggest, best first: not dismissed, not rated down, not
  * already under way (Keep watching has those), and not finished lately.
+ *
+ * While a mood is on (library/tasteMoods.ts) only videos that fit it are
+ * left, ranked by your taste and the mood together, so every place that
+ * picks from here follows tonight's mood without knowing about it. When
+ * nothing fits the answer is empty, never a quiet fall back to the rest.
  */
 export async function pickCandidates(profile: number, model: TasteModel): Promise<number[]> {
   if (!model.ready) return [];
@@ -590,12 +677,15 @@ export async function pickCandidates(profile: number, model: TasteModel): Promis
     union
     select media_item_id from watch_log where profile_id = ${profile} and hour > now() - interval '3 days'`);
   const skip = new Set(rows.map((r) => r.id));
+  const mood = await activeMood(profile);
+  const fit = mood ? await moodModel(profile, mood, model) : null;
   // Videos you already love are fair to suggest again, but they score high
   // on their own account; a handicap lets what you haven't found yet lead.
   const rank = (id: number, score: number) => ((model.weights.get(id) ?? 0) > 0.25 ? score * FAMILIAR : score);
   return [...model.scores.entries()]
     .filter(([id]) => !skip.has(id) && !model.dismissed.has(id))
-    .map(([id, score]) => [id, rank(id, score)] as const)
+    .filter(([id]) => !fit || (fit.fits.has(id) && !fit.dismissed.has(id)))
+    .map(([id, score]) => [id, rank(id, fit ? fit.blend(id, score) : score)] as const)
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])
     .map(([id]) => id);
 }

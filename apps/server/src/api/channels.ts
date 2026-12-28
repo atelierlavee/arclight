@@ -8,6 +8,7 @@ import { profileId } from "../auth/profileContext.js";
 import { visibleItemsSql } from "../library/visibility.js";
 import { studioIdsUnder, tagIdsUnderName } from "../library/hierarchy.js";
 import { pickCandidates, tasteFor } from "../library/taste.js";
+import { activeMood } from "../library/tasteMoods.js";
 
 /**
  * Channels: the library as television.
@@ -205,11 +206,13 @@ async function channelDefs(profile: number): Promise<ChannelDef[]> {
   ];
 
   // Your taste (library/taste.ts): its best picks, once it knows you well
-  // enough to have any. Left off until then rather than shown empty.
+  // enough to have any. Left off until then rather than shown empty. While
+  // a mood is on the picks follow it, and the label says which.
   const taste = await tasteFor(profile);
   const forYou = (await pickCandidates(profile, taste)).slice(0, LINEUP_MAX);
   if (forYou.length > 0) {
-    defs.push({ key: "for-you", label: "For you", kind: "mix", where: sql`mi.id in ${forYou}` });
+    const mood = await activeMood(profile);
+    defs.push({ key: "for-you", label: mood ? `For you · ${mood.name}` : "For you", kind: "mix", where: sql`mi.id in ${forYou}` });
   }
 
   const categories = await db.execute<{ slug: string; label: string }>(

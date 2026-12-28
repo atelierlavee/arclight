@@ -1,7 +1,6 @@
 # Plan: even volume
 
-**Status:** queued (2026-12-28), not started. Planned and agreed with the owner;
-build only when asked.
+**Status:** built 2026-12-28. Still to check on the Mac with the real library.
 
 ## Context
 Studios master their sound very differently, so going from one video to the next often means reaching for the volume. Scene reading ([library/sceneReading.ts](../apps/server/src/library/sceneReading.ts)) already reads every video's sound once in the background, using `LoudnessMeter`, and stores its loudness as dBFS per fiftieth in `video_readings.loudness`. So even volume needs no new processing, only a gain worked out from data that already exists.

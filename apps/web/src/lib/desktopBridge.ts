@@ -96,6 +96,8 @@ export type DesktopBridge = {
   onPing?(callback: () => void): () => void;
   /** Main window: the panic shortcut or button. Returns an unsubscribe. */
   onPanic?(callback: () => void): () => void;
+  /** Main window: the Mac is going to sleep or locking its screen. Returns an unsubscribe. */
+  onSleep?(callback: () => void): () => void;
   /** Panel: the main window's last report. */
   shellState?(): Promise<ShellState>;
   /** Panel: each new report. Returns an unsubscribe. */
@@ -142,6 +144,10 @@ export function onDesktopNavigate(callback: (path: string) => void): () => void 
 
 export function onDesktopPanic(callback: () => void): () => void {
   return desktop()?.onPanic?.(callback) ?? (() => {});
+}
+
+export function onDesktopSleep(callback: () => void): () => void {
+  return desktop()?.onSleep?.(callback) ?? (() => {});
 }
 
 /**

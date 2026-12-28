@@ -39,6 +39,7 @@ import { RankBadge } from "./RankBadge";
 import { useNightShiftRoot } from "@/lib/nightShift";
 import { useScrollLock } from "@/lib/scrollLock";
 import { useDesktopShell } from "@/lib/desktopShell";
+import { useHeadphonesGuard } from "@/lib/headphonesGuard";
 
 /**
  * The root route's component: the frame every page renders inside.
@@ -150,6 +151,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   // The Mac app's menu bar panel: tell it the library is open, and follow
   // its links (lib/desktopShell.ts).
   useDesktopShell();
+  // Headphones gone mid-video: pause and mute everything before the speakers
+  // carry it across the room (lib/headphonesGuard.ts).
+  useHeadphonesGuard();
   const [drawerRequested, setDrawerRequested] = useState(false);
   // Derived rather than reset by an effect, so growing past `md` with the
   // drawer open can never leave a stale overlay over the desktop layout.

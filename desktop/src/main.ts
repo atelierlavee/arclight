@@ -10,6 +10,7 @@ import {
   Menu,
   nativeImage,
   Notification,
+  powerMonitor,
   shell,
   systemPreferences,
   Tray,
@@ -21,7 +22,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { dataPaths, isDev, useDataFolder } from "./paths";
+import { dataPaths, isDev, moveAppDataOutOfSpotlight, useDataFolder } from "./paths";
 import { freePort, startPostgres, type Postgres } from "./postgres";
 import { recentLog, startServer, waitForServer, type RunningServer } from "./server";
 import { DEFAULT_PANIC_SHORTCUT, DEFAULT_SEARCH_SHORTCUT, loadSettings, saveSettings, type Settings } from "./settings";
@@ -85,6 +86,16 @@ function sentBy(event: IpcMainEvent | IpcMainInvokeEvent, win: BrowserWindow | n
   return Boolean(win) && event.sender === win!.webContents && isOwnUrl(event.senderFrame?.url ?? "about:blank");
 }
 
+/**
+ * Keeps a window out of screen sharing, screenshots and screen recordings
+ * while "Hide from Screen Sharing" is on. Every window goes through this as
+ * it is made, and all of them again when the setting changes.
+ */
+function protect(win: BrowserWindow): BrowserWindow {
+  win.setContentProtection(settings.hideFromCapture);
+  return win;
+}
+
 // --- first-run setup -------------------------------------------------------
 
 type SetupResult = {
@@ -96,13 +107,15 @@ type SetupResult = {
 
 function runSetup(): Promise<SetupResult> {
   return new Promise((resolve) => {
-    const win = new BrowserWindow({
-      width: 640,
-      height: 720,
-      resizable: false,
-      title: "Set up Arc Light",
-      webPreferences: { preload: path.join(__dirname, "setupPreload.js"), sandbox: true },
-    });
+    const win = protect(
+      new BrowserWindow({
+        width: 640,
+        height: 720,
+        resizable: false,
+        title: "Set up Arc Light",
+        webPreferences: { preload: path.join(__dirname, "setupPreload.js"), sandbox: true },
+      }),
+    );
     let done = false;
     ipcMain.handle("setup:choose-folder", async () => {
       const result = await dialog.showOpenDialog(win, {
@@ -278,6 +291,7 @@ function showMain(): void {
       contextIsolation: true,
     },
   });
+  protect(mainWindow);
   mainWindow.once("ready-to-show", () => mainWindow?.show());
 
   // The library's own pages stay in the window; anything else (StashDB,
@@ -344,6 +358,7 @@ function showLoading(message: string): BrowserWindow {
     backgroundColor: "#0b0b0f",
     webPreferences: { sandbox: true },
   });
+  protect(win);
   void win.loadFile(path.join(__dirname, "loading.html"), { query: { message } });
   return win;
 }
@@ -594,6 +609,7 @@ function createPanel(): BrowserWindow {
       contextIsolation: true,
     },
   });
+  protect(win);
   win.setAlwaysOnTop(true, "pop-up-menu");
   // Over full-screen apps and on every Space, like a menu. Without
   // skipTransformProcessType, Electron briefly turns the whole app into a
@@ -773,6 +789,16 @@ function buildTray(): void {
         saveSettings(settings);
       },
     },
+    {
+      label: "Hide from Screen Sharing",
+      type: "checkbox",
+      checked: settings.hideFromCapture,
+      click: (item) => {
+        settings.hideFromCapture = item.checked;
+        saveSettings(settings);
+        for (const win of BrowserWindow.getAllWindows()) protect(win);
+      },
+    },
     { type: "separator" },
     {
       label: "Open at Login",
@@ -840,6 +866,16 @@ app.on("window-all-closed", () => {});
 
 app.on("will-quit", () => globalShortcut.unregisterAll());
 
+// Closing the lid, the Mac going to sleep or its screen locking: the page
+// pauses whatever plays, and locks if "Lock when I switch away" is on
+// (apps/web src/lib/autoLock.ts). The windows stay; hiding them is panic's job.
+const onSleep = () => mainWindow?.webContents.send("shell:sleep");
+app.whenReady().then(() => {
+  // powerMonitor can only be used once the app is ready.
+  powerMonitor.on("suspend", onSleep);
+  powerMonitor.on("lock-screen", onSleep);
+});
+
 app.on("before-quit", (event) => {
   if (quitting) return;
   quitting = true;
@@ -852,6 +888,8 @@ app.whenReady().then(async () => {
   // Focus from the start, before the window has said anything.
   syncDockIcon(false);
   buildAppMenu();
+  // Before anything makes the new folder, and long before the server starts.
+  if (moveAppDataOutOfSpotlight()) log("Moved app-data to app-data.noindex, out of Spotlight.");
   const paths = dataPaths();
   for (const dir of [paths.root, paths.appData, paths.backups, paths.logs]) {
     mkdirSync(dir, { recursive: true });

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchTasteLearned, resetTaste, undoDismiss, type TasteLearned } from "@/lib/tasteApi";
+import { ToastProvider } from "@/lib/toast";
 import { SurpriseMe } from "./SurpriseMe";
 import { TasteSettingsSection } from "./TasteSettingsSection";
 
@@ -12,6 +13,7 @@ vi.mock("@/lib/tasteApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/tasteApi")>()),
   fetchTasteLearned: vi.fn(),
   fetchTasteSurprise: vi.fn(),
+  fetchMoods: vi.fn(),
   resetTaste: vi.fn(),
   undoDismiss: vi.fn(),
 }));
@@ -23,7 +25,11 @@ afterEach(() => {
 
 const wrap = (node: React.ReactNode) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>{node}</ToastProvider>
+    </QueryClientProvider>,
+  );
 };
 
 const learned = (over: Partial<TasteLearned> = {}): TasteLearned => ({
@@ -33,8 +39,9 @@ const learned = (over: Partial<TasteLearned> = {}): TasteLearned => ({
   tags: [{ id: 2, name: "Outdoor" }],
   studios: [],
   parts: { meaning: true, picture: true },
-  dismissed: [{ id: 9, title: "Turned down" }],
+  dismissed: [{ id: 9, title: "Turned down", mood: null }],
   resetAt: null,
+  moods: [],
   ...over,
 });
 
@@ -50,7 +57,7 @@ describe("Your taste in Settings", () => {
     expect(screen.getByText(/Learning from 12 rated, 3 with an o, 5 marked hot, 20 finished, and what's on screen/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Take back" }));
-    await waitFor(() => expect(undoDismiss).toHaveBeenCalledWith(9, expect.anything()));
+    await waitFor(() => expect(undoDismiss).toHaveBeenCalledWith(9, null));
 
     fireEvent.click(screen.getByRole("button", { name: "Start over…" }));
     expect(screen.getByText(/Ratings stay/)).toBeInTheDocument();
@@ -86,5 +93,18 @@ describe("For you in Surprise me", () => {
     fireEvent.click(screen.getByRole("button", { name: "For you" }));
     fireEvent.click(screen.getByRole("button", { name: "Pick something" }));
     expect(await screen.findByText(/doesn.t know you yet/)).toBeInTheDocument();
+  });
+
+  it("offers the mood picker for For you, and says when nothing fits the mood", async () => {
+    const { fetchTasteSurprise, fetchMoods } = await import("@/lib/tasteApi");
+    const rough = { id: 3, name: "Rough", tags: [], maxMinutes: null };
+    vi.mocked(fetchMoods).mockResolvedValue({ moods: [rough], active: { id: 3, name: "Rough" }, until: null });
+    vi.mocked(fetchTasteSurprise).mockResolvedValue({ ready: true, item: null, mood: { id: 3, name: "Rough" } });
+    wrap(<SurpriseMe onClose={() => {}} />);
+    expect(screen.queryByRole("group", { name: "Tonight's mood" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "For you" }));
+    expect(await screen.findByRole("button", { name: "Rough", pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pick something" }));
+    expect(await screen.findByText("Nothing in your library fits this mood yet.")).toBeInTheDocument();
   });
 });
