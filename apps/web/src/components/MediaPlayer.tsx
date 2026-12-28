@@ -747,7 +747,6 @@ export function MediaPlayer({
                   picture.setOpen((v) => !v);
                 }}
                 onChangePicture={picture.set}
-                onResetPicture={picture.reset}
                 onApplySkipSeconds={playback.applySkipSeconds}
                 onFire={addFireMark}
                 oCount={item.oCount}

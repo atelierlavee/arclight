@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useState } from "react";
-import { PICTURE_DEFAULT, pictureFilter, readPicture, writePicture, type Picture } from "@/lib/playerPrefs";
+import { pictureFilter, readPicture, writePicture, type Picture } from "@/lib/playerPrefs";
 
 /**
  * The playing video's own picture (brightness, contrast, saturation) and
@@ -26,10 +26,5 @@ export function usePicture(videoId: number) {
     });
   }
 
-  function reset() {
-    writePicture(videoId, PICTURE_DEFAULT);
-    setPicture(PICTURE_DEFAULT);
-  }
-
-  return { picture, filter: pictureFilter(picture), set, reset, open, setOpen };
+  return { picture, filter: pictureFilter(picture), set, open, setOpen };
 }

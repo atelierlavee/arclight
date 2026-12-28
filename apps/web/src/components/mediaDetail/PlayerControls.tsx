@@ -15,9 +15,9 @@ import {
   PictureInPicture2,
   RotateCcw,
   RotateCw,
-  SunMedium,
 } from "lucide-react";
-import { PICTURE_MAX, PICTURE_MIN, PLAYBACK_RATES, SKIP_OPTIONS, isDefaultPicture, type Picture } from "@/lib/playerPrefs";
+import { PLAYBACK_RATES, SKIP_OPTIONS, type Picture } from "@/lib/playerPrefs";
+import { PictureControl } from "./PictureControl";
 import { cn } from "@/lib/utils";
 
 /**
@@ -50,7 +50,6 @@ export function PlayerControls({
   showPicture,
   onTogglePicture,
   onChangePicture,
-  onResetPicture,
   onFire,
   oCount,
   onCountO,
@@ -87,7 +86,6 @@ export function PlayerControls({
   showPicture?: boolean;
   onTogglePicture?: () => void;
   onChangePicture?: (change: Partial<Picture>) => void;
-  onResetPicture?: () => void;
   /** The fire button; the control is left out when not given. */
   onFire?: () => void;
   /** The current profile's count for this item. */
@@ -200,58 +198,13 @@ export function PlayerControls({
       </div>
 
       {/* Left out while casting: the TV draws the picture itself. */}
-      {picture && onTogglePicture && onChangePicture && onResetPicture && !casting && (
-        <div className="relative">
-          <button
-            type="button"
-            onClick={onTogglePicture}
-            aria-label="Picture"
-            aria-expanded={showPicture}
-            title="Picture: brightness, contrast, saturation"
-            className="relative flex size-9 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-colors hover:bg-black/80"
-          >
-            <SunMedium className="size-4" />
-            {/* This video has its own picture. */}
-            {!isDefaultPicture(picture) && (
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-white" />
-            )}
-          </button>
-          {showPicture && (
-            <div className="absolute left-0 top-11 z-10 w-56 space-y-3 rounded-md bg-black/90 p-3 text-xs backdrop-blur-sm">
-              {(
-                [
-                  ["brightness", "Brightness"],
-                  ["contrast", "Contrast"],
-                  ["saturation", "Saturation"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="block space-y-1">
-                  <span className="flex justify-between">
-                    <span>{label}</span>
-                    <span className="tabular-nums text-white/60">{picture[key]}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    min={PICTURE_MIN}
-                    max={PICTURE_MAX}
-                    step={5}
-                    value={picture[key]}
-                    onChange={(e) => onChangePicture({ [key]: Number(e.target.value) })}
-                    className="w-full accent-white"
-                  />
-                </label>
-              ))}
-              <button
-                type="button"
-                onClick={onResetPicture}
-                disabled={isDefaultPicture(picture)}
-                className="w-full rounded-full bg-white/10 py-1.5 transition-colors hover:bg-white/20 disabled:opacity-40"
-              >
-                Reset
-              </button>
-            </div>
-          )}
-        </div>
+      {picture && onTogglePicture && onChangePicture && !casting && (
+        <PictureControl
+          picture={picture}
+          open={!!showPicture}
+          onToggle={onTogglePicture}
+          onChange={onChangePicture}
+        />
       )}
 
       {onFire && (
