@@ -19,6 +19,7 @@ import type { ChatTool } from "../ollama.js";
 import { searchByMeaning } from "../semanticSearch.js";
 import { visualSearchEnabled } from "../clip.js";
 import { visualSearch } from "../visualSearch.js";
+import { closestMemory, listMemories, memoryProblem, PROBLEM_TEXT, tidyMemory } from "./memories.js";
 import { nameList, resolveName, resolveNames } from "./names.js";
 
 /**
@@ -159,15 +160,16 @@ export const TOOLS: ChatTool[] = [
     function: {
       name: "suggest_action",
       description:
-        "Suggest a change for the user to confirm: watchLater, queue or play (videoIds), follow (performer or studio), addToCollection (collection + videoIds), createSmartCollection (name + filters), setMood (mood name, or 'Any mood'). It is NOT done until the user confirms.",
+        "Suggest a change for the user to confirm: watchLater, queue or play (videoIds), follow (performer or studio), addToCollection (collection + videoIds), createSmartCollection (name + filters), setMood (mood name, or 'Any mood'), remember or forget (text: one short line about the user). It is NOT done until the user confirms.",
       parameters: {
         type: "object",
         properties: {
           type: {
             type: "string",
-            enum: ["watchLater", "queue", "play", "follow", "addToCollection", "createSmartCollection", "setMood"],
+            enum: ["watchLater", "queue", "play", "follow", "addToCollection", "createSmartCollection", "setMood", "remember", "forget"],
           },
           mood: { type: "string", description: "Tonight's mood for the picks, e.g. 'Rough', or 'Any mood'" },
+          text: { type: "string", description: "For remember and forget, e.g. 'Doesn't like long intros'" },
           videoIds: { type: "array", items: { type: "number" } },
           performer: { type: "string" },
           studio: { type: "string" },
@@ -782,8 +784,26 @@ async function suggestAction(ctx: AskContext, args: Record<string, unknown>): Pr
     }
     case "setMood":
       return suggestMood(ctx, str(args.mood));
+    case "remember": {
+      const text = tidyMemory(str(args.text) ?? "");
+      const problem = memoryProblem(text, await listMemories(ctx.profileId));
+      if (problem) return { result: { error: PROBLEM_TEXT[problem] } };
+      return {
+        result: { suggested: "remember", text, note: "Shown to the user to confirm. Not saved yet." },
+        action: { type: "remember", text },
+      };
+    }
+    case "forget": {
+      const memories = await listMemories(ctx.profileId);
+      const match = closestMemory(str(args.text) ?? "", memories);
+      if (!match) return { result: { error: "Nothing like that is remembered.", remembered: memories.map((m) => m.text) } };
+      return {
+        result: { suggested: "forget", text: match.text, note: "Shown to the user to confirm. Not removed yet." },
+        action: { type: "forget", id: match.id, text: match.text },
+      };
+    }
     default:
-      return { result: { error: "Unknown action. Use watchLater, queue, play, follow, addToCollection, createSmartCollection or setMood." } };
+      return { result: { error: "Unknown action. Use watchLater, queue, play, follow, addToCollection, createSmartCollection, setMood, remember or forget." } };
   }
 }
 

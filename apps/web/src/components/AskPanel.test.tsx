@@ -131,3 +131,43 @@ it("shows the model's **bold** titles as bold text, not asterisks", () => {
   expect(screen.getByText("Time for myself").tagName).toBe("STRONG");
   expect(screen.queryByText(/\*\*/)).toBeNull();
 });
+
+describe("remembering", () => {
+  const withAction = (action: object) => {
+    const calls: { url: string; method: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        if (url === "/api/ai/ask") return Response.json({ ...ANSWER, message: { ...ANSWER.message, actions: [action] } });
+        return Response.json({ ok: true });
+      }),
+    );
+    return calls;
+  };
+
+  it("saves a memory only on Save", async () => {
+    const calls = withAction({ type: "remember", text: "Hates POV", outcome: null });
+    renderPanel();
+    await askSomething();
+    expect(screen.getByText("Remember: Hates POV")).toBeTruthy();
+    expect(calls.some((c) => c.url.startsWith("/api/ai/memories"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({ url: "/api/ai/memories", method: "POST", body: { text: "Hates POV" } }),
+    );
+  });
+
+  it("forgets only on Forget, and Cancel changes nothing", async () => {
+    const calls = withAction({ type: "forget", id: 3, text: "Hates POV", outcome: null });
+    renderPanel();
+    await askSomething();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(calls.some((c) => c.url.startsWith("/api/ai/memories"))).toBe(false);
+    cleanup();
+    renderPanel();
+    await askSomething();
+    fireEvent.click(screen.getByRole("button", { name: "Forget" }));
+    await waitFor(() => expect(calls).toContainEqual({ url: "/api/ai/memories/3", method: "DELETE", body: undefined }));
+  });
+});

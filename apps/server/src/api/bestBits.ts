@@ -7,6 +7,7 @@ import { db } from "../db/client.js";
 import { fireMarks, mediaItemMarkers, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
 import { profileId } from "../auth/profileContext.js";
 import { visibleItems } from "../library/visibility.js";
+import { cutsByVideo, touchesCut, uncutPart } from "../library/cuts.js";
 import { itemRating } from "../library/profileState.js";
 
 /**
@@ -22,6 +23,9 @@ import { itemRating } from "../library/profileState.js";
  * - for 4–5-star videos with neither, the stretch replayed most, from the
  *   "most watched" heatmap. A heart on a video is five stars, so this takes
  *   in every favourite too.
+ *
+ * A part the profile cut (api/cuts.ts) is never one: marks and replays inside
+ * it don't count, and a clip running into it is kept to its longest piece.
  *
  * Only visible videos count, like everywhere else. Which videos the page is
  * about (a studio, a performer) is the page's to narrow down: it already has
@@ -98,6 +102,8 @@ export function fireWindow(positions: number[], duration: number | null, length 
 /** Every best bit for a profile, in the order the comment above gives. Moments draws on these too. */
 export async function collectBestBits(profile: number): Promise<Clip[]> {
   const clips: Clip[] = [];
+  const cuts = await cutsByVideo(profile);
+  const cutsOf = (id: number) => cuts.get(id) ?? [];
 
   // Favourite chapters, each running to the next chapter's start.
   const favourites = await db
@@ -172,7 +178,10 @@ export async function collectBestBits(profile: number): Promise<Clip[]> {
   const firedItems = [...byItem.values()].sort((a, b) => b.length - a.length).slice(0, MAX_ITEMS);
   for (const rows of firedItems) {
     const first = rows[0];
-    const window = fireWindow(rows.map((r) => r.positionSeconds), first.duration);
+    const window = fireWindow(
+      rows.map((r) => r.positionSeconds).filter((at) => !touchesCut(at, at + 1, cutsOf(first.itemId))),
+      first.duration,
+    );
     if (!window) continue;
     clips.push({
       itemId: first.itemId,
@@ -210,6 +219,11 @@ export async function collectBestBits(profile: number): Promise<Clip[]> {
     if (!row.duration) continue;
     const buckets = new Array(HEATMAP_BUCKETS).fill(0);
     for (const h of heat) if (h.itemId === row.id && h.bucket >= 0 && h.bucket < HEATMAP_BUCKETS) buckets[h.bucket] = h.count;
+    const bucketSeconds = row.duration / HEATMAP_BUCKETS;
+    buckets.forEach((_, i) => {
+      const middle = (i + 0.5) * bucketSeconds;
+      if (touchesCut(middle, middle, cutsOf(row.id))) buckets[i] = 0;
+    });
     const window = replayedWindow(buckets, row.duration);
     if (window) {
       clips.push({
@@ -225,7 +239,13 @@ export async function collectBestBits(profile: number): Promise<Clip[]> {
     }
   }
 
-  return clips;
+  return clips.flatMap((clip) => {
+    const own = cutsOf(clip.itemId);
+    if (!touchesCut(clip.startSeconds, clip.endSeconds, own)) return [clip];
+    const part = uncutPart(clip.startSeconds, clip.endSeconds, own);
+    if (!part || part[1] - part[0] < MIN_CLIP) return [];
+    return [{ ...clip, startSeconds: Math.ceil(part[0]), endSeconds: Math.floor(part[1]) }];
+  });
 }
 
 export async function bestBitsRoutes(app: FastifyInstance): Promise<void> {

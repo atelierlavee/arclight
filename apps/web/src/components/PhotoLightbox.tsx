@@ -32,6 +32,7 @@ import {
   zoomAt,
   type ZoomState,
 } from "@/lib/zoom";
+import { FindInVideo } from "./FindInVideo";
 import { Portal } from "./Portal";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { pkey } from "@/lib/profileStorage";
@@ -83,6 +84,7 @@ function PhotoLightboxView({
   startShuffled = false,
   showAlbumLink = false,
   onOpenSimilar,
+  onLeave,
 }: {
   photos: LightboxPhoto[];
   index: number;
@@ -102,6 +104,8 @@ function PhotoLightboxView({
   showAlbumLink?: boolean;
   /** Opens a set of look-alike photos in place of these (visual search). */
   onOpenSimilar?: (photos: LightboxPhoto[], index: number) => void;
+  /** Closes every layer of the viewer, when leaving for a video. */
+  onLeave?: () => void;
 }) {
   const [zoom, setZoom] = useState<ZoomState>(ZOOM_RESET);
   const [slideshow, setSlideshow] = useState(startSlideshow);
@@ -517,6 +521,9 @@ function PhotoLightboxView({
               <Images className="size-4" />
             </button>
           )}
+          {aiStatus?.visual === true && !slideshow && (
+            <FindInVideo key={photo.id} photoId={photo.id} className={buttonClass} onLeave={onLeave ?? onClose} />
+          )}
           <button
             type="button"
             onClick={() => void toggleFullscreen()}
@@ -649,6 +656,7 @@ export function PhotoLightbox(props: ComponentProps<typeof PhotoLightboxView>) {
         onClose={() => setSimilar(null)}
         showAlbumLink
         onOpenSimilar={openSimilar}
+        onLeave={props.onClose}
       />
     );
   }

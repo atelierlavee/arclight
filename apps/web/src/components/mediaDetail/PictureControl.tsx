@@ -34,6 +34,7 @@ export function PictureControl({
   onToggle,
   onChange,
   hideLogo,
+  sharpen,
 }: {
   picture: Picture;
   open: boolean;
@@ -41,6 +42,8 @@ export function PictureControl({
   onChange: (change: Partial<Picture>) => void;
   /** Hide logo for this video; left out when no watermark was found or it isn't this profile's to change. */
   hideLogo?: { on: boolean; onChange: (on: boolean) => void };
+  /** Sharpen, which is for every video rather than this one; `onCompare` only while it's drawing. */
+  sharpen?: { on: boolean; note: string; onChange: (on: boolean) => void; onCompare?: (comparing: boolean) => void };
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const adjusted = !isDefaultPicture(picture);
@@ -118,9 +121,56 @@ export function PictureControl({
               <Switch id="picture-hide-logo" checked={hideLogo.on} onChange={hideLogo.onChange} />
             </div>
           )}
+
+          {sharpen && (
+            <div className="mt-4 border-t border-white/10 pt-3">
+              <div className="flex items-center gap-3">
+                <label htmlFor="picture-sharpen" className="flex-1">
+                  <span className="block text-xs">Sharpen low-res videos</span>
+                  <span className="block text-[11px] text-white/50">{sharpen.note}</span>
+                </label>
+                <Switch id="picture-sharpen" checked={sharpen.on} onChange={sharpen.onChange} />
+              </div>
+              {sharpen.onCompare && <CompareButton onCompare={sharpen.onCompare} />}
+            </div>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** Shows the original for as long as it's held, by mouse, finger or key. */
+function CompareButton({ onCompare }: { onCompare: (comparing: boolean) => void }) {
+  const end = () => onCompare(false);
+  // Closing the panel mid-hold lets go too.
+  const endRef = useRef(end);
+  useEffect(() => {
+    endRef.current = end;
+  });
+  useEffect(() => () => endRef.current(), []);
+  return (
+    <button
+      type="button"
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        onCompare(true);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onKeyDown={(event) => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        // Space would play or pause the video.
+        event.preventDefault();
+        event.stopPropagation();
+        onCompare(true);
+      }}
+      onKeyUp={end}
+      onBlur={end}
+      className="mt-2 w-full select-none rounded-full bg-white/[0.07] py-1.5 text-[11px] font-medium text-white/80 transition-colors hover:bg-white/15"
+    >
+      Hold to compare with the original
+    </button>
   );
 }
 

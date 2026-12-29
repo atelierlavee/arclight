@@ -78,6 +78,9 @@ export function SeekStrip({
   visible,
   onSeek,
   onJumpToBest,
+  cuts = [],
+  cutsOff = false,
+  cuttingFrom = null,
   action,
   besidePanel = false,
 }: {
@@ -108,6 +111,12 @@ export function SeekStrip({
   onSeek: (seconds: number) => void;
   /** Jumps to the most replayed part; the button only shows once there is one. */
   onJumpToBest?: () => void;
+  /** The parts this profile skips, dimmed on the bar. */
+  cuts?: { id: number; startSeconds: number; endSeconds: number }[];
+  /** Playing the full version: they're only hinted at. */
+  cutsOff?: boolean;
+  /** Where a part being marked starts; drawn up to where playback is. */
+  cuttingFrom?: number | null;
   /**
    * Where the action starts: a tick on the bar, and the Skip to the action
    * pill beside Best part while playback is still before it. `startedAt` is
@@ -170,6 +179,7 @@ export function SeekStrip({
   const shown = visible || dragging || hover !== null;
   const progress = Math.min(100, (currentTime / duration) * 100);
   const hoveredMarker = hover ? markerAt(segments, hover.seconds) : undefined;
+  const hoveredCut = hover && cuts.some((cut) => hover.seconds >= cut.startSeconds && hover.seconds < cut.endSeconds);
 
   const previewWidth = sprite ? Math.min(PREVIEW_MAX_WIDTH, sprite.tileWidth) : 0;
   const previewScale = sprite ? previewWidth / sprite.tileWidth : 1;
@@ -250,6 +260,7 @@ export function SeekStrip({
                   <span style={{ color: markerColor(hoveredMarker.title) }}>{hoveredMarker.title}</span>
                 </>
               )}
+              {hoveredCut && " · Cut"}
             </span>
           </div>
         )}
@@ -342,6 +353,31 @@ export function SeekStrip({
               <div
                 className="absolute inset-y-0 left-0 rounded-full bg-white/30"
                 style={{ width: `${(hover.seconds / duration) * 100}%` }}
+              />
+            )}
+            {cuts
+              .filter((cut) => cut.startSeconds < duration)
+              .map((cut) => (
+                <div
+                  key={cut.id}
+                  aria-hidden
+                  data-testid="cut"
+                  className={cn("pointer-events-none absolute inset-y-0 bg-black", cutsOff ? "opacity-30" : "opacity-75")}
+                  style={{
+                    left: `${(cut.startSeconds / duration) * 100}%`,
+                    width: `${((Math.min(cut.endSeconds, duration) - cut.startSeconds) / duration) * 100}%`,
+                  }}
+                />
+              ))}
+            {cuttingFrom !== null && (
+              <div
+                aria-hidden
+                data-testid="cutting"
+                className="pointer-events-none absolute -inset-y-0.5 min-w-0.5 bg-red-500"
+                style={{
+                  left: `${(Math.min(cuttingFrom, currentTime) / duration) * 100}%`,
+                  width: `${(Math.abs(currentTime - cuttingFrom) / duration) * 100}%`,
+                }}
               />
             )}
             {actionAt && (

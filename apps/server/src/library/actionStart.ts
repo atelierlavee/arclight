@@ -10,8 +10,7 @@ import { dot, unit, type Frame, type ReadChapter } from "./sceneReading.js";
 
 /**
  * Skip to the action: where a video's first sexual contact is, so the
- * talking, story and arrival before it can be skipped
- * (docs/skip-to-action-plan.md). "The action" is the first oral, handjob,
+ * talking, story and arrival before it can be skipped. "The action" is the first oral, handjob,
  * licking or position; kissing, undressing and teasing are still setup.
  *
  * The first source that finds a point decides it:

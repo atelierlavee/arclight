@@ -8,7 +8,7 @@ import { IMAGE_MODEL } from "../ai/clip.js";
 
 /**
  * Position chapters: naming a video's chapters by sex position, learned from
- * the library's own ThePornDB chapters (docs/position-chapters-plan.md).
+ * the library's own ThePornDB chapters.
  *
  * Videos with ThePornDB chapters ("Missionary 6:00–11:30") and frames in the
  * visual index are the examples: each frame inside a position's chapter is a

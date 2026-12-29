@@ -15,6 +15,7 @@ import {
   PictureInPicture2,
   RotateCcw,
   RotateCw,
+  ScanSearch,
 } from "lucide-react";
 import { PLAYBACK_RATES, SKIP_OPTIONS, type Picture } from "@/lib/playerPrefs";
 import { PictureControl } from "./PictureControl";
@@ -51,6 +52,7 @@ export function PlayerControls({
   onTogglePicture,
   onChangePicture,
   hideLogo,
+  sharpen,
   onFire,
   oCount,
   onCountO,
@@ -58,6 +60,8 @@ export function PlayerControls({
   hasSubtitles,
   onCycleSubtitles,
   onOpenContactSheet,
+  onSimilarMoments,
+  cutControls,
   onCast,
   onTogglePictureInPicture,
   onToggleAmbient,
@@ -89,6 +93,8 @@ export function PlayerControls({
   onChangePicture?: (change: Partial<Picture>) => void;
   /** The Picture panel's Hide logo switch, when this video has a watermark to crop. */
   hideLogo?: { on: boolean; onChange: (on: boolean) => void };
+  /** The Picture panel's Sharpen switch. */
+  sharpen?: React.ComponentProps<typeof PictureControl>["sharpen"];
   /** The fire button; the control is left out when not given. */
   onFire?: () => void;
   /** The current profile's count for this item. */
@@ -100,6 +106,10 @@ export function PlayerControls({
   hasSubtitles: boolean;
   onCycleSubtitles: () => void;
   onOpenContactSheet: () => void;
+  /** More like this moment; left out when visual search is off. */
+  onSimilarMoments?: () => void;
+  /** Your cut's scissors and version choice; left out while casting. */
+  cutControls?: React.ReactNode;
   onCast: () => void;
   onTogglePictureInPicture: () => void;
   onToggleAmbient: () => void;
@@ -208,6 +218,7 @@ export function PlayerControls({
           onToggle={onTogglePicture}
           onChange={onChangePicture}
           hideLogo={hideLogo}
+          sharpen={sharpen}
         />
       )}
 
@@ -241,6 +252,18 @@ export function PlayerControls({
       >
         <LayoutGrid className="size-4" />
       </button>
+      {onSimilarMoments && (
+        <button
+          type="button"
+          onClick={onSimilarMoments}
+          aria-label="More like this moment"
+          title="More like this moment (v)"
+          className="flex size-9 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition-colors hover:bg-black/80"
+        >
+          <ScanSearch className="size-4" />
+        </button>
+      )}
+      {cutControls}
       {/* Only when there is a file beside the video to show. */}
       {hasSubtitles && (
         <button

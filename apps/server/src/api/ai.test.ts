@@ -12,6 +12,8 @@ import type { ChatReply } from "../ai/ollama.js";
 import { pruneChats, recentTurns, saveExchange } from "../ai/ask/chats.js";
 import { ageOn, runTool } from "../ai/ask/tools.js";
 import { performersIn } from "../ai/ask/names.js";
+import { closestMemory, memoryLines } from "../ai/ask/memories.js";
+import { systemPrompt } from "../ai/ask/prompt.js";
 
 /**
  * Ask's routes against the real database, with the chat model replaced by a
@@ -370,5 +372,77 @@ describe("the decoy", () => {
     expect((await call(decoyCookie, "POST", "/api/ai/ask", { message: "hi" })).statusCode).toBe(404);
     expect((await call(decoyCookie, "GET", "/api/ai/chats")).statusCode).toBe(404);
     expect(model.calls).toBe(0);
+  });
+});
+
+describe("what Ask remembers", () => {
+  const add = (text: string, as = cookie) => call(as, "POST", "/api/ai/memories", { text });
+  const list = async (as = cookie): Promise<{ id: number; text: string }[]> =>
+    (await call(as, "GET", "/api/ai/memories")).json().memories;
+
+  it("adds, edits, deletes and clears", async () => {
+    const saved = await add("  Hates\n POV  ");
+    expect(saved.statusCode).toBe(201);
+    const { id } = saved.json();
+    expect(await list()).toEqual([{ id, text: "Hates POV" }]);
+    expect((await call(cookie, "PUT", `/api/ai/memories/${id}`, { text: "Likes POV" })).statusCode).toBe(200);
+    expect((await list())[0].text).toBe("Likes POV");
+    expect((await call(cookie, "DELETE", `/api/ai/memories/${id}`)).statusCode).toBe(200);
+    expect((await call(cookie, "DELETE", `/api/ai/memories/${id}`)).statusCode).toBe(404);
+    await add("One");
+    await add("Two");
+    await call(cookie, "DELETE", "/api/ai/memories");
+    expect(await list()).toEqual([]);
+  });
+
+  it("refuses empty, long and repeated lines, and an eleventh", async () => {
+    expect((await add("  ")).statusCode).toBe(400);
+    expect((await add("x".repeat(121))).statusCode).toBe(400);
+    // Sent together: the limit holds even when they race.
+    const all = await Promise.all(Array.from({ length: 12 }, (_, i) => add(`Line ${i}`)));
+    expect(all.filter((r) => r.statusCode === 201)).toHaveLength(10);
+    const lines = await list();
+    expect(lines).toHaveLength(10);
+    expect((await call(cookie, "PUT", `/api/ai/memories/${lines[0].id}`, { text: lines[1].text.toUpperCase() })).statusCode).toBe(409);
+  });
+
+  it("belongs to one profile", async () => {
+    const { id } = (await add("Hates POV")).json();
+    const { cookie: other } = await signInOtherProfile();
+    expect(await list(other)).toEqual([]);
+    expect((await call(other, "PUT", `/api/ai/memories/${id}`, { text: "Mine" })).statusCode).toBe(404);
+    expect((await call(other, "DELETE", `/api/ai/memories/${id}`)).statusCode).toBe(404);
+    expect(await list()).toHaveLength(1);
+  });
+
+  it("suggests remembering and forgetting, and changes nothing itself", async () => {
+    script("suggest_action", { type: "remember", text: "Doesn't like long intros" }, "Save it?");
+    let res = await call(cookie, "POST", "/api/ai/ask", { message: "remember I don't like long intros" });
+    expect(res.json().message.actions).toEqual([{ type: "remember", text: "Doesn't like long intros", outcome: null }]);
+    expect(await list()).toEqual([]);
+
+    const { id } = (await add("Hates POV")).json();
+    model.calls = 0;
+    script("suggest_action", { type: "forget", text: "I hate pov" }, "Forget it?");
+    res = await call(cookie, "POST", "/api/ai/ask", { message: "forget that I hate POV" });
+    expect(res.json().message.actions).toEqual([{ type: "forget", id, text: "Hates POV", outcome: null }]);
+    expect(await list()).toHaveLength(1);
+  });
+
+  it("only matches a memory that shares a real word", () => {
+    const memories = [{ id: 1, text: "Hates POV" }, { id: 2, text: "My favourite is Riley" }];
+    expect(closestMemory("that I like the POV", memories)?.id).toBe(1);
+    expect(closestMemory("my favourite", memories)?.id).toBe(2);
+    expect(closestMemory("that I like it", memories)).toBeNull();
+  });
+
+  it("goes into the prompt with a named muse's id, and leaves the prompt alone when empty", async () => {
+    const { riley } = await rileyLibrary();
+    await add("My favourite is Riley Reid");
+    const { ownerProfileId: profileId } = await testAccount();
+    const lines = await memoryLines(profileId);
+    expect(lines).toEqual([`My favourite is Riley Reid (Riley Reid is performer id ${riley})`]);
+    expect(systemPrompt("2026-12-29", true, lines)).toContain(lines[0]);
+    expect(systemPrompt("2026-12-29", true, [])).not.toContain("About the user");
   });
 });

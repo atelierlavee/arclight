@@ -21,7 +21,7 @@ function releaseDay(date: string | null): string | null {
 }
 
 /**
- * The pause screen (docs/pause-screen-plan.md): after a few seconds paused,
+ * The pause screen: after a few seconds paused,
  * the frame dims from the left and says what you're watching and how much
  * is left. It takes no clicks, so a click still lands on the video beneath
  * and plays it.

@@ -14,6 +14,7 @@ import { TagEditor } from "../TagEditor";
 import { TechnicalInfoPanel } from "../TechnicalInfoPanel";
 import { ThumbnailPicker } from "../ThumbnailPicker";
 import { FramingEditor, type FramingValue } from "../FramingEditor";
+import { CutList } from "../CutList";
 import { FireMarkList } from "../FireMarkList";
 import { NoteEditor } from "../NoteEditor";
 import { PerformerAvatar } from "../PerformerAvatar";
@@ -21,6 +22,7 @@ import type { PerformerSummary } from "../PerformerCard";
 import { StarRating } from "../StarRating";
 import { circleStyle, fetchPerformer, performerPortraitUrl } from "@/lib/performerApi";
 import { ChapterFrames } from "./ChapterFrames";
+import type { Cut } from "@/lib/cuts";
 import type { FireMark } from "@/lib/fireMarksApi";
 import type { Marker } from "@/lib/markerApi";
 import type { Category } from "@/lib/categoryApi";
@@ -271,7 +273,7 @@ function EditLabel({ children }: { children: React.ReactNode }) {
   return <span className="mb-2 block text-[13px] text-muted-foreground">{children}</span>;
 }
 
-type TabId = "overview" | "hot" | "gallery" | "note";
+type TabId = "overview" | "hot" | "cuts" | "gallery" | "note";
 
 /**
  * Everything about the item under its title: its chapters as a row of
@@ -287,6 +289,7 @@ export function DetailsPanel({
   onToggleEditing,
   categories,
   fireMarks,
+  cuts = [],
   markers = [],
   onJump,
   kindPending,
@@ -305,6 +308,8 @@ export function DetailsPanel({
   onToggleEditing: () => void;
   categories: Category[];
   fireMarks: FireMark[];
+  /** The parts this profile skips. */
+  cuts?: Cut[];
   /** The video's positions (chapters), from ThePornDB. */
   markers?: Marker[];
   onJump: (seconds: number) => void;
@@ -323,6 +328,7 @@ export function DetailsPanel({
   const tabs: { id: TabId; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     ...(isVideo ? [{ id: "hot" as const, label: "Fire marks", count: fireMarks.length }] : []),
+    ...(isVideo ? [{ id: "cuts" as const, label: "Your cut", count: cuts.length }] : []),
     // No count on the tab: the number of stills isn't worth the attention;
     // the tab appears only when there are some.
     ...(galleryTotal > 0 ? [{ id: "gallery" as const, label: "Gallery" }] : []),
@@ -555,6 +561,12 @@ export function DetailsPanel({
         {tab === "hot" && (
           <div className="max-w-2xl">
             <FireMarkList itemId={item.id} marks={fireMarks} onJump={onJump} />
+          </div>
+        )}
+
+        {tab === "cuts" && (
+          <div className="max-w-2xl">
+            <CutList itemId={item.id} cuts={cuts} onJump={onJump} />
           </div>
         )}
 

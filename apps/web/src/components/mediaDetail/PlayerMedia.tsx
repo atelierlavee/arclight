@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type Hls from "hls.js";
 import { framingStyle, backdropSize, thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";
 import { cn } from "@/lib/utils";
+import { SharpenCanvas } from "./SharpenCanvas";
 import type { SubtitleTrack } from "./useSubtitles";
 
 /** What fills the player frame: the poster and <video> for a video, the image for a photo. */
@@ -27,6 +28,7 @@ export function PlayerMedia({
   onVideoDoubleClick,
   pictureFilter,
   cropStyle,
+  sharpen,
 }: {
   item: MediaItemDetail | undefined;
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -55,6 +57,8 @@ export function PlayerMedia({
    * preview clips are left whole.
    */
   cropStyle?: React.CSSProperties;
+  /** Sharpen (useSharpen.ts), while it applies to this video. */
+  sharpen?: { comparing: boolean; onFailed: () => void; onTooSlow: () => void };
 }) {
   const [transcodeError, setTranscodeError] = useState<string | null>(null);
   const transcodeRequired =
@@ -275,6 +279,16 @@ export function PlayerMedia({
           className="h-full w-full object-contain"
         />
       ) : null}
+      {sharpen && item?.itemType === "video" && mode === "playing" && seeked && (
+        <SharpenCanvas
+          key={item.id}
+          videoRef={videoRef}
+          hidden={sharpen.comparing}
+          style={{ ...cropStyle, filter: pictureFilter }}
+          onFailed={sharpen.onFailed}
+          onTooSlow={sharpen.onTooSlow}
+        />
+      )}
       {transcodeError && (
         <div
           role="alert"

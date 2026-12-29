@@ -1,7 +1,8 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+import { and, asc, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client.js";
 import {
   albums,
@@ -13,9 +14,10 @@ import {
   videoFrameEmbeddings,
 } from "../db/schema.js";
 import { visibleItems, visibleItemsSql } from "../library/visibility.js";
-import { ensureScrubSprite } from "../media/scrubSprite.js";
+import { ensureChapterFrame } from "../media/chapterFrame.js";
+import { ensureScrubSprite, spriteLayout } from "../media/scrubSprite.js";
 import { performersIn, words } from "./ask/names.js";
-import { embedText, IMAGE_MODEL } from "./clip.js";
+import { embedImages, embedText, IMAGE_MODEL } from "./clip.js";
 
 /**
  * Visual search: photos and moments in videos that show what the words
@@ -150,6 +152,23 @@ async function nearestPhotos(vector: number[], profile: number, performerIds: nu
 }
 
 async function nearestMoments(vector: number[], profile: number, performerIds: number[], limit: number): Promise<MomentHit[]> {
+  const best = await bestFramePerVideo(vector, profile, performerIds, FRAME_CANDIDATES);
+  return withTiles(closeEnough(best).slice(0, limit));
+}
+
+type FrameHit = Omit<MomentHit, "frame">;
+
+/**
+ * The closest frame of each video to a vector, closest first. The best
+ * moment per video: five videos beat five shots of one scene.
+ */
+async function bestFramePerVideo(
+  vector: number[],
+  profile: number,
+  performerIds: number[],
+  candidates: number,
+  exceptVideo?: number,
+): Promise<FrameHit[]> {
   const target = sql`${JSON.stringify(vector)}::vector`;
   const similarity = sql<number>`(1 - (${videoFrameEmbeddings.embedding} <=> ${target}))::float8`;
   const frames = await nearest((tx) =>
@@ -161,6 +180,7 @@ async function nearestMoments(vector: number[], profile: number, performerIds: n
         and(
           eq(videoFrameEmbeddings.model, IMAGE_MODEL),
           visibleItems(profile),
+          exceptVideo === undefined ? undefined : ne(mediaItems.id, exceptVideo),
           performerIds.length
             ? inArray(
                 mediaItems.id,
@@ -173,12 +193,16 @@ async function nearestMoments(vector: number[], profile: number, performerIds: n
         ),
       )
       .orderBy(sql`${videoFrameEmbeddings.embedding} <=> ${target}`)
-      .limit(FRAME_CANDIDATES),
+      .limit(candidates),
   );
-  // The best moment per video: five videos beat five shots of one scene.
-  const best = new Map<number, (typeof frames)[number]>();
+  // The index's relaxed order is only nearly sorted.
+  frames.sort((a, b) => b.similarity - a.similarity);
+  const best = new Map<number, FrameHit>();
   for (const f of frames) if (!best.has(f.id)) best.set(f.id, f);
-  const kept = closeEnough([...best.values()]).slice(0, limit);
+  return [...best.values()];
+}
+
+async function withTiles(kept: FrameHit[]): Promise<MomentHit[]> {
   const tiles = await frameTiles(kept.map((k) => ({ id: k.id, at: k.atSeconds })));
   return kept.map((k) => ({ ...k, frame: tiles.get(`${k.id}:${k.atSeconds}`) ?? null }));
 }
@@ -239,6 +263,216 @@ export async function similarPhotos(photoId: number, profile: number, limit = 12
       .orderBy(sql`${photoEmbeddings.embedding} <=> ${target}`)
       .limit(limit),
   );
+}
+
+// ── From a picture: a paused frame, or a photo ──────────────────────────────
+
+/** Videos shown for one moment. */
+export const SIMILAR_MOMENT_LIMIT = 24;
+/** Frames read for them: one scene can hold dozens of look-alikes. */
+const SIMILAR_CANDIDATES = 600;
+const MATCHING_PHOTO_LIMIT = 12;
+/**
+ * Picture-to-picture scores run far higher than words-to-picture ones. Under
+ * this a photo and a frame are alike rather than the same moment, and the
+ * app says "closest".
+ */
+const SAME_MOMENT_SIMILARITY = 0.85;
+
+/** Why there is nothing to show, for the player or the photo viewer to say. */
+export type NoMatch = "notIndexed" | "noVideo" | "noPhotos" | "nothing";
+
+/** The video and its first file, or null when this profile can't see it. */
+async function videoSource(id: number, profile: number) {
+  const [row] = await db
+    .select({
+      id: mediaItems.id,
+      albumId: mediaItems.albumId,
+      durationSeconds: mediaItems.durationSeconds,
+      path: mediaFiles.path,
+      contentHash: mediaFiles.contentHash,
+    })
+    .from(mediaItems)
+    .innerJoin(mediaItemTypes, eq(mediaItemTypes.id, mediaItems.itemTypeId))
+    .leftJoin(mediaFiles, eq(mediaFiles.mediaItemId, mediaItems.id))
+    .where(and(eq(mediaItems.id, id), eq(mediaItemTypes.name, "video"), visibleItems(profile)))
+    .orderBy(asc(mediaFiles.id))
+    .limit(1);
+  return row ?? null;
+}
+
+type VideoSource = NonNullable<Awaited<ReturnType<typeof videoSource>>>;
+
+/** Vectors for exact seconds of a video; null where the frame can't be read. */
+async function embedSeconds(video: VideoSource, seconds: number[]): Promise<(number[] | null)[]> {
+  const file = video.path;
+  if (file === null) return seconds.map(() => null);
+  const buffers = await Promise.all(
+    seconds.map(async (at) => {
+      const frame = await ensureChapterFrame(file, video.id, video.contentHash, at);
+      return frame ? readFile(frame).catch(() => null) : null;
+    }),
+  );
+  const present = buffers.flatMap((buffer, i) => (buffer ? [{ buffer, i }] : []));
+  const out: (number[] | null)[] = seconds.map(() => null);
+  if (!present.length) return out;
+  const vectors = await embedImages(present.map(({ buffer }) => ({ buffer })));
+  present.forEach(({ i }, k) => (out[i] = vectors[k]));
+  return out;
+}
+
+/**
+ * What the picture shows at a second of a video: the exact frame when the
+ * file can be read, else the nearest frame already indexed. The exact one
+ * matters: in a long video indexed frames are over half a minute apart, and
+ * the nearest can be another shot altogether.
+ */
+async function vectorAt(video: VideoSource, atSeconds: number): Promise<number[] | null> {
+  const last = video.durationSeconds ? Math.max(0, video.durationSeconds - 1) : atSeconds;
+  try {
+    const [exact] = await embedSeconds(video, [Math.min(Math.floor(atSeconds), last)]);
+    if (exact) return exact;
+  } catch {
+    // The model couldn't run; the index may still answer.
+  }
+  const [indexed] = await db
+    .select({ embedding: videoFrameEmbeddings.embedding })
+    .from(videoFrameEmbeddings)
+    .where(and(eq(videoFrameEmbeddings.mediaItemId, video.id), eq(videoFrameEmbeddings.model, IMAGE_MODEL)))
+    .orderBy(sql`abs(${videoFrameEmbeddings.atSeconds} - ${Math.floor(atSeconds)}::int)`)
+    .limit(1);
+  return indexed?.embedding ?? null;
+}
+
+/**
+ * Moments in other videos that look like this one: one per video, closest
+ * first. Null when this profile can't see the video.
+ */
+export async function similarMoments(
+  videoId: number,
+  atSeconds: number,
+  profile: number,
+  performerId?: number,
+): Promise<{ moments: MomentHit[]; reason: NoMatch | null } | null> {
+  const video = await videoSource(videoId, profile);
+  if (!video) return null;
+  const vector = await vectorAt(video, atSeconds);
+  if (!vector) return { moments: [], reason: "notIndexed" };
+  const best = await bestFramePerVideo(
+    vector,
+    profile,
+    performerId === undefined ? [] : [performerId],
+    SIMILAR_CANDIDATES,
+    videoId,
+  );
+  const moments = await withTiles(best.slice(0, SIMILAR_MOMENT_LIMIT));
+  return { moments, reason: moments.length ? null : "nothing" };
+}
+
+/** The photos from this video's own set that look most like a second of it. */
+export async function photosForMoment(
+  videoId: number,
+  atSeconds: number,
+  profile: number,
+): Promise<{ photos: PhotoHit[]; reason: NoMatch | null } | null> {
+  const video = await videoSource(videoId, profile);
+  if (!video) return null;
+  if (video.albumId === null) return { photos: [], reason: "noPhotos" };
+  const vector = await vectorAt(video, atSeconds);
+  if (!vector) return { photos: [], reason: "notIndexed" };
+  const target = sql`${JSON.stringify(vector)}::vector`;
+  // One album is small, so every photo is compared; the plus zero keeps the
+  // planner off the library-wide index, which could stop short of them.
+  const distance = sql`(${photoEmbeddings.embedding} <=> ${target}) + 0`;
+  const photos = await db
+    .select({
+      id: mediaItems.id,
+      title: mediaItems.title,
+      albumId: mediaItems.albumId,
+      albumTitle: albums.title,
+      similarity: sql<number>`(1 - (${photoEmbeddings.embedding} <=> ${target}))::float8`,
+    })
+    .from(photoEmbeddings)
+    .innerJoin(mediaItems, eq(mediaItems.id, photoEmbeddings.mediaItemId))
+    .leftJoin(albums, eq(albums.id, mediaItems.albumId))
+    .where(and(eq(photoEmbeddings.model, IMAGE_MODEL), eq(mediaItems.albumId, video.albumId), visibleItems(profile)))
+    .orderBy(distance)
+    .limit(MATCHING_PHOTO_LIMIT);
+  return { photos, reason: photos.length ? null : "noPhotos" };
+}
+
+/** The videos a photo was taken with: those the scanner linked to its album. */
+async function videosOfPhoto(photoId: number, profile: number): Promise<number[]> {
+  const [photo] = await db
+    .select({ albumId: mediaItems.albumId })
+    .from(mediaItems)
+    .innerJoin(mediaItemTypes, eq(mediaItemTypes.id, mediaItems.itemTypeId))
+    .where(and(eq(mediaItems.id, photoId), eq(mediaItemTypes.name, "photo"), visibleItems(profile)));
+  if (!photo || photo.albumId === null) return [];
+  const rows = await db
+    .select({ id: mediaItems.id })
+    .from(mediaItems)
+    .innerJoin(mediaItemTypes, eq(mediaItemTypes.id, mediaItems.itemTypeId))
+    .where(and(eq(mediaItems.albumId, photo.albumId), eq(mediaItemTypes.name, "video"), visibleItems(profile)));
+  return rows.map((r) => r.id);
+}
+
+/** Whether a photo has a video to look in: what the viewer's button waits for. */
+export async function photoHasVideo(photoId: number, profile: number): Promise<boolean> {
+  return (await videosOfPhoto(photoId, profile)).length > 0;
+}
+
+export type PhotoMoment = {
+  moment: { id: number; atSeconds: number; same: boolean } | null;
+  reason: NoMatch | null;
+};
+
+/**
+ * The second of the photo's own video that looks most like it: the closest
+ * indexed frame first, then a few frames around it, as those are too far
+ * apart to land exactly.
+ */
+export async function momentForPhoto(photoId: number, profile: number): Promise<PhotoMoment> {
+  const videoIds = await videosOfPhoto(photoId, profile);
+  if (!videoIds.length) return { moment: null, reason: "noVideo" };
+  const [photo] = await db
+    .select({ embedding: photoEmbeddings.embedding })
+    .from(photoEmbeddings)
+    .where(and(eq(photoEmbeddings.mediaItemId, photoId), eq(photoEmbeddings.model, IMAGE_MODEL)));
+  if (!photo) return { moment: null, reason: "notIndexed" };
+
+  const target = sql`${JSON.stringify(photo.embedding)}::vector`;
+  const [near] = await db
+    .select({
+      id: videoFrameEmbeddings.mediaItemId,
+      atSeconds: videoFrameEmbeddings.atSeconds,
+      similarity: sql<number>`(1 - (${videoFrameEmbeddings.embedding} <=> ${target}))::float8`,
+    })
+    .from(videoFrameEmbeddings)
+    .where(and(eq(videoFrameEmbeddings.model, IMAGE_MODEL), inArray(videoFrameEmbeddings.mediaItemId, videoIds)))
+    // Every frame of these few videos, as for photosForMoment above.
+    .orderBy(sql`(${videoFrameEmbeddings.embedding} <=> ${target}) + 0`, asc(videoFrameEmbeddings.atSeconds))
+    .limit(1);
+  if (!near) return { moment: null, reason: "notIndexed" };
+
+  let best = { atSeconds: near.atSeconds, similarity: near.similarity };
+  const video = await videoSource(near.id, profile);
+  if (video?.durationSeconds) {
+    const { interval } = spriteLayout(video.durationSeconds);
+    const around = [-0.5, -0.25, 0.25, 0.5]
+      .map((share) => Math.round(near.atSeconds + share * interval))
+      .filter((at) => at >= 0 && at < video.durationSeconds! && at !== near.atSeconds);
+    const vectors = await embedSeconds(video, around).catch(() => []);
+    vectors.forEach((vector, i) => {
+      if (!vector) return;
+      const similarity = vector.reduce((sum, x, k) => sum + x * photo.embedding[k], 0);
+      if (similarity > best.similarity) best = { atSeconds: around[i], similarity };
+    });
+  }
+  return {
+    moment: { id: near.id, atSeconds: best.atSeconds, same: best.similarity >= SAME_MOMENT_SIMILARITY },
+    reason: null,
+  };
 }
 
 /**

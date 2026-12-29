@@ -40,6 +40,7 @@ export function useVideoPlayback({
   startAtAction = false,
   actionStart = null,
   actionKnown = false,
+  cuts,
 }: {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   item: MediaItemDetail | undefined;
@@ -60,6 +61,11 @@ export function useVideoPlayback({
   actionStart?: number | null;
   /** Whether `actionStart` has been asked for and answered. */
   actionKnown?: boolean;
+  /**
+   * Your cut (useCuts.ts), read when a jump happens: a start inside a cut
+   * moves past it, and skipping counts only what you get to see.
+   */
+  cuts?: React.RefObject<{ startAt: (s: number) => number; skipFrom: (s: number, delta: number) => number } | null>;
 }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [seeked, setSeeked] = useState(false);
@@ -83,7 +89,7 @@ export function useVideoPlayback({
     const limit = Number.isFinite(video.duration) ? video.duration : Infinity;
     video.currentTime = Math.min(
       limit,
-      Math.max(0, video.currentTime + seconds),
+      Math.max(0, cuts?.current?.skipFrom(video.currentTime, seconds) ?? video.currentTime + seconds),
     );
   }
 
@@ -230,7 +236,7 @@ export function useVideoPlayback({
     // The preview clip already starts where it should, so only real playback
     // needs to seek (and stays hidden until that seek lands).
     if (mode === "playing") {
-      video.currentTime = startPosition.current;
+      video.currentTime = cuts?.current?.startAt(startPosition.current) ?? startPosition.current;
       return; // revealed by onSeeked
     }
     setSeeked(true);

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/lib/useMediaQuery";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -38,6 +38,14 @@ import { MIN_RESUMABLE_SECONDS } from "./mediaDetail/playerUtils";
 import { useCastStream } from "./mediaDetail/useCastStream";
 import { useToggleWatchLater } from "@/lib/watchLater";
 import { ContactSheet } from "./ContactSheet";
+import { MomentTrailBar, SimilarMoments } from "./mediaDetail/SimilarMoments";
+import { CutButton, SkippedNote, useCutMarking } from "./mediaDetail/CutControls";
+import { useCuts } from "./mediaDetail/useCuts";
+import { SHARPEN_NOTE, useSharpen } from "./mediaDetail/useSharpen";
+import { useCutList } from "@/lib/cuts";
+import { useMomentTrail } from "./mediaDetail/useMomentTrail";
+import { fetchAiStatus } from "@/lib/aiApi";
+import type { MomentHit } from "@/lib/visualApi";
 import { useLeanBackDriver, useLeanBackStart } from "./mediaDetail/useLeanBack";
 import { LeanBackBar } from "./mediaDetail/LeanBackBar";
 import { endLeanBack } from "@/lib/leanBack";
@@ -79,6 +87,11 @@ type MediaPlayerProps = {
   resume?: boolean;
   /** With autoPlay: start here, in seconds, instead of the start or the resume point. */
   startAt?: number;
+  /**
+   * The visit to the page this is, as its address has it. Asking for another
+   * moment of the video already on screen is a new visit and nothing else.
+   */
+  visit?: { key: string | undefined; itemId: number; at: number | null };
   onClose: () => void;
   mini?: boolean;
   onExpand?: () => void;
@@ -91,6 +104,7 @@ export function MediaPlayer({
   autoPlay = false,
   resume = false,
   startAt,
+  visit,
   onClose,
   mini = false,
   onExpand,
@@ -172,6 +186,8 @@ export function MediaPlayer({
 
   const toggleWatchLater = useToggleWatchLater();
   const [contactSheetOpen, setContactSheetOpen] = useState(false);
+  const moments = useMomentTrail();
+  const { data: aiStatus } = useQuery({ queryKey: qk.ai.status, queryFn: fetchAiStatus, staleTime: 60_000 });
   // Whether the live ambient glow is actually on screen.
   const [ambientLit, setAmbientLit] = useState(false);
   // Whether the video is running right now — not paused, not still the
@@ -187,6 +203,7 @@ export function MediaPlayer({
   const picture = usePicture(viewingId);
   // Start at the action: a play from the start begins where the action does.
   const startAtAction = usePlaybackSwitch("startAtAction");
+  const cutsRef = useRef<ReturnType<typeof useCuts> | null>(null);
   const playback = useVideoPlayback({
     videoRef,
     item,
@@ -201,6 +218,7 @@ export function MediaPlayer({
     startAtAction,
     actionStart: action?.start ?? null,
     actionKnown,
+    cuts: cutsRef,
   });
   const { skipSeconds, startPosition, seekTo, startPlaying, playFromStart } = playback;
 
@@ -265,6 +283,22 @@ export function MediaPlayer({
     },
   });
 
+  // Your cut: the parts this profile never wants to see are jumped over. Not
+  // while casting, where the TV plays the file itself.
+  const { data: cuts = [] } = useCutList(viewingId, isVideo);
+  const videoLength = item?.durationSeconds ?? videoRef.current?.duration ?? 0;
+  const yourCut = useCuts({
+    videoRef,
+    videoId: viewingId,
+    cuts,
+    active: mode === "playing" && isVideo && !cast.casting,
+    duration: videoLength,
+  });
+  useLayoutEffect(() => {
+    cutsRef.current = yourCut;
+  });
+  const cutMarking = useCutMarking({ videoRef, videoId: viewingId, markers, duration: videoLength });
+
   // Even volume: every video at about the same loudness. Not while casting,
   // where the TV plays the file itself.
   const evenVolume = usePlaybackSwitch("evenVolume");
@@ -286,6 +320,14 @@ export function MediaPlayer({
   });
   const setHideLogo = useHideLogoToggle(viewingId);
 
+  const sharpen = useSharpen({
+    videoRef,
+    videoId: viewingId,
+    mode,
+    elsewhere: mini || cast.casting,
+    subtitles: subtitles.selected !== null,
+  });
+
   // The pause screen: what you're watching, after a few seconds paused.
   const pauseDetails = usePlaybackSwitch("pauseDetails");
   const pauseScreenActive = pauseScreenAllowed({
@@ -296,12 +338,19 @@ export function MediaPlayer({
     discreet,
     casting: cast.casting,
   });
-  const pauseScreenShown = usePauseScreen({ videoRef, active: pauseScreenActive, playing: videoPlaying });
+  const pauseScreenShown = usePauseScreen({
+    videoRef,
+    // The strip is open over a paused video: that isn't leaving it alone.
+    active: pauseScreenActive && moments.stripAt === null,
+    playing: videoPlaying,
+  });
   const { miniPosition, miniWidth, dragHandlers, resizeHandlers } =
     useMiniPlayerFrame(mini, revealPlayerControls);
 
   /** From the hot moments list: seek if already playing, otherwise start there. */
   function jumpTo(seconds: number) {
+    // Picked by hand, so a cut there is played rather than jumped again.
+    yourCut.allowAt(seconds);
     if (mode === "playing") {
       seekTo(seconds);
       void videoRef.current?.play().catch(() => {});
@@ -360,6 +409,7 @@ export function MediaPlayer({
         replace: true,
       });
     }
+    moments.videoShown(id);
     setViewingId(id);
     setMode("preview");
     setEditing(false);
@@ -382,14 +432,91 @@ export function MediaPlayer({
   // is picked) arrives as a new itemId. Reset exactly as "More Like This"
   // does, so the autoplay effect fires again — with this request's resume
   // flag — instead of seeing it already triggered for the previous item.
+  //
+  // The same video asked for at another moment (Find in video from its own
+  // photos, a moment in ⌘K) is only a jump.
   const shownRequest = useRef(itemId);
+  const shownVisit = useRef(visit?.key);
+  const leavingForMoment = useRef(false);
+  useEffect(() => {
+    if (shownVisit.current === visit?.key) return;
+    shownVisit.current = visit?.key;
+    if (!visit || visit.at === null || visit.itemId !== shownRequest.current || leavingForMoment.current) return;
+    playback.autoPlayTriggered.current = true;
+    jumpTo(visit.at);
+    window.scrollTo({ top: 0 });
+    // jumpTo is rebuilt every render; only a new visit should run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit?.key]);
   useEffect(() => {
     if (shownRequest.current === itemId) return;
     shownRequest.current = itemId;
-    showItem(itemId);
+    // The address catching up with a video this player already moved to: it
+    // may be playing by now, and starting it over would stop it.
+    if (viewingId !== itemId) showItem(itemId);
     // showItem is rebuilt every render; only a new request should run it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemId]);
+
+  // More like this moment. Not in the mini player, on a TV, or during Best
+  // bits, which decides for itself what plays next.
+  const momentsOffered =
+    aiStatus?.visual === true && isVideo && isWatchPage && !cast.casting && leanBack.session === null;
+
+  function toggleSimilarMoments() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (moments.stripAt !== null) {
+      moments.closeStrip();
+      return;
+    }
+    video.pause();
+    moments.openStrip(video.currentTime);
+  }
+
+  /**
+   * Plays one of the strip's moments. The first one leaves this video's
+   * address at the second it was left, so Back returns to it; steps along
+   * the trail after that replace each other rather than pile up behind Back.
+   */
+  async function followMoment(list: MomentHit[], index: number, leavingAt: number | null) {
+    const target = list[index];
+    if (!target) return;
+    moments.follow(list, index);
+    // The address leaves out a t of 0, and one second in is the same shot.
+    const at = (seconds: number) => ({ autoplay: true, t: Math.max(1, Math.floor(seconds)) });
+    leavingForMoment.current = true;
+    try {
+      if (leavingAt !== null) {
+        playback.autoPlayTriggered.current = true;
+        await navigate({
+          to: "/watch/$itemId",
+          params: { itemId: String(viewingId) },
+          search: at(leavingAt),
+          replace: true,
+        });
+      }
+      await navigate({
+        to: "/watch/$itemId",
+        params: { itemId: String(target.id) },
+        search: at(target.atSeconds),
+        replace: leavingAt === null,
+      });
+    } finally {
+      leavingForMoment.current = false;
+    }
+  }
+
+  // Playing on puts the strip away: the picture it matched has gone.
+  const stripOpen = moments.stripAt !== null;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!stripOpen || !video) return;
+    const close = () => moments.closeStrip();
+    video.addEventListener("play", close);
+    return () => video.removeEventListener("play", close);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stripOpen]);
 
   // Called after the effects above so they keep running in the same order:
   // the queue's own auto-advance effect comes last.
@@ -455,6 +582,7 @@ export function MediaPlayer({
     jumpToBestPart,
     jumpToPosition,
     toggleContactSheet: () => setContactSheetOpen((open) => !open),
+    toggleSimilarMoments: momentsOffered ? toggleSimilarMoments : undefined,
   });
 
   const canResume =
@@ -572,6 +700,7 @@ export function MediaPlayer({
       onToggleEditing={() => setEditing((e) => !e)}
       categories={categories}
       fireMarks={fireMarks}
+      cuts={cuts}
       markers={markers}
       onJump={jumpTo}
       kindPending={updateKind.isPending}
@@ -701,6 +830,7 @@ export function MediaPlayer({
               onVideoDoubleClick={screenModes.toggleFullscreen}
               pictureFilter={picture.filter}
               cropStyle={cropStyle}
+              sharpen={sharpen.drawing ? sharpen : undefined}
             />
 
             {mode === "playing" && isVideo && !mini && (
@@ -727,7 +857,13 @@ export function MediaPlayer({
                     heatmapBuckets?.length || 50,
                   )}
                   visible={showPlayerControls}
-                  onSeek={seekTo}
+                  onSeek={(seconds) => {
+                    yourCut.allowAt(seconds);
+                    seekTo(seconds);
+                  }}
+                  cuts={cuts}
+                  cutsOff={yourCut.full || cast.casting}
+                  cuttingFrom={cutMarking.start}
                   onJumpToBest={jumpToBestPart}
                   action={
                     action
@@ -794,6 +930,29 @@ export function MediaPlayer({
                 onSkip={leanBackDriver.advance}
                 onStop={endLeanBack}
               />
+            )}
+
+            {mode === "playing" && momentsOffered && item?.itemType === "video" && moments.stripAt !== null && (
+              <SimilarMoments
+                key={`${item.id}-${moments.stripAt}`}
+                itemId={item.id}
+                atSeconds={moments.stripAt}
+                performers={item.performers}
+                onPick={(list, index) => void followMoment(list, index, moments.stripAt)}
+                onClose={moments.closeStrip}
+              />
+            )}
+            {mode === "playing" && momentsOffered && moments.trail && moments.stripAt === null && (
+              <MomentTrailBar
+                trail={moments.trail}
+                visible={showPlayerControls}
+                onStep={(delta) => void followMoment(moments.trail!.moments, moments.trail!.index + delta, null)}
+                onEnd={moments.end}
+              />
+            )}
+
+            {mode === "playing" && !mini && yourCut.skipped && moments.stripAt === null && (
+              <SkippedNote cut={yourCut.skipped} onUndo={yourCut.undo} />
             )}
 
             {/* Gradient + overlaid title/actions, hidden once real playback
@@ -865,6 +1024,12 @@ export function MediaPlayer({
                 hideLogo={
                   logoCrop && isOwner ? { on: logoCrop.hidden, onChange: (on) => void setHideLogo(on) } : undefined
                 }
+                sharpen={{
+                  on: sharpen.setting,
+                  note: SHARPEN_NOTE[sharpen.state],
+                  onChange: sharpen.setOn,
+                  onCompare: sharpen.drawing ? sharpen.setComparing : undefined,
+                }}
                 onApplySkipSeconds={playback.applySkipSeconds}
                 onFire={addFireMark}
                 oCount={item.oCount}
@@ -873,6 +1038,18 @@ export function MediaPlayer({
                 hasSubtitles={subtitleTracks.length > 0}
                 onCycleSubtitles={subtitles.cycle}
                 onOpenContactSheet={() => setContactSheetOpen(true)}
+                onSimilarMoments={momentsOffered ? toggleSimilarMoments : undefined}
+                cutControls={
+                  !mini && !cast.casting ? (
+                    <CutButton
+                      marking={cutMarking}
+                      currentTime={playback.currentTime}
+                      hasCuts={cuts.length > 0}
+                      full={yourCut.full}
+                      onSetFull={yourCut.setFull}
+                    />
+                  ) : undefined
+                }
                 onCast={startCasting}
                 onTogglePictureInPicture={() => void screenModes.togglePictureInPicture()}
                 onToggleAmbient={toggleAmbient}

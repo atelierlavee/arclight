@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import { profileId } from "../auth/profileContext.js";
 import { visibleItemsSql } from "../library/visibility.js";
+import { cutsByVideo, touchesCut } from "../library/cuts.js";
 import { collectBestBits } from "./bestBits.js";
 
 /**
@@ -225,7 +226,11 @@ async function draftMoments(profile: number, exclude: number[]): Promise<Draft[]
     };
   });
 
-  return interleave({ yours, marker, unseen, unfinished });
+  // Nothing the profile cut (api/cuts.ts), however it was picked.
+  const cuts = await cutsByVideo(profile);
+  const kept = (drafts: Draft[]) =>
+    drafts.filter((draft) => !touchesCut(draft.startSeconds, draft.endSeconds, cuts.get(draft.itemId) ?? []));
+  return interleave({ yours: kept(yours), marker: kept(marker), unseen: kept(unseen), unfinished: kept(unfinished) });
 }
 
 /** Titles, pictures and who and what is in each, for the feed and for its re-ranking. */

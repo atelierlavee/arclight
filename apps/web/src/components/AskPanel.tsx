@@ -16,9 +16,11 @@ import { useFollowToggle } from "@/lib/useFollowToggle";
 import { setMood } from "@/lib/tasteApi";
 import { refreshAfterMood } from "@/lib/useMood";
 import {
+  addMemory,
   ask,
   deleteAllChats,
   deleteChat,
+  deleteMemory,
   fetchChat,
   fetchChats,
   linkLabel,
@@ -464,6 +466,10 @@ function RecentChats({
   );
 }
 
+function confirmLabel(action: AskAction): string {
+  return action.type === "remember" ? "Save" : action.type === "forget" ? "Forget" : "Confirm";
+}
+
 /** What a suggested action would do, in a few words. */
 function describe(action: AskAction): string {
   const titles = (videos: { title: string }[]) =>
@@ -483,6 +489,10 @@ function describe(action: AskAction): string {
       return `Create smart collection “${action.name}”: ${action.summary.join(", ")}`;
     case "setMood":
       return action.mood ? `Set tonight’s mood to ${action.mood.name}` : "Go back to Any mood";
+    case "remember":
+      return `Remember: ${action.text}`;
+    case "forget":
+      return `Forget: ${action.text}`;
   }
 }
 
@@ -562,6 +572,16 @@ function ActionCard({
           toast({ title: action.mood ? `Mood: ${action.mood.name}` : "Any mood" });
           break;
         }
+        case "remember":
+          await addMemory(action.text);
+          void queryClient.invalidateQueries({ queryKey: qk.ai.memories });
+          toast({ title: "Ask will remember that" });
+          break;
+        case "forget":
+          await deleteMemory(action.id);
+          void queryClient.invalidateQueries({ queryKey: qk.ai.memories });
+          toast({ title: "Forgotten" });
+          break;
       }
       onSettled("confirmed");
     } catch (err) {
@@ -592,7 +612,7 @@ function ActionCard({
             onClick={() => void confirm()}
             className="rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : "Confirm"}
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : confirmLabel(action)}
           </button>
           <button
             type="button"

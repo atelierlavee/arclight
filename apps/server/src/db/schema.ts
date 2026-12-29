@@ -6,6 +6,7 @@ import {
   bigint,
   boolean,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -881,6 +882,29 @@ export const fireMarks = pgTable(
 );
 
 /**
+ * Your cut: the parts of a video a profile never wants to see. Playback
+ * jumps over them; the file is never changed. Kept so that a video's cuts
+ * never overlap (api/cuts.ts merges them as they are saved).
+ */
+export const profileCuts = pgTable(
+  "profile_cuts",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    mediaItemId: integer("media_item_id")
+      .notNull()
+      .references(() => mediaItems.id, { onDelete: "cascade" }),
+    // To a tenth of a second: a whole one is a visible flash of the wrong shot.
+    startSeconds: doublePrecision("start_seconds").notNull(),
+    endSeconds: doublePrecision("end_seconds").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("profile_cuts_profile_item_idx").on(table.profileId, table.mediaItemId)],
+);
+
+/**
  * The taste engine (library/taste.ts): videos this profile said "Not for me"
  * to. A strong signal against the video and what it shares with others, and
  * never suggested again until taken back.
@@ -1249,7 +1273,7 @@ export const mediaItemEmbeddings = pgTable(
 );
 /** An action the chatbot suggested, and what became of it. */
 export type AiChatAction = {
-  type: "watchLater" | "addToCollection" | "createSmartCollection" | "queue" | "play" | "follow" | "setMood";
+  type: "watchLater" | "addToCollection" | "createSmartCollection" | "queue" | "play" | "follow" | "setMood" | "remember" | "forget";
   /** Everything the client needs to carry it out; checked when it was proposed. */
   [key: string]: unknown;
   /** Null until the person confirms or cancels it. */
@@ -1304,6 +1328,26 @@ export const aiChatMessages = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [index("ai_chat_messages_chat_idx").on(table.chatId, table.id)],
+);
+
+/**
+ * What Ask remembers about a profile: a few short lines the person wrote or
+ * confirmed themselves, read to the model with every question
+ * (ai/ask/memories.ts). Never inferred from watching, never set for the
+ * decoy, and kept in backups, like notes.
+ */
+export const askMemories = pgTable(
+  "ask_memories",
+  {
+    id: serial("id").primaryKey(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("ask_memories_profile_idx").on(table.profileId, table.id)],
 );
 
 /** What an Ask answer showed from visual search. */

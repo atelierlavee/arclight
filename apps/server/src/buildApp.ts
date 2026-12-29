@@ -44,6 +44,7 @@ import { tagRoutes } from "./api/tags.js";
 import { webauthnRoutes } from "./api/webauthn.js";
 import { desktopUnlockRoutes } from "./api/desktopUnlock.js";
 import { authRoutes } from "./api/auth.js";
+import { cutRoutes } from "./api/cuts.js";
 import { fireMarkRoutes } from "./api/fireMarks.js";
 import { castRoutes } from "./api/cast.js";
 import { inboxRoutes } from "./api/inbox.js";
@@ -278,6 +279,7 @@ export async function buildApp({
   await app.register(stillsRoutes);
   await app.register(activityRoutes);
   await app.register(fireMarkRoutes);
+  await app.register(cutRoutes);
   await app.register(castRoutes);
   await app.register(inboxRoutes);
   await app.register(insightsRoutes);

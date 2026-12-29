@@ -7,7 +7,7 @@ import { thumbnailUrl, type MediaItemDetail } from "@/lib/mediaItemApi";
 import type { QueueItem } from "@/lib/queue";
 
 /**
- * The card over the end of a video (docs/end-card-rating-plan.md): the video
+ * The card over the end of a video: the video
  * you've just watched, to rate and count while it's fresh, and what's queued
  * next below it when there is something. One card rather than a rating
  * prompt beside the Up next card, so the end of a video never stacks pop-ups.

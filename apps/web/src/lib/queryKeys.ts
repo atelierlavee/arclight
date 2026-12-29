@@ -98,6 +98,7 @@ export const qk = {
     chats: ["ai", "chats"] as const,
     chat: (id: Id) => ["ai", "chat", id] as const,
     settings: ["ai", "settings"] as const,
+    memories: ["ai", "memories"] as const,
     positions: ["ai", "positions"] as const,
   },
   continueWatching: ["continue-watching"] as const,
@@ -181,6 +182,10 @@ export const qk = {
     all: ["search-visual"] as const,
     forQuery: (q: string) => ["search-visual", q] as const,
     similarPhotos: (id: Id) => ["search-visual", "similar-photos", id] as const,
+    photoHasVideo: (id: Id) => ["search-visual", "photo-has-video", id] as const,
+    similarMoments: (id: Id, atSeconds: number, performerId: number | null) =>
+      ["search-visual", "similar-moments", id, atSeconds, performerId] as const,
+    matchingPhotos: (id: Id, atSeconds: number) => ["search-visual", "matching-photos", id, atSeconds] as const,
   },
   timeline: ["timeline"] as const,
   playSurface: {
@@ -194,6 +199,7 @@ export const qk = {
   markers: (id: Id) => ["markers", id] as const,
   heatmap: (id: Id) => ["heatmap", id] as const,
   fireMarks: (id: Id) => ["fire-marks", id] as const,
+  cuts: (id: Id) => ["cuts", id] as const,
   /** The peep wall's draw for one visit. */
   peepWall: (seed: number) => ["peep-wall", seed] as const,
   scrubSprite: (id: Id) => ["scrub-sprite", id] as const,
@@ -357,6 +363,7 @@ export function itemScopedKeys(id: Id) {
     qk.mediaItem.detail(id),
     qk.gallery(id),
     qk.fireMarks(id),
+    qk.cuts(id),
     qk.markers(id),
     qk.heatmap(id),
     qk.scrubSprite(id),

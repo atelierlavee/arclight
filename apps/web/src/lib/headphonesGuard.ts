@@ -6,7 +6,7 @@ import { usePlaybackSwitch } from "./playerPrefs";
 import { useToast } from "./toast";
 
 /**
- * The headphones guard (docs/headphones-guard-plan.md): when the sound output
+ * The headphones guard: when the sound output
  * changes while something plays — AirPods back in the case, a cable pulled —
  * everything pauses and mutes before the speakers can carry it across the
  * room.

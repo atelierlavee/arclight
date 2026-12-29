@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import pLimit from "p-limit";
 import { db } from "../db/client.js";
 import { fireMarks, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
+import { cutsByVideo, touchesCut, type Span } from "../library/cuts.js";
 import { PREVIEWS_DIR } from "./cache.js";
 import { encodePreviewMontage, previewSegmentOffsets, SEGMENT_COUNT, SEGMENT_SECONDS } from "./preview.js";
 
@@ -51,6 +52,8 @@ export type HeatSignals = {
   chapters: number[];
   /** Replay counts per bucket, HEATMAP_BUCKETS long or empty. */
   heatmap: number[];
+  /** Parts this profile cut (api/cuts.ts): never shown, however hot. */
+  cuts?: Span[];
 };
 
 /**
@@ -81,21 +84,42 @@ export function hotMoments(signals: HeatSignals, duration: number, limit = SEGME
   return picked;
 }
 
+/** The signals from outside the cuts, so a hot part that was cut doesn't use up a segment. */
+function withoutCuts(signals: HeatSignals, duration: number): HeatSignals {
+  const { cuts } = signals;
+  if (!cuts?.length) return signals;
+  const seen = (at: number) => !touchesCut(at, at + 0.1, cuts);
+  return {
+    fire: signals.fire.filter(seen),
+    chapters: signals.chapters.filter(seen),
+    heatmap: signals.heatmap.map((count, bucket) => (seen(((bucket + 0.5) * duration) / HEATMAP_BUCKETS) ? count : 0)),
+  };
+}
+
 /**
  * The montage's segment starts: the ordinary first (the poster frame), then
  * the hot moments in order. Null when there's too little heat to beat the
  * ordinary montage.
+ *
+ * With parts cut, the ordinary montage may itself show one. Then the cold
+ * case is that montage without those segments, rather than null.
  */
 export function hotOffsets(signals: HeatSignals, duration: number | null): number[] | null {
   if (!duration || duration < SEGMENT_SECONDS * 4) return null;
-  const first = previewSegmentOffsets(duration)[0];
-  const starts = hotMoments(signals, duration)
+  const ordinary = previewSegmentOffsets(duration);
+  const first = ordinary[0];
+  const cuts = signals.cuts ?? [];
+  const uncut = (start: number) => !touchesCut(start, start + SEGMENT_SECONDS, cuts);
+  const starts = hotMoments(withoutCuts(signals, duration), duration)
     .map((at) => Math.min(Math.max(0, at - LEAD_IN_SECONDS), duration - SEGMENT_SECONDS))
     // A moment inside the opening segment is already shown by it.
-    .filter((start) => Math.abs(start - first) >= SEGMENT_SECONDS)
+    .filter((start) => Math.abs(start - first) >= SEGMENT_SECONDS && uncut(start))
     .sort((a, b) => a - b)
     .map((start) => Number(start.toFixed(2)));
-  return starts.length >= MIN_MOMENTS ? [first, ...starts] : null;
+  if (starts.length >= MIN_MOMENTS) return [first, ...starts];
+  const rest = ordinary.slice(1);
+  const kept = rest.filter(uncut);
+  return kept.length < rest.length ? [first, ...kept] : null;
 }
 
 function signature(offsets: number[]): string {
@@ -111,7 +135,7 @@ export function hotPreviewPathFor(mediaItemId: number, contentHash: string | nul
 }
 
 async function signalsFor(profileId: number, mediaItemId: number): Promise<{ signals: HeatSignals; duration: number | null }> {
-  const [[item], fire, chapters, heat] = await Promise.all([
+  const [[item], fire, chapters, heat, cuts] = await Promise.all([
     db.select({ duration: mediaItems.durationSeconds }).from(mediaItems).where(eq(mediaItems.id, mediaItemId)),
     db
       .select({ at: fireMarks.positionSeconds })
@@ -125,12 +149,13 @@ async function signalsFor(profileId: number, mediaItemId: number): Promise<{ sig
       .select({ bucket: playbackHeatmap.bucket, count: playbackHeatmap.count })
       .from(playbackHeatmap)
       .where(and(eq(playbackHeatmap.profileId, profileId), eq(playbackHeatmap.mediaItemId, mediaItemId))),
+    cutsByVideo(profileId, [mediaItemId]),
   ]);
   const heatmap: number[] = heat.length ? new Array(HEATMAP_BUCKETS).fill(0) : [];
   for (const row of heat) if (row.bucket >= 0 && row.bucket < HEATMAP_BUCKETS) heatmap[row.bucket] = row.count;
   return {
     duration: item?.duration ?? null,
-    signals: { fire: fire.map((r) => r.at), chapters: chapters.map((r) => r.at), heatmap },
+    signals: { fire: fire.map((r) => r.at), chapters: chapters.map((r) => r.at), heatmap, cuts: cuts.get(mediaItemId) },
   };
 }
 

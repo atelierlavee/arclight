@@ -29,6 +29,8 @@ export type PlayerKeyboardOptions = {
   /** To the next (1) or previous (-1) named position on the seek bar. */
   jumpToPosition: (direction: 1 | -1) => void;
   toggleContactSheet: () => void;
+  /** More like this moment; absent when it can't be used here. */
+  toggleSimilarMoments?: () => void;
   seekTo: (seconds: number) => void;
 };
 
@@ -62,6 +64,7 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
       jumpToBestPart,
       jumpToPosition,
       toggleContactSheet,
+      toggleSimilarMoments,
       seekTo,
     } = options;
     keyHandler.current = (e: KeyboardEvent) => {
@@ -121,6 +124,7 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
         e.key !== "o" &&
         e.key !== "s" &&
         e.key !== "h" &&
+        e.key !== "v" &&
         e.key !== "[" &&
         e.key !== "]" &&
         !isDigitKey(e.key)
@@ -178,6 +182,10 @@ export function usePlayerKeyboard(options: PlayerKeyboardOptions) {
           break;
         case "h":
           jumpToBestPart();
+          break;
+        case "v":
+          // ⌘V is paste.
+          if (!e.metaKey && !e.ctrlKey) toggleSimilarMoments?.();
           break;
         case "[":
           e.preventDefault();

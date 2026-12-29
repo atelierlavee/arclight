@@ -31,7 +31,7 @@ export function gainFromDb(db: number): number {
 }
 
 /**
- * Plays the video at an even loudness (docs/even-volume-plan.md): its sound
+ * Plays the video at an even loudness: its sound
  * goes through a GainNode set to the gain the server worked out from the
  * video's loudness. The element's own volume and mute still apply on top, so
  * the slider works as before.

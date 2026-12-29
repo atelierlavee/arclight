@@ -206,6 +206,7 @@ const GATED_DELETES: Record<string, string> = {
 /** DELETEs that need no privacy credential, each with why. */
 const UNGATED_DELETES: Record<string, string> = {
   "/api/fire-marks/:id": "one fire mark the user made; no library record or history goes",
+  "/api/cuts/:id": "one of this profile's own cuts; that part of the video plays again, nothing is removed",
   "/api/taste/dismissals/:id": "takes back a Not for me; only a suggestion comes back, nothing is removed",
   "/api/taste/moods/:id": "one of this profile's own moods and when it was on; nothing in the library is touched",
   "/api/collections/:id": "a hand-made grouping; the items themselves are untouched",
@@ -219,6 +220,8 @@ const UNGATED_DELETES: Record<string, string> = {
     "resets resume positions only; play counts and completion are kept (see playback.ts)",
   "/api/ai/chats/:id": "one of this profile's own Ask chats; nothing in the library is touched",
   "/api/ai/chats": "all of this profile's own Ask chats; nothing in the library is touched",
+  "/api/ai/memories/:id": "one line this profile asked Ask to remember; nothing in the library is touched",
+  "/api/ai/memories": "all of this profile's own Ask memories; nothing in the library is touched",
   "/api/auth/decoy":
     "owner only (ownerRoutes.ts) and needs the account password; turns the decoy password off, nothing in the library is touched",
   "/api/profiles/:id":

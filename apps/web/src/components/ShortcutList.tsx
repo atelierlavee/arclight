@@ -137,6 +137,10 @@ export function ShortcutList() {
             Contact sheet — the whole video as a grid of frames. Click one to
             play from there; G or Esc closes it.
           </Row>
+          <Row keys={["V"]}>
+            More like this moment — frames from other videos that look like the
+            one on screen. Needs local AI; V or Esc closes it.
+          </Row>
           <Row keys={["Esc"]}>Close the video. Your position is saved.</Row>
         </Group>
 

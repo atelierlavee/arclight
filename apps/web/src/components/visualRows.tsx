@@ -24,7 +24,8 @@ export function FrameThumb({ frame, width }: { frame: FrameTile; width: number }
     >
       <span
         aria-hidden
-        className="absolute left-0 top-0 block origin-top-left"
+        // A background isn't an <img>, so discreet mode has to be told to blur it.
+        className="discreet-background absolute left-0 top-0 block origin-top-left"
         style={{
           width: frame.width,
           height: frame.height,

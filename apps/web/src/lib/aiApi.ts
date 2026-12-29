@@ -25,7 +25,10 @@ export type AskAction =
     }
   | { type: "createSmartCollection"; name: string; rule: unknown; summary: string[]; outcome?: Outcome }
   /** Tonight's mood for the taste engine; null is Any mood. */
-  | { type: "setMood"; mood: { id: number; name: string } | null; outcome?: Outcome };
+  | { type: "setMood"; mood: { id: number; name: string } | null; outcome?: Outcome }
+  /** What Ask remembers about this profile: a line to save, or a saved one to delete. */
+  | { type: "remember"; text: string; outcome?: Outcome }
+  | { type: "forget"; id: number; text: string; outcome?: Outcome };
 
 export type Outcome = "confirmed" | "cancelled" | null;
 
@@ -155,4 +158,31 @@ export function linkLabel(link: string): string {
   if (link.startsWith("/performer/")) return "Open their page";
   const names: Record<string, string> = { "/wanted": "Open Wanted", "/feed": "Open Feed", "/sins": "Open Sins" };
   return names[link] ?? "Open";
+}
+
+/** Something Ask remembers about this profile (server: ai/ask/memories.ts). */
+export type AskMemory = { id: number; text: string };
+export const MAX_MEMORY_CHARS = 120;
+
+export async function fetchMemories(): Promise<{ memories: AskMemory[]; max: number }> {
+  return json(await fetch("/api/ai/memories"), "Loading what Ask remembers");
+}
+
+export async function addMemory(text: string): Promise<AskMemory> {
+  return json(
+    await fetch("/api/ai/memories", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ text }) }),
+    "Saving that",
+  );
+}
+
+export async function updateMemory(id: number, text: string): Promise<AskMemory> {
+  return json(
+    await fetch(`/api/ai/memories/${id}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ text }) }),
+    "Saving that",
+  );
+}
+
+/** One memory, or all of them with null. */
+export async function deleteMemory(id: number | null): Promise<void> {
+  await json(await fetch(id === null ? "/api/ai/memories" : `/api/ai/memories/${id}`, { method: "DELETE" }), "Deleting that");
 }

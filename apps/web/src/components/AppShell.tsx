@@ -174,7 +174,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   // above, which is `drawerRequested`.
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
   // Keying the main region on the path re-runs its entry animation on every
-  // navigation, so pages fade in rather than snapping into place.
+  // navigation, so pages fade in rather than snapping into place. Except from
+  // one video to the next: the player carries on through it, still in
+  // fullscreen and still knowing what it was in the middle of.
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
@@ -454,7 +456,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          <main key={pathname} className="min-w-0 flex-1 animate-fade-in">
+          <main key={pathname.startsWith("/watch/") ? "/watch" : pathname} className="min-w-0 flex-1 animate-fade-in">
             {/* Inside the shell so every page gets the card shortcuts, and
                 outside any one page so there is a single listener rather than
                 one per grid or row. */}

@@ -1,7 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { type FastifyInstance, type FastifyRequest } from "fastify";
+import { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { and, inArray } from "drizzle-orm";
 import { profileId } from "../auth/profileContext.js";
 import { aiEnabled, chat, chatReady, chatThinkMode, CHAT_MODEL } from "../ai/ollama.js";
@@ -11,8 +11,29 @@ import { runAsk } from "../ai/ask/agent.js";
 import { beginAsk, endAsk } from "../ai/busy.js";
 import { visualSearchEnabled } from "../ai/clip.js";
 import { positionStatus } from "../library/positionChapters.js";
-import { similarPhotos, visualByIds, visualSearch, type VisualResults } from "../ai/visualSearch.js";
+import {
+  momentForPhoto,
+  photoHasVideo,
+  photosForMoment,
+  similarMoments,
+  similarPhotos,
+  visualByIds,
+  visualSearch,
+  type VisualResults,
+} from "../ai/visualSearch.js";
 import { performersIn } from "../ai/ask/names.js";
+import {
+  addMemory,
+  clearMemories,
+  listMemories,
+  MAX_MEMORIES,
+  memoryLines,
+  PROBLEM_TEXT,
+  removeMemory,
+  updateMemory,
+  type MemoryProblem,
+} from "../ai/ask/memories.js";
+import { logActivity } from "../activity/log.js";
 import { runTool, type AskContext } from "../ai/ask/tools.js";
 import {
   chatExists,
@@ -175,6 +196,82 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
+   * More like this moment: other videos with a frame that looks like this
+   * second of this one, optionally only one muse's. `reason` says why the
+   * list is empty.
+   */
+  app.get<{ Params: { id: string }; Querystring: { t?: string; performerId?: string } }>(
+    "/api/media-items/:id/similar-moments",
+    async (request, reply) => {
+      const id = parseId(request.params.id);
+      const at = secondsFrom(request.query.t);
+      const performerId = request.query.performerId === undefined ? undefined : parseId(request.query.performerId);
+      if (at === null || performerId === null) {
+        reply.code(400);
+        return { error: "t must be a number of seconds, and performerId a muse's id" };
+      }
+      if (!visualSearchEnabled()) return { moments: [], reason: "nothing" };
+      let found;
+      try {
+        found = id === null ? null : await similarMoments(id, at, profileId(request), performerId);
+      } catch (err) {
+        request.log.warn({ err }, "similar moments failed");
+        return { moments: [], reason: "nothing" };
+      }
+      if (!found) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      const { moments } = await withPerformers({ photos: [], moments: found.moments });
+      return { moments, reason: found.reason };
+    },
+  );
+
+  /** The photos of this video's own set that look most like this second of it. */
+  app.get<{ Params: { id: string }; Querystring: { t?: string } }>(
+    "/api/media-items/:id/matching-photos",
+    async (request, reply) => {
+      const id = parseId(request.params.id);
+      const at = secondsFrom(request.query.t);
+      if (at === null) {
+        reply.code(400);
+        return { error: "t must be a number of seconds" };
+      }
+      if (!visualSearchEnabled()) return { photos: [], reason: "nothing" };
+      let found;
+      try {
+        found = id === null ? null : await photosForMoment(id, at, profileId(request));
+      } catch (err) {
+        request.log.warn({ err }, "matching photos failed");
+        return { photos: [], reason: "nothing" };
+      }
+      if (!found) {
+        reply.code(404);
+        return { error: "Not found" };
+      }
+      return found;
+    },
+  );
+
+  /**
+   * Find in video: the second of the photo's own video that looks most like
+   * it. With check=1, only whether there is a video to look in, which is
+   * cheap enough to ask for every photo opened.
+   */
+  app.get<{ Params: { id: string }; Querystring: { check?: string } }>("/api/photos/:id/moment", async (request) => {
+    const id = parseId(request.params.id);
+    const available = id !== null && visualSearchEnabled() && (await photoHasVideo(id, profileId(request)));
+    if (request.query.check !== undefined) return { available };
+    if (id === null || !available) return { available, moment: null, reason: "noVideo" };
+    try {
+      return { available, ...(await momentForPhoto(id, profileId(request))) };
+    } catch (err) {
+      request.log.warn({ err }, "photo to moment failed");
+      return { available, moment: null, reason: "nothing" };
+    }
+  });
+
+  /**
    * One question to Ask (ai/ask/agent.ts). With a chatId it's a follow-up
    * and the model sees that chat's last few turns.
    *
@@ -216,6 +313,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
         think: chatThinkMode(),
         runTool,
         mentioned: await performersIn(message),
+        memories: await memoryLines(profile),
       });
     } catch (err) {
       request.log.warn({ err }, "ask failed");
@@ -336,6 +434,57 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     await setKeepChatsDays(profileId(request), days as KeepDays);
     return { keepChatsDays: days };
   });
+
+  // ── What Ask remembers (ai/ask/memories.ts) ──────────────────────────────
+  // The activity log says a memory changed, never what it says.
+
+  app.get("/api/ai/memories", async (request) => ({
+    memories: await listMemories(profileId(request)),
+    max: MAX_MEMORIES,
+  }));
+
+  app.post<{ Body: { text?: unknown } }>("/api/ai/memories", async (request, reply) => {
+    const text = typeof request.body?.text === "string" ? request.body.text : "";
+    const saved = await addMemory(profileId(request), text);
+    if ("problem" in saved) return refuseMemory(reply, saved.problem);
+    await logActivity("settings", "Ask memory added");
+    reply.code(201);
+    return saved.memory;
+  });
+
+  app.put<{ Params: { id: string }; Body: { text?: unknown } }>("/api/ai/memories/:id", async (request, reply) => {
+    const id = parseId(request.params.id);
+    const text = typeof request.body?.text === "string" ? request.body.text : "";
+    const saved =
+      id === null ? { problem: "missing" as const } : await updateMemory(profileId(request), id, text);
+    if ("problem" in saved) return refuseMemory(reply, saved.problem);
+    await logActivity("settings", "Ask memory changed");
+    return saved.memory;
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/ai/memories/:id", async (request, reply) => {
+    const id = parseId(request.params.id);
+    if (id === null || !(await removeMemory(profileId(request), id))) return refuseMemory(reply, "missing");
+    await logActivity("settings", "Ask memory removed");
+    return { ok: true };
+  });
+
+  app.delete("/api/ai/memories", async (request) => {
+    const removed = await clearMemories(profileId(request));
+    if (removed > 0) await logActivity("settings", "Ask memories cleared");
+    return { ok: true };
+  });
+}
+
+function refuseMemory(reply: FastifyReply, problem: MemoryProblem) {
+  reply.code(problem === "missing" ? 404 : problem === "duplicate" || problem === "full" ? 409 : 400);
+  return { error: PROBLEM_TEXT[problem] };
+}
+
+/** A second in a video from a query string; null when it isn't one. */
+function secondsFrom(raw: string | undefined): number | null {
+  const at = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isFinite(at) && at >= 0 && at < 1e6 ? Math.floor(at) : null;
 }
 
 /** A moment row also names who is in the video, like the other video rows. */

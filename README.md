@@ -23,7 +23,9 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
   screen with the video's details, rating on the end card, and casting to
   Chromecast or AirPlay. Videos the browser can't play are converted on the
   fly. **Hide logo** crops a studio's corner watermark off while playing
-  (found automatically; never blurred or stretched).
+  (found automatically; never blurred or stretched). **Your cut** skips the
+  parts of a video you never want to see, and **Sharpen** (off by default)
+  makes 480p and 720p videos look crisper full screen. Neither changes a file.
   **Scene reading** gives every video chapters where ThePornDB has none,
   named by position (learned from your videos that have ThePornDB chapters),
   a guess at its best part, from your fire marks and the sound, before
@@ -45,9 +47,12 @@ in the Inbox, and only if you allow it (see [File names](#file-names)).
   - Search by meaning, and More like this by meaning.
   - **Ask** (Tab in ⌘K): questions about your library and StashDB, and
     actions like queueing, building a collection or setting a mood, always
-    confirmed first.
+    confirmed first. Tell it to remember something about you and it does, in
+    every later chat.
   - **Visual search**: find photos and moments inside videos by what the
-    picture shows ("in the shower", "black lingerie").
+    picture shows ("in the shower", "black lingerie"). **More like this
+    moment** (V in the player) goes from the frame on screen to ones like it
+    in other videos, and **Find in video** from a photo to its moment.
   - It also sharpens the taste engine and the map. Everything works without
     it.
 - **Privacy.**

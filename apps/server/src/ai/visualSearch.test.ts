@@ -1,6 +1,8 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -39,9 +41,17 @@ vi.mock("./clip.js", async (importOriginal) => {
   const axis = (n: number) => Array.from({ length: 512 }, (_, i) => (i === n ? 1 : 0));
   return {
     ...real,
-    embedImages: async (sources: { crop?: { left: number } }[]) => {
+    embedImages: async (sources: { buffer: Buffer; crop?: { left: number } }[]) => {
       fake.imageCalls++;
-      return sources.map((s) => (s.crop ? axis([0, 0, 1][s.crop.left / 160]) : axis(2)));
+      return Promise.all(
+        sources.map(async (s) => {
+          if (s.crop) return axis([0, 0, 1][s.crop.left / 160]);
+          // A whole frame goes by its colour: red is the shower, blue the pool.
+          const { channels } = await (await import("sharp")).default(s.buffer).stats();
+          const [r, , b] = channels.map((c) => c.mean);
+          return axis(r > 150 && b < 100 ? 0 : b > 150 && r < 100 ? 1 : 2);
+        }),
+      );
     },
     embedText: async (q: string) => axis(q.includes("shower") ? 0 : q.includes("pool") ? 1 : q.includes("lingerie") ? 2 : 9),
   };
@@ -315,5 +325,141 @@ describe("Ask answers with moments", () => {
     // Sent back to the inbox since: it drops out of the reopened answer.
     await db.update(mediaItems).set({ triagedAt: null }).where(eq(mediaItems.id, video));
     expect((await get(`/api/ai/chats/${body.chatId}`)).json().messages[1].moments).toEqual([]);
+  });
+});
+
+/** A real 20-second video: ten red seconds (the shower), then ten blue (the pool). */
+async function redThenBlue(title: string): Promise<number> {
+  const file = path.join(scratch, `${title}.mp4`);
+  await promisify(execFile)("ffmpeg", [
+    "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "color=red:s=160x90:r=5:d=10",
+    "-f", "lavfi", "-i", "color=blue:s=160x90:r=5:d=10",
+    "-filter_complex", "[0][1]concat=n=2", "-pix_fmt", "yuv420p", file,
+  ]);
+  const id = await makeItem(libraryId, { title, durationSeconds: 20 });
+  await attachFile(id, rootId, file, `real${id}`);
+  return id;
+}
+
+const frameAt = (mediaItemId: number, atSeconds: number, n: number) =>
+  db.insert(videoFrameEmbeddings).values({ mediaItemId, atSeconds, model: IMAGE_MODEL, embedding: axis(n) });
+
+describe("more like this moment", () => {
+  const titles = (res: { json: () => { moments: { title: string }[] } }) => res.json().moments.map((m) => m.title);
+
+  it("goes by the exact frame on screen, one moment per other video", async () => {
+    const source = await redThenBlue("Source");
+    const showers = await makeItem(libraryId, { title: "Showers" });
+    const pool = await makeItem(libraryId, { title: "Pool" });
+    await frameAt(source, 5, 0);
+    await frameAt(showers, 30, 0);
+    await frameAt(showers, 60, 0);
+    await frameAt(pool, 90, 1);
+
+    const red = await get(`/api/media-items/${source}/similar-moments?t=3`);
+    expect(red.json().reason).toBeNull();
+    expect(titles(red)).toEqual(["Showers", "Pool"]);
+    const blue = await get(`/api/media-items/${source}/similar-moments?t=15.8`);
+    expect(blue.json().moments[0]).toMatchObject({ id: pool, atSeconds: 90 });
+  });
+
+  it("narrows to one muse", async () => {
+    const source = await makeItem(libraryId, { title: "Source" });
+    const hers = await makeItem(libraryId, { title: "Hers" });
+    const other = await makeItem(libraryId, { title: "Other" });
+    const riley = await makePerformer("Riley Reid");
+    await linkPerformer(hers, riley);
+    for (const id of [source, hers, other]) await frameAt(id, 10, 0);
+    const res = await get(`/api/media-items/${source}/similar-moments?t=10&performerId=${riley}`);
+    expect(titles(res)).toEqual(["Hers"]);
+    expect(res.json().moments[0].performers).toEqual([{ id: riley, name: "Riley Reid" }]);
+  });
+
+  it("uses the nearest indexed frame when the drive is unplugged, and says when there is none", async () => {
+    const source = await makeItem(libraryId, { title: "Away", durationSeconds: 100 });
+    await attachFile(source, rootId, "/nowhere/away.mp4", "away");
+    expect((await get(`/api/media-items/${source}/similar-moments?t=50`)).json()).toEqual({ moments: [], reason: "notIndexed" });
+    const pool = await makeItem(libraryId, { title: "Pool" });
+    await frameAt(source, 5, 0);
+    await frameAt(source, 55, 1);
+    await frameAt(pool, 7, 1);
+    expect((await get(`/api/media-items/${source}/similar-moments?t=50`)).json().moments[0]).toMatchObject({ id: pool, similarity: 1 });
+  });
+
+  it("neither starts from nor finds a video this profile can't see", async () => {
+    const hidden = await makeItem(libraryId, { title: "Inbox", triagedAt: null });
+    const source = await makeItem(libraryId, { title: "Source" });
+    await frameAt(hidden, 5, 0);
+    await frameAt(source, 5, 0);
+    expect((await get(`/api/media-items/${hidden}/similar-moments?t=5`)).statusCode).toBe(404);
+    expect((await get(`/api/media-items/${hidden}/matching-photos?t=5`)).statusCode).toBe(404);
+    expect((await get(`/api/media-items/${source}/similar-moments?t=5`)).json()).toEqual({ moments: [], reason: "nothing" });
+    expect((await get(`/api/media-items/${source}/similar-moments?t=x`)).statusCode).toBe(400);
+  });
+});
+
+describe("photo to moment", () => {
+  async function inAlbum(albumId: number, ...ids: number[]) {
+    for (const id of ids) await db.update(mediaItems).set({ albumId }).where(eq(mediaItems.id, id));
+  }
+  const photoOf = async (title: string, n: number) => {
+    const id = await makePhoto(libraryId, title);
+    await db.insert(photoEmbeddings).values({ mediaItemId: id, model: IMAGE_MODEL, embedding: axis(n) });
+    return id;
+  };
+
+  it("finds the second of the photo's own video, among two, and says how sure it is", async () => {
+    const album = await makeAlbum("Set");
+    const first = await makeItem(libraryId, { title: "First" });
+    const second = await makeItem(libraryId, { title: "Second" });
+    const elsewhere = await makeItem(libraryId, { title: "Elsewhere" });
+    const photo = await photoOf("Pool photo", 1);
+    const odd = await photoOf("Unlike anything", 9);
+    await inAlbum(album, first, second, photo, odd);
+    await frameAt(first, 5, 0);
+    await frameAt(second, 40, 1);
+    await frameAt(elsewhere, 8, 1);
+    expect((await get(`/api/photos/${photo}/moment?check=1`)).json()).toEqual({ available: true });
+    expect((await get(`/api/photos/${photo}/moment`)).json().moment).toEqual({ id: second, atSeconds: 40, same: true });
+    expect((await get(`/api/photos/${odd}/moment`)).json().moment.same).toBe(false);
+  });
+
+  it("looks around the closest indexed frame for a better one", async () => {
+    const album = await makeAlbum("Set");
+    const video = await redThenBlue("Shoot");
+    const photo = await photoOf("Pool photo", 1);
+    await inAlbum(album, video, photo);
+    // Indexed only in the red half; the blue starts at ten seconds.
+    await frameAt(video, 9, 0);
+    const { moment } = (await get(`/api/photos/${photo}/moment`)).json();
+    expect(moment.id).toBe(video);
+    expect(moment.atSeconds).toBeGreaterThanOrEqual(10);
+    expect(moment.same).toBe(true);
+  });
+
+  it("says why there is nothing", async () => {
+    const alone = await photoOf("Alone", 1);
+    expect((await get(`/api/photos/${alone}/moment?check=1`)).json()).toEqual({ available: false });
+    const album = await makeAlbum("Set");
+    const video = await makeItem(libraryId, { title: "Hidden", triagedAt: null });
+    await inAlbum(album, alone, video);
+    expect((await get(`/api/photos/${alone}/moment`)).json()).toMatchObject({ available: false, moment: null });
+    await db.update(mediaItems).set({ triagedAt: new Date() }).where(eq(mediaItems.id, video));
+    expect((await get(`/api/photos/${alone}/moment`)).json()).toEqual({ available: true, moment: null, reason: "notIndexed" });
+  });
+
+  it("finds the video's own photos for a second of it", async () => {
+    const album = await makeAlbum("Set");
+    const video = await makeItem(libraryId, { title: "Scene" });
+    const shower = await photoOf("Shower", 0);
+    const pool = await photoOf("Pool", 1);
+    const stranger = await photoOf("Stranger", 1);
+    await frameAt(video, 10, 1);
+    expect((await get(`/api/media-items/${video}/matching-photos?t=10`)).json()).toEqual({ photos: [], reason: "noPhotos" });
+    await inAlbum(album, video, shower, pool);
+    const ids = (await get(`/api/media-items/${video}/matching-photos?t=10`)).json().photos.map((p: { id: number }) => p.id);
+    expect(ids).toEqual([pool, shower]);
+    expect(ids).not.toContain(stranger);
   });
 });

@@ -156,20 +156,22 @@ export function pictureFilter(picture: Picture): string | undefined {
  * turned off; those in OFF_BY_DEFAULT wait to be turned on. Either way the
  * choice is stored as "on" or "off".
  */
-export type PlaybackSwitch = "evenVolume" | "pauseDetails" | "headphonesGuard" | "startAtAction";
+export type PlaybackSwitch = "evenVolume" | "pauseDetails" | "headphonesGuard" | "startAtAction" | "sharpen";
 
 const SWITCH_KEYS: Record<PlaybackSwitch, string> = {
   evenVolume: "player-even-volume",
   pauseDetails: "player-pause-details",
   headphonesGuard: "player-headphones-guard",
   startAtAction: "player-start-at-action",
+  sharpen: "player-sharpen",
 };
 
 /**
  * Starting at the action skips part of every video, so it's something you
- * ask for rather than something you find already happening.
+ * ask for rather than something you find already happening. Sharpen changes
+ * how the picture looks and works the graphics chip, so it is too.
  */
-const OFF_BY_DEFAULT: ReadonlySet<PlaybackSwitch> = new Set(["startAtAction"]);
+const OFF_BY_DEFAULT: ReadonlySet<PlaybackSwitch> = new Set(["startAtAction", "sharpen"]);
 
 const switchListeners = new Set<() => void>();
 

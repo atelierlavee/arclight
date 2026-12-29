@@ -49,3 +49,52 @@ export async function fetchSimilarPhotos(id: number): Promise<PhotoHit[]> {
     return [];
   }
 }
+
+/** Why a list came back empty (server: ai/visualSearch.ts NoMatch). */
+export type NoMatch = "notIndexed" | "noVideo" | "noPhotos" | "nothing";
+
+async function getOr<T>(url: string, fallback: T): Promise<T> {
+  try {
+    const res = await fetch(url);
+    return res.ok ? ((await res.json()) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Moments in other videos that look like this second of one, optionally one muse's. */
+export function fetchSimilarMoments(
+  videoId: number,
+  atSeconds: number,
+  performerId: number | null,
+): Promise<{ moments: MomentHit[]; reason: NoMatch | null }> {
+  const muse = performerId === null ? "" : `&performerId=${performerId}`;
+  return getOr(`/api/media-items/${videoId}/similar-moments?t=${Math.floor(atSeconds)}${muse}`, {
+    moments: [],
+    reason: "nothing",
+  });
+}
+
+/** The photos of this video's own set that look most like this second of it. */
+export function fetchMatchingPhotos(
+  videoId: number,
+  atSeconds: number,
+): Promise<{ photos: PhotoHit[]; reason: NoMatch | null }> {
+  return getOr(`/api/media-items/${videoId}/matching-photos?t=${Math.floor(atSeconds)}`, {
+    photos: [],
+    reason: "nothing",
+  });
+}
+
+/** Whether a photo has a video to look in. */
+export async function fetchPhotoHasVideo(photoId: number): Promise<boolean> {
+  return (await getOr(`/api/photos/${photoId}/moment?check=1`, { available: false })).available;
+}
+
+/** The second of the photo's own video that looks most like it; `same` when it is very likely that moment. */
+export function fetchPhotoMoment(photoId: number): Promise<{
+  moment: { id: number; atSeconds: number; same: boolean } | null;
+  reason: NoMatch | null;
+}> {
+  return getOr(`/api/photos/${photoId}/moment`, { moment: null, reason: "nothing" });
+}

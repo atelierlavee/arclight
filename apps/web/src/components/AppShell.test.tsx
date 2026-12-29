@@ -68,7 +68,11 @@ function renderApp() {
     createRoute({
       getParentRoute: () => rootRoute,
       path: "/watch/$itemId",
-      component: () => <p>watch player</p>,
+      component: () => (
+        <AppShell>
+          <p>watch player</p>
+        </AppShell>
+      ),
     }),
   ]);
   const router = createRouter({
@@ -125,5 +129,18 @@ describe("AppLayout", () => {
     expect(screen.queryByRole("button", { name: "Page action" })).not.toBeInTheDocument();
     expect(screen.getAllByTestId("screensaver")).toHaveLength(1);
     expect(mounts.screensaver).toBe(1);
+  });
+
+  it("keeps the player mounted from one video to the next, but not from other pages", async () => {
+    const router = renderApp();
+    await screen.findByText("first body");
+    const main = () => document.querySelector("main");
+    const home = main();
+    await act(async () => router.history.push("/watch/1"));
+    const player = await screen.findByText("watch player");
+    expect(main()).not.toBe(home);
+    await act(async () => router.history.push("/watch/2"));
+    // The very same element: fullscreen and the queue depend on it.
+    expect(screen.getByText("watch player")).toBe(player);
   });
 });

@@ -47,3 +47,19 @@ describe("hotOffsets", () => {
     expect(hotPreviewPathFor(7, "abc", [1, 2, 4])).not.toBe(a);
   });
 });
+
+describe("with parts cut", () => {
+  it("never shows a cut part, however hot", () => {
+    const signals = { ...none, fire: [300, 500, 700], cuts: [{ startSeconds: 290, endSeconds: 320 }] };
+    const offsets = hotOffsets(signals, 1200)!;
+    expect(offsets.slice(1)).toEqual([499.25, 699.25]);
+  });
+
+  it("drops the ordinary montage's cut segments when there's no heat", () => {
+    const ordinary = hotOffsets({ ...none, cuts: [{ startSeconds: 1190, endSeconds: 1200 }] }, 1200);
+    expect(ordinary).toBeNull();
+    const kept = hotOffsets({ ...none, cuts: [{ startSeconds: 400, endSeconds: 800 }] }, 1200)!;
+    expect(kept.length).toBeGreaterThan(1);
+    expect(kept.slice(1).every((at) => at < 400 || at >= 800)).toBe(true);
+  });
+});

@@ -30,6 +30,11 @@ const ROWS: { name: PlaybackSwitch; label: string; hint: string }[] = [
     label: "Start at the action",
     hint: "A video played from the start begins where the action does, when that's known. Resume and chapter jumps still win.",
   },
+  {
+    name: "sharpen",
+    label: "Sharpen low-res videos",
+    hint: "Makes videos up to 720p look crisper when they're shown larger than they are. The file isn't changed. Uses more battery.",
+  },
 ];
 
 export function PlaybackSettingsSection() {

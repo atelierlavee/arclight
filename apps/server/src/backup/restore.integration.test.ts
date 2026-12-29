@@ -21,8 +21,8 @@ const { backupDir } = vi.hoisted(() => {
 const { rm } = await import("node:fs/promises");
 const { sql } = await import("drizzle-orm");
 const { db } = await import("../db/client.js");
-const { libraries, mediaItems, mediaItemTypes } = await import("../db/schema.js");
-const { resetDatabase, testApp } = await import("../test/harness.js");
+const { askMemories, libraries, mediaItems, mediaItemTypes, profileCuts } = await import("../db/schema.js");
+const { resetDatabase, signIn, testAccount, testApp } = await import("../test/harness.js");
 const { createBackup, isBackupRunning } = await import("./create.js");
 const { restoreBackup } = await import("./restore.js");
 const { readRestoreMarker } = await import("./restoreState.js");
@@ -55,7 +55,15 @@ describe("restore", () => {
       .values({ libraryId: library.id, itemTypeId: videoType.id, title: "Kept" })
       .returning();
 
+    // Things only this profile wrote, which nothing could rebuild.
+    await signIn();
+    const { ownerProfileId } = await testAccount();
+    await db.insert(askMemories).values({ profileId: ownerProfileId, text: "Hates long intros" });
+    await db.insert(profileCuts).values({ profileId: ownerProfileId, mediaItemId: item.id, startSeconds: 4.5, endSeconds: 9 });
+
     const backup = await createBackup();
+    await db.delete(askMemories);
+    await db.delete(profileCuts);
 
     // "Newer" state: a table the dump has never heard of, referencing the
     // item, plus a row that should vanish with the restore.
@@ -75,6 +83,8 @@ describe("restore", () => {
     expect(names).toEqual(["From backup"]);
     const titles = (await db.select().from(mediaItems)).map((i) => i.title);
     expect(titles).toEqual(["Kept"]);
+    expect((await db.select().from(askMemories)).map((m) => m.text)).toEqual(["Hates long intros"]);
+    expect(await db.select().from(profileCuts)).toMatchObject([{ mediaItemId: item.id, startSeconds: 4.5, endSeconds: 9 }]);
     const leftover = await db.execute(sql`select to_regclass('public.restore_test_newer') as t`);
     expect(leftover.rows[0]?.t).toBeNull();
     // Success clears the marker; only an unfinished restore leaves one.

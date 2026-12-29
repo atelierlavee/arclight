@@ -48,6 +48,7 @@ export async function runAsk({
   think,
   runTool,
   mentioned = [],
+  memories = [],
 }: {
   chat: ChatFn;
   ctx: AskContext;
@@ -57,9 +58,11 @@ export async function runAsk({
   runTool: (ctx: AskContext, name: string, args: Record<string, unknown>) => Promise<ToolOutcome>;
   /** Performers the question names, found by the server (ai/ask/names.ts). */
   mentioned?: { id: number; name: string }[];
+  /** What this profile asked to have remembered (ai/ask/memories.ts). */
+  memories?: string[];
 }): Promise<AskResult> {
   const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(ctx.today, ctx.isOwner) },
+    { role: "system", content: systemPrompt(ctx.today, ctx.isOwner, memories) },
     { role: "user", content: withContext(message, history, mentioned) },
   ];
   const useThinking = think === "on" || (think === "auto" && needsThought(message));
