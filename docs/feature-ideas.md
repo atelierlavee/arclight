@@ -1,50 +1,90 @@
 # Feature ideas queue
 
-**Status:** one feature queued (below); the ten queued on 2026-12-28 were built the same day. The eight fun features further down were all built on 2026-12-17.
+**Status:** one small fix queued. Five were built on 2026-12-29 and wait to be checked on the Mac; the ten queued on 2026-12-28 were built the same day. The eight fun features further down were all built on 2026-12-17.
 
-## Queued (not started)
-- **Ask remembers you** (queued 2026-12-28). Say "remember that…" in Ask
-  and, once you confirm, it keeps up to 10 short lines about you for every
-  future chat; listed and editable in Settings › Personal, private to each
-  profile. Full plan: [ask-memory-plan.md](ask-memory-plan.md).
+## Queued
+- **One set of moods** (queued 2026-12-29). Home has two mood pickers: tonight's
+  mood, and a big section of tags also called moods. Call the second one tags,
+  there and in Library's side panel. Wording and names only. Full plan:
+  [mood-picker-plan.md](mood-picker-plan.md).
+
+## Built 2026-12-29 (to check on the Mac)
+- **Ask remembers you** (built 2026-12-29). Say "remember that…" in Ask and,
+  once you confirm, it keeps up to 10 short lines about you for every future
+  chat; listed and editable in Settings › Personal, private to each profile.
+- **More like this moment** (built 2026-12-29). V in the player finds moments
+  in other videos that look like the frame on screen, and steps from one to
+  the next.
+- **Photo to moment** (built 2026-12-29). From a photo to the second of its
+  video that looks most like it, and back.
+- **Your cut** (built 2026-12-29). Mark parts of a video to skip every time.
+  Suggesting parts you always jump over is a possible second step, not built.
+- **Sharpen** (built 2026-12-29, off by default). Crisper 480p and 720p while
+  playing. Keep or drop it after trying about five videos full screen.
 
 ## Built 2026-12-28 (to check on the Mac)
 - **Moods for the taste engine** (built 2026-12-28). Pick tonight's mood
   (Slow & sensual, Rough, Solo, Girls only, Group, Quickie, or your own) in
   Made for tonight, Surprise me, Channels' For you or Ask; picks follow it
-  until 6 am, and each mood learns from what you watch in it. Full plan:
-  [taste-moods-plan.md](taste-moods-plan.md).
+  until 6 am, and each mood learns from what you watch in it.
 - **Skip to the action** (built 2026-12-28). A "Skip to the action · 6:42"
   button at the start of a video, and an optional "Start at the action" setting.
   The point is the first sexual contact, found from ThePornDB chapters, the
-  picture, or set by hand. Full plan: [skip-to-action-plan.md](skip-to-action-plan.md).
+  picture, or set by hand.
 - **Even volume** (built 2026-12-28). Every video plays at about the same
   loudness, using the loudness scene reading already measures. A switch in
-  Settings › Look. Full plan: [even-volume-plan.md](even-volume-plan.md).
+  Settings › Look.
 - **Hide logo by cropping** (built 2026-12-28). Finds a studio's corner
   watermark and crops that strip off during playback (no blur, no stretch),
-  per video or per studio. Full plan: [hide-logo-plan.md](hide-logo-plan.md).
+  per video or per studio.
 - **Wanted and the calendar, filtered to one muse** (built 2026-12-28). A
   "For: Everyone →" picker on Wanted and the calendar; a muse's page links to
   her releases on the calendar (its own Wanted tab already lists her missing
-  scenes). Full plan:
-  [wanted-muse-filter-plan.md](wanted-muse-filter-plan.md).
+  scenes).
 - **Headphones guard** (built 2026-12-28). When headphones or AirPods
   disconnect mid-video, everything pauses and mutes before sound reaches the
-  speakers. Full plan: [headphones-guard-plan.md](headphones-guard-plan.md).
+  speakers.
 - **Muse notes** (built 2026-12-28). A private note on a muse's page,
   searchable from ⌘K. Brings back performer notes removed on 2026-12-18.
-  Full plan: [muse-notes-plan.md](muse-notes-plan.md).
 - **Pause screen** (built 2026-12-28). After a few seconds paused, the
   video dims and shows "You're watching": title, studio, date, time left,
-  muses, chapter and description. Full plan: [pause-screen-plan.md](pause-screen-plan.md).
+  muses, chapter and description.
 - **Rate on the end card** (built 2026-12-28). When a video finishes, one
   card with stars and the o button, plus Up next when something is queued.
-  Full plan: [end-card-rating-plan.md](end-card-rating-plan.md).
 - **Mac app privacy** (built 2026-12-28). Three small fixes: the window is
   blank in screen shares and screenshots; the Mac sleeping pauses playback
-  (and locks, with "Lock when I switch away" on); thumbnails move out of Spotlight's reach. Full plan:
-  [mac-privacy-plan.md](mac-privacy-plan.md).
+  (and locks, with "Lock when I switch away" on); thumbnails move out of Spotlight's reach.
+
+## Still to check or tune on the Mac
+Kept from the plans of built features, which were deleted on 2026-12-29 (the
+older ones are in git history).
+- **Ask remembers you:** answer time on the 8 GB Air with ten memories saved.
+- **More like this moment, Photo to moment:** how good the matches are in the
+  real library, and whether 0.85 is the right line between "the same moment"
+  and "Closest moment" (`SAME_MOMENT_SIMILARITY` in `ai/visualSearch.ts`).
+- **Your cut:** a video that needs converting, where a jump may take a moment.
+- **Sharpen:** look, dropped frames and battery over about five videos full
+  screen (480p, 720p, one heavily compressed, one converted). Strength is
+  `SHARPNESS_STOPS` in `lib/sharpen/shaders.ts`.
+- **Hide logo:** detection over about 10 studios, and how often it's wrong.
+- **Skip to the action:** the self-check's numbers, and about 10 videos by eye.
+- **Mac app privacy:** the window is blank in a shared or recorded screen;
+  closing the lid mid-video pauses it, and locks too with "Lock when I switch
+  away" on; `mdfind -name .jpg -onlyin "~/Library/Application Support/Arc Light"`
+  finds no thumbnails.
+- **Headphones guard:** putting AirPods in their case, or unplugging a wired
+  pair, pauses and mutes with no sound from the speakers.
+- **Position chapters:**
+  1. Count videos with ThePornDB chapters and indexed frames; under about 30
+     is too few.
+  2. Run the self-check with its defaults and look at Missionary against
+     Doggystyle. If even that pair is poor, 160 px frames are too small: index
+     larger ones before tuning anything.
+  3. Then try k (10, 20, 30) and the vote margin, by video and by studio, and
+     check about 10 videos by eye.
+  4. Leave pairs that keep mixing (Cowgirl and Reverse cowgirl) unrecognised
+     rather than merging them. If everything is poor, try an adult-tuned CLIP
+     model (`AI_IMAGE_MODEL`), which re-indexes the library.
 
 Fun features chosen by the owner. Ideas rejected earlier (Wrapped-style recaps,
 forgotten gems, time-budget sessions, multi-view, toy sync) are deliberately
