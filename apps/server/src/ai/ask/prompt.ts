@@ -6,7 +6,7 @@
  * read again for every question, and costs time on a small Mac.
  *
  * Plain and matter-of-fact, like the app's buttons and settings — the
- * landing page's voice is for mood text, not for answers.
+ * app's seductive voice is for mood text, not for answers.
  */
 export function systemPrompt(today: string, isOwner: boolean, memories: string[] = []): string {
   return [

@@ -37,10 +37,12 @@ function renderGate(needsSetup = false, recovery = { authenticator: false }) {
 }
 
 describe("signed-out screen", () => {
-  it("is the disguised sign-in form, never the Arc Light landing page", () => {
+  it("goes straight to the disguised sign-in form, never naming Arc Light", () => {
     const client = renderGate();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: /Own your fantasies/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Focus")).toBeInTheDocument();
+    expect(screen.queryByText(/arc ?light/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Arc Light" })).not.toBeInTheDocument();
     client.clear();
   });
 

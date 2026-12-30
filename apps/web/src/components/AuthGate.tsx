@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Fingerprint, Loader2, Lock, Server, Smartphone, WifiOff, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Fingerprint, Loader2, Lock, Server, Smartphone, WifiOff } from "lucide-react";
 import {
   LanBlockedError,
   fetchAuthStatus,
@@ -20,9 +20,6 @@ import { ProfilePicker } from "./ProfilePicker";
 import { ProfileProvider } from "./ProfileProvider";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { Portal } from "./Portal";
-import { Landing } from "./Landing";
-import { thumbnailUrl } from "@/lib/mediaItemApi";
 import { DEFAULT_COVER, fromTabLook, syncDisguise, useDisguise } from "@/lib/disguise";
 import { CoverApp } from "./cover/CoverApp";
 
@@ -58,17 +55,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status && !status.user) clearAppOpenUnlock();
   }, [status]);
-
-  // Signed out, the landing page (Landing.tsx), whose Sign in opens the form
-  // over it. Never under a disguise: a page about Arc Light would say what
-  // this is, so a disguised server shows the plain form page instead.
-  const [entering, setEntering] = useState(false);
-
-  // Development only: /?landing shows the landing page while signed in, to
-  // see it while adding its pictures without signing out.
-  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("landing")) {
-    return <LandingPreview />;
-  }
 
   if (isLoading) {
     return (
@@ -133,46 +119,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return queryClient.invalidateQueries({ queryKey: qk.authStatus });
   };
 
-  if (disguise.id === "none") {
-    return (
-      <>
-        <Landing setup={mode === "setup"} onEnter={() => setEntering(true)} />
-        {entering && (
-          <SignInDialog
-            mode={mode}
-            authenticator={authenticator}
-            onSuccess={onSuccess}
-            onClose={() => setEntering(false)}
-          />
-        )}
-      </>
-    );
-  }
-
   return <AuthForm mode={mode} authenticator={authenticator} onSuccess={onSuccess} />;
-}
-
-/**
- * Development only (/?landing): the landing page while signed in, drawn with
- * a random handful of the library's own thumbnails. Signed out it can't be:
- * the server serves no library images before sign-in.
- */
-function LandingPreview() {
-  const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
-  // ?landing=plain: as a signed-out visitor sees it, with no thumbnails.
-  const plain = new URLSearchParams(window.location.search).get("landing") === "plain";
-  const { data } = useQuery({
-    enabled: !plain,
-    queryKey: qk.landingPreview(seed),
-    queryFn: async () => {
-      const res = await fetch(`/api/media-items?sort=random&seed=${seed}&pageSize=80`);
-      if (!res.ok) return [];
-      const body = (await res.json()) as { items: { id: number; itemType?: string; thumbnailFile?: string | null }[] };
-      return body.items.filter((i) => i.itemType === "video").map((i) => thumbnailUrl(i, "medium"));
-    },
-    staleTime: Infinity,
-  });
-  return <Landing setup={false} stills={data ?? []} onEnter={() => window.location.assign("/")} />;
 }
 
 function LanBlocked() {
@@ -198,7 +145,7 @@ type AuthFieldsProps = {
 };
 
 /**
- * Signed out under a disguise: a plain page with that app's name and icon,
+ * Signed out: straight to the form, on a plain page with the disguise's name and icon,
  * and nothing that says what this really is (lib/disguise.ts).
  */
 function AuthForm(props: AuthFieldsProps) {
@@ -218,47 +165,6 @@ function AuthForm(props: AuthFieldsProps) {
         </p>
       </main>
     </div>
-  );
-}
-
-/**
- * Sign in (or first-time setup) over the landing page, so there is no
- * separate page to go to and back from. Escape or a click outside closes it.
- */
-function SignInDialog({ onClose, ...props }: AuthFieldsProps & { onClose: () => void }) {
-  return (
-    <Portal>
-      <div
-        className="signin-backdrop keep-dark fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-md"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onClose();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={props.mode === "setup" ? "Create your account" : "Sign in"}
-          className="signin-in relative my-auto w-full max-w-md rounded-2xl border border-white/10 bg-[#111114]/95 px-6 py-8 text-foreground shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9),0_0_90px_-30px_rgb(255_45_149/0.4)] sm:px-10 sm:py-10"
-        >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="absolute right-3 top-3 rounded-md p-2 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <X className="size-4" />
-          </button>
-          <AuthFields {...props} />
-          <p className="mx-auto mt-8 flex w-full max-w-sm items-center gap-1.5 text-[11px] text-muted-foreground/60">
-            <Lock className="size-3" />
-            Private server · your library never leaves it
-          </p>
-        </div>
-      </div>
-    </Portal>
   );
 }
 

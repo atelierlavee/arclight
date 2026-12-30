@@ -316,8 +316,6 @@ export const qk = {
   stashDbStudios: (term: string) => ["stashdb-studios", term] as const,
 
   authStatus: ["auth-status"] as const,
-  /** Covers for the dev-only landing preview (AuthGate, ?landing). */
-  landingPreview: (seed: number) => ["landing-preview", seed] as const,
   authenticator: ["authenticator"] as const,
   decoyPassword: ["decoy-password"] as const,
   /** The signed-in account's profiles; survives a profile switch, like auth status. */
