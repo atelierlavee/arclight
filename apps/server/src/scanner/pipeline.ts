@@ -21,6 +21,7 @@ import { fileByStudio } from "../library/studioCategory.js";
 import { probeMetadata, probeVideo } from "../metadata/videoProbe.js";
 import { backfillAudioCodec, needsAudioCodec } from "../media/audioCodecBackfill.js";
 import { probePhoto } from "../metadata/photoExif.js";
+import { getReady } from "../library/getReady.js";
 import { kickArtworkQueue } from "./artworkQueue.js";
 import {
   classifyByExtension,
@@ -227,6 +228,7 @@ async function runScan(jobId: number, renameFileIds: number[]): Promise<void> {
     });
     // Posters and previews for whatever the scan found, in the background.
     kickArtworkQueue();
+    getReady();
   } catch (err) {
     // Never rejects (scanOneFile catches its own errors), so this only waits.
     await Promise.allSettled(tasks);

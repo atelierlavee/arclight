@@ -97,6 +97,7 @@ const SECTIONS: Section[] = [
             ["Artwork", "Each video gets a cover still, a hover preview, and the frame strip the seek bar uses. These are made once and kept, so browsing stays quick."],
             ["Photos", "Images in a folder of their own become a photo album. Photos sitting next to a video become that video's gallery."],
             ["Not yet in the library", <>New videos wait in the <To to="/inbox">Inbox</To>, not the library, until you've checked them. Nothing half-finished shows up while you browse.</>],
+            ["Getting ready", "After a scan, Arc Light reads each video's picture and sound in the background, for More like this moment, Find in video, Skip to the action, Even volume and Hide logo. The first time can take hours; the top bar shows how far it's got, and Settings › Library what it's on. It pauses while you watch something, and each video works as soon as it's done. Keep the app running until it finishes; if you quit, it carries on next time."],
             ["Sync library", "The Sync library button (⇧S) also brings file names on disk in line with the app. Change a video's title, studio, date or cast, even with the drive unplugged, and the next Sync with the drive connected lists every file whose name is out of date, old name over new. Rename them all, or keep any you'd rather leave; a kept name isn't offered again until that video's details change. Then the scan runs as usual."],
           ]}
         />

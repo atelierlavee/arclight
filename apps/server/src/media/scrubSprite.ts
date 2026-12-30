@@ -3,6 +3,7 @@
 
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
+import { setPriority } from "node:os";
 import { access, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -34,6 +35,8 @@ const COLUMNS = 10;
 const TILE_WIDTH = 160;
 /** Parallel ffmpeg seeks. Enough to hide each one's startup cost, few enough not to stall playback. */
 const CONCURRENCY = 4;
+/** The same for a sheet nobody is waiting for (the visual index), at low priority too. */
+const BACKGROUND_CONCURRENCY = 2;
 const FRAME_TIMEOUT_MS = 15_000;
 
 export type SpriteInfo = {
@@ -65,9 +68,9 @@ export function spriteLayout(durationSeconds: number): { count: number; interval
 /** More than this fraction of frames failing means the sheet isn't worth keeping. */
 const MAX_FAILED_FRAME_RATIO = 0.1;
 
-async function grabFrame(videoPath: string, seconds: number): Promise<Buffer | null> {
+async function grabFrame(videoPath: string, seconds: number, background: boolean): Promise<Buffer | null> {
   try {
-    const { stdout } = await execFileAsync(
+    const running = execFileAsync(
       "ffmpeg",
       [
         // Ahead of -i, so it jumps to the nearest keyframe instead of
@@ -96,6 +99,14 @@ async function grabFrame(videoPath: string, seconds: number): Promise<Buffer | n
         maxBuffer: 4 * 1024 * 1024,
       },
     );
+    if (background) {
+      try {
+        if (running.child.pid) setPriority(running.child.pid, 19);
+      } catch {
+        // Not allowed here, or already done; it just runs at normal priority.
+      }
+    }
+    const { stdout } = await running;
     return stdout.length > 0 ? stdout : null;
   } catch {
     return null;
@@ -107,6 +118,7 @@ async function generate(
   mediaItemId: number,
   contentHash: string | null,
   durationSeconds: number,
+  background: boolean,
 ): Promise<SpriteInfo | null> {
   await ensureCacheDirs();
   const { count, interval } = spriteLayout(durationSeconds);
@@ -116,10 +128,10 @@ async function generate(
   const frames: (Buffer | null)[] = new Array(count).fill(null);
   let next = 0;
   await Promise.all(
-    Array.from({ length: CONCURRENCY }, async () => {
+    Array.from({ length: background ? BACKGROUND_CONCURRENCY : CONCURRENCY }, async () => {
       while (next < count) {
         const index = next++;
-        frames[index] = await grabFrame(videoPath, (index + 0.5) * interval);
+        frames[index] = await grabFrame(videoPath, (index + 0.5) * interval, background);
       }
     }),
   );
@@ -128,7 +140,7 @@ async function generate(
   // more try for those, one at a time, before deciding the sheet is bad.
   for (let index = 0; index < count; index++) {
     if (frames[index] === null) {
-      frames[index] = await grabFrame(videoPath, (index + 0.5) * interval);
+      frames[index] = await grabFrame(videoPath, (index + 0.5) * interval, background);
     }
   }
 
@@ -205,6 +217,7 @@ export async function ensureScrubSprite(
   mediaItemId: number,
   contentHash: string | null,
   durationSeconds: number,
+  { background = false }: { background?: boolean } = {},
 ): Promise<SpriteInfo | "offline" | null> {
   try {
     return JSON.parse(await readFile(infoPathFor(mediaItemId, contentHash), "utf8")) as SpriteInfo;
@@ -221,7 +234,7 @@ export async function ensureScrubSprite(
   const pending = building.get(mediaItemId);
   if (pending) return pending;
 
-  const job = generate(videoPath, mediaItemId, contentHash, durationSeconds)
+  const job = generate(videoPath, mediaItemId, contentHash, durationSeconds, background)
     .catch((err: unknown) => {
       console.warn(
         `scrub sprite: failed for media item ${mediaItemId}:`,

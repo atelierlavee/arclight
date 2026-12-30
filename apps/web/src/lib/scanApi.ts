@@ -4,6 +4,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { qk } from "./queryKeys";
 import { invalidateKeys } from "./invalidate";
+import type { Ready } from "./ready";
 
 export type ScanJob = {
   id: number;
@@ -40,7 +41,7 @@ export async function fetchScanJob(id: number): Promise<ScanJob> {
  * the scan (a remounted settings page, a reload, the auto-check, the command
  * palette) find one in flight and show its progress.
  */
-export async function fetchLatestScanJob(): Promise<{ job: ScanJob | null; artworkPending?: number }> {
+export async function fetchLatestScanJob(): Promise<{ job: ScanJob | null; artworkPending?: number; ready?: Ready }> {
   const res = await fetch("/api/scan/latest");
   if (!res.ok) {
     throw new Error(`Failed to fetch latest scan: ${res.status}`);

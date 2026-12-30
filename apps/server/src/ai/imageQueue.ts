@@ -7,7 +7,7 @@ import { db } from "../db/client.js";
 import { mediaFiles, mediaItemMarkers, mediaItems, mediaItemTypes, photoEmbeddings, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
 import { ensureScrubSprite, spritePathFor } from "../media/scrubSprite.js";
 import { getOrCreatePhotoThumbnail } from "../media/thumbnails.js";
-import { busyReason } from "./busy.js";
+import { busyReason, easeOff } from "./busy.js";
 import { embedImages, IMAGE_MODEL, visualSearchEnabled, type ImageSource } from "./clip.js";
 
 /**
@@ -20,82 +20,18 @@ import { embedImages, IMAGE_MODEL, visualSearchEnabled, type ImageSource } from 
  *   go first: position chapters learn from them. Runs of near-identical frames are
  *   kept once: a long static shot is one moment, not twenty.
  *
- * Polite on a small Mac: it checks busyReason() before every item and stops
- * the pass when a video plays, Ask answers, or (on macOS) the Mac is on
- * battery or in use, and tries again a few minutes later. visual_index
- * records what's done, so a stopped pass loses nothing and a restart picks
- * up where it left off.
+ * Polite on a small Mac: it checks busyReason() as it goes and stops the
+ * pass when a video plays, Ask answers, or (on macOS) the battery is low,
+ * and is started again a little later (library/getReady.ts). While the Mac is
+ * in use or on battery it carries on at about half pace (easeOff).
+ * visual_index records what's done, so a stopped pass loses nothing and a
+ * restart picks up where it left off.
  */
 
 const PHOTO_BATCH = 8;
 const FRAME_BATCH = 8;
 /** Frames closer than this to the last one kept are the same moment. */
 const SAME_MOMENT = 0.95;
-/** After a change through the API, look this much later. */
-const CHECK_DELAY_MS = 2 * 60_000;
-/** When the machine is busy, try again after this. */
-const BUSY_RETRY_MS = 5 * 60_000;
-const SAFETY_INTERVAL_MS = 30 * 60_000;
-/** The first pass waits this long after boot, so starting up stays quick. */
-const BOOT_DELAY_MS = 2 * 60_000;
-
-let enabled = false;
-let running: Promise<void> | null = null;
-let again = false;
-let delayed: NodeJS.Timeout | null = null;
-
-/** Turned on at boot when local AI and pgvector are both there. Off in tests. */
-export function enableImageQueue(): void {
-  if (!visualSearchEnabled()) return;
-  enabled = true;
-  later(BOOT_DELAY_MS);
-  setInterval(kickImageQueue, SAFETY_INTERVAL_MS).unref();
-}
-
-/** Whether a pass is working now (scene reading waits for it). */
-export function imageQueueRunning(): boolean {
-  return running !== null;
-}
-
-/** Asks for a pass a little later, folding a burst of changes into one. */
-export function scheduleImageCheck(): void {
-  if (enabled) later(CHECK_DELAY_MS);
-}
-
-function later(ms: number): void {
-  if (delayed) clearTimeout(delayed);
-  delayed = setTimeout(() => {
-    delayed = null;
-    kickImageQueue();
-  }, ms);
-  delayed.unref();
-}
-
-export function kickImageQueue(): void {
-  if (!enabled) return;
-  if (running) {
-    again = true;
-    return;
-  }
-  running = (async () => {
-    do {
-      again = false;
-      try {
-        const outcome = await runImagePass();
-        if (outcome.stoppedBecause) {
-          console.info(`ai: visual index paused (${outcome.stoppedBecause}); trying again in a few minutes`);
-          later(BUSY_RETRY_MS);
-          break;
-        }
-      } catch (err) {
-        console.warn("ai: visual index pass failed:", err instanceof Error ? err.message : err);
-      }
-    } while (again);
-  })().finally(() => {
-    running = null;
-  });
-}
-
 type Candidate = {
   id: number;
   type: string;
@@ -103,6 +39,8 @@ type Candidate = {
   contentHash: string | null;
   durationSeconds: number | null;
 };
+
+export type Progress = { done: number; total: number };
 
 /** What a pass did; exported for tests. */
 export type PassOutcome = { photos: number; videos: number; stoppedBecause: string | null };
@@ -112,8 +50,8 @@ function sourceHashOf(c: Candidate): string {
   return c.type === "video" ? `${file}:${c.durationSeconds ?? 0}` : file;
 }
 
-/** Items whose index is missing, from another model, or from an older file. */
-async function staleItems(): Promise<Candidate[]> {
+/** Every photo and video the index should hold, and whether it is missing, from another model, or from an older file. */
+async function indexable(): Promise<(Candidate & { stale: boolean })[]> {
   const rows = await db
     .select({
       id: mediaItems.id,
@@ -138,13 +76,29 @@ async function staleItems(): Promise<Candidate[]> {
     .orderBy(mediaItems.id);
   // An item with several files is indexed from its first.
   const seen = new Set<number>();
-  const stale: Candidate[] = [];
+  const items: (Candidate & { stale: boolean })[] = [];
   for (const r of rows) {
     if (seen.has(r.id)) continue;
     seen.add(r.id);
     const c: Candidate = { id: r.id, type: r.type, path: r.path, contentHash: r.contentHash, durationSeconds: r.durationSeconds };
-    if (r.model !== IMAGE_MODEL || r.sourceHash !== sourceHashOf(c)) stale.push(c);
+    items.push({ ...c, stale: r.model !== IMAGE_MODEL || r.sourceHash !== sourceHashOf(c) });
   }
+  return items;
+}
+
+/** How much of the index is done, for the progress shown in the app. */
+export async function imageProgress(): Promise<{ photos: Progress; videos: Progress }> {
+  const items = await indexable();
+  const of = (type: string): Progress => {
+    const all = items.filter((c) => c.type === type);
+    return { done: all.filter((c) => !c.stale).length, total: all.length };
+  };
+  return { photos: of("photo"), videos: of("video") };
+}
+
+/** What a pass has to do, in the order it does it. */
+async function staleItems(): Promise<Candidate[]> {
+  const stale = (await indexable()).filter((c) => c.stale);
   // Photos first: each is one cheap picture, so they're searchable soon.
   // Then videos with ThePornDB chapters, the examples position chapters
   // learn from (library/positionChapters.ts), so they can start after one
@@ -180,14 +134,21 @@ export async function runImagePass(): Promise<PassOutcome> {
   for (let i = 0; i < photos.length; i += PHOTO_BATCH) {
     outcome.stoppedBecause = await busyReason();
     if (outcome.stoppedBecause) return finish(outcome, started);
+    const began = Date.now();
     await indexPhotos(photos.slice(i, i + PHOTO_BATCH));
     outcome.photos += Math.min(PHOTO_BATCH, photos.length - i);
+    await easeOff(Date.now() - began);
   }
 
   for (const video of stale.filter((c) => c.type === "video")) {
     outcome.stoppedBecause = await busyReason();
     if (outcome.stoppedBecause) return finish(outcome, started);
-    if (await indexVideo(video)) outcome.videos++;
+    const indexed = await indexVideo(video);
+    if (typeof indexed === "object") {
+      outcome.stoppedBecause = indexed.busy;
+      return finish(outcome, started);
+    }
+    if (indexed) outcome.videos++;
   }
   return finish(outcome, started);
 }
@@ -235,13 +196,19 @@ async function indexPhotos(batch: Candidate[]): Promise<void> {
   });
 }
 
-/** True when the video was indexed; false when skipped for now (drive unplugged). */
-async function indexVideo(c: Candidate): Promise<boolean> {
+/**
+ * True when the video was indexed; false when skipped for now (drive
+ * unplugged); why, when something more important started partway. Nothing is
+ * recorded then, so the video is read again from its start next time.
+ */
+async function indexVideo(c: Candidate): Promise<boolean | { busy: string }> {
   if (!c.durationSeconds) {
     await markDone(c, false);
     return false;
   }
-  const info = await ensureScrubSprite(c.path, c.id, c.contentHash, c.durationSeconds);
+  const opened = Date.now();
+  const info = await ensureScrubSprite(c.path, c.id, c.contentHash, c.durationSeconds, { background: true });
+  await easeOff(Date.now() - opened);
   // Unplugged drive: not recorded, so it's tried again once it's back.
   if (info === "offline") return false;
   let sheet: Buffer | null = null;
@@ -253,6 +220,9 @@ async function indexVideo(c: Candidate): Promise<boolean> {
 
   const kept: { at: number; vector: number[] }[] = [];
   for (let start = 0; start < info.count; start += FRAME_BATCH) {
+    const busy = start > 0 ? await busyReason() : null;
+    if (busy) return { busy };
+    const began = Date.now();
     const indexes = Array.from({ length: Math.min(FRAME_BATCH, info.count - start) }, (_, k) => start + k);
     const vectors = await embedImages(
       indexes.map((i) => ({
@@ -272,6 +242,7 @@ async function indexVideo(c: Candidate): Promise<boolean> {
       if (last && cosine(last.vector, vector) >= SAME_MOMENT) return;
       kept.push({ at: Math.floor((i + 0.5) * info.interval), vector });
     });
+    await easeOff(Date.now() - began);
   }
 
   await db.transaction(async (tx) => {

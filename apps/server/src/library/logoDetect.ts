@@ -7,9 +7,8 @@ import { setPriority } from "node:os";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { mediaItems, studios, videoLogos, type LogoBox } from "../db/schema.js";
-import { busyReason } from "../ai/busy.js";
-import { imageQueueRunning } from "../ai/imageQueue.js";
-import { readingPassRunning } from "./sceneReading.js";
+import { busyReason, easeOff } from "../ai/busy.js";
+import type { Progress } from "../ai/imageQueue.js";
 
 /**
  * Hide logo: where a studio's watermark sits, so the player can crop that
@@ -28,8 +27,8 @@ import { readingPassRunning } from "./sceneReading.js";
  *   least picture, and never more than 15% of it.
  *
  * The frame grabs are the only real work. Like scene reading they run at low
- * priority and only while nothing plays, Ask is quiet, and (on a Mac) the
- * machine is plugged in and idle. Checked videos are recorded with their
+ * priority, stop for a playing video, Ask or a low battery, and slow down
+ * while a Mac is in use (ai/busy.ts). Checked videos are recorded with their
  * file's size and date, so a pass picks up where the last one stopped.
  */
 
@@ -79,8 +78,6 @@ const MARGIN = 0.01;
 export const MAX_CROP = 0.15;
 const FRAME_TIMEOUT_MS = 60_000;
 const BUSY_EVERY_FRAMES = 5;
-const FIRST_CHECK_MS = 8 * 60_000;
-const CHECK_EVERY_MS = 20 * 60_000;
 
 /** One grey frame: a byte per pixel, row by row. */
 export type GreyFrame = { width: number; height: number; data: Uint8Array };
@@ -448,7 +445,20 @@ export type LogoOutcome = { checked: number; found: number; stoppedBecause: stri
 
 let running: Promise<LogoOutcome> | null = null;
 
-/** One pass over whatever needs checking. Exported for tests. */
+/** How many videos have been checked for a watermark, of those long enough to be. */
+export async function logoProgress(): Promise<Progress> {
+  const left = (await candidates()).length;
+  const { rows } = await db.execute<{ total: number }>(sql`
+    select count(*)::int as total
+    from media_items mi
+    join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
+    where mi.in_scope and mi.missing_since is null and mi.duration_seconds >= ${MIN_DURATION_SECONDS}
+      and exists (select 1 from media_files mf where mf.media_item_id = mi.id)`);
+  const total = Number(rows[0].total);
+  return { done: total - left, total };
+}
+
+/** One pass over whatever needs checking; library/getReady.ts says when. */
 export function runLogoPass(): Promise<LogoOutcome> {
   running ??= checkAll().finally(() => {
     running = null;
@@ -458,15 +468,13 @@ export function runLogoPass(): Promise<LogoOutcome> {
 
 async function checkAll(): Promise<LogoOutcome> {
   const outcome: LogoOutcome = { checked: 0, found: 0, stoppedBecause: null };
-  // One background job at a time on a small machine.
-  if (imageQueueRunning()) return { ...outcome, stoppedBecause: "the visual index is working" };
-  if (readingPassRunning()) return { ...outcome, stoppedBecause: "scene reading is working" };
   try {
     for (const c of await candidates()) {
       const reason = await busyReason();
       if (reason) return { ...outcome, stoppedBecause: reason };
       // A drive that isn't plugged in is tried again next time.
       if (!(await access(c.path).then(() => true, () => false))) continue;
+      const began = Date.now();
       const frames = await grabFrames(c.path, c.duration);
       if ("busy" in frames) return { ...outcome, stoppedBecause: frames.busy };
       const { box } = findLogoBox(frames);
@@ -477,22 +485,11 @@ async function checkAll(): Promise<LogoOutcome> {
         .onConflictDoUpdate({ target: videoLogos.mediaItemId, set: values });
       outcome.checked++;
       if (box) outcome.found++;
+      await easeOff(Date.now() - began);
     }
     return outcome;
   } finally {
     // Whatever was checked before a stop still counts towards its studio.
     if (outcome.checked > 0) await refreshStudioBoxes();
   }
-}
-
-/** Checks in the background: a while after boot, then every twenty minutes. */
-export function enableLogoDetection(): void {
-  const tick = () =>
-    void runLogoPass()
-      .then((o) => {
-        if (o.checked) console.info(`Logo detection: ${o.checked} videos checked, ${o.found} watermarks found`);
-      })
-      .catch((error) => console.error("Logo detection:", error));
-  setTimeout(tick, FIRST_CHECK_MS).unref();
-  setInterval(tick, CHECK_EVERY_MS).unref();
 }

@@ -225,11 +225,21 @@ the For you channel, and a nudge of up to about three places in More like
 this. Under three clearly liked videos it reports `ready: false` and every
 surface stays as it was. The decoy gets empty answers.
 
+## Getting the library ready
+
+`library/getReady.ts` runs the slow reading of every video, one job after
+another: the visual index, scene reading, logo detection. It starts when a
+scan ends (so Sync library sets it off), two minutes after boot or a change,
+every 20 minutes, and a minute after a stop. A job stops when `busyReason()`
+says so and keeps what it finished. `GET /api/scan/latest` carries `ready`
+(steps with done and total, `working`, `paused`), which the top bar, Settings ›
+Library and the menu bar panel show. On the Mac app the server also sends
+`{ type: "ready", active }` over IPC (`REPORT_READY=1`), so quitting asks first.
+
 ## Scene reading
 
-`library/sceneReading.ts`, stored in `video_readings` (left out of backups). A pass
-every 20 minutes, never while the visual index is working, and, like it, only
-while `busyReason()` is clear.
+`library/sceneReading.ts`, stored in `video_readings` (left out of backups).
+A pass runs after the visual index (see above) and stops with it.
 
 - **Chapters**: from a video's frame vectors (`video_frame_embeddings`). A new
   piece starts where a frame is unlike the piece so far (cosine < 0.82);
@@ -331,8 +341,9 @@ Off unless `OLLAMA_URL` is set; every model runs in Ollama on the same machine
   map. The queue embeds each photo's thumbnail and each video's seek-bar
   sprite frames (one every ~10 s, near-identical runs kept once), and stops
   whenever `ai/busy.ts` says the machine is needed: a video playing, Ask
-  answering, or on macOS the Mac on battery or in use. `visual_index`
-  records what's done. A search splits off performer names first (CLIP
+  answering, or on macOS a battery under 20%. With the Mac in use or on
+  battery it rests between pieces for as long as each took (`easeOff`), as
+  do scene reading and logo detection. `visual_index` records what's done. A search splits off performer names first (CLIP
   doesn't know faces) and ranks only their photos and videos by the rest of
   the words. The model loads on first use and unloads after five idle
   minutes. The vector tables need pgvector, like the embeddings, and are

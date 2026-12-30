@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff, ListVideo, Loader2, Play, Trash2, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Eye, EyeOff, ListVideo, Loader2, Pause, Play, Trash2, X } from "lucide-react";
 import { useAppActions } from "./appActions";
 import { DISCREET_SHORTCUT } from "@/lib/appearance";
 import { openWatchPage } from "@/lib/appEvents";
@@ -11,6 +12,7 @@ import { thumbnailUrl } from "@/lib/mediaItemApi";
 import { useIsOwner } from "@/lib/profile";
 import { useQueue } from "@/lib/queue";
 import { qk } from "@/lib/queryKeys";
+import { readyActive, readyPercent, readyStepLine, type Ready } from "@/lib/ready";
 import { fetchLatestScanJob, invalidateAfterScan, scanShare, type ScanJob } from "@/lib/scanApi";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -35,7 +37,7 @@ function useLatestScan() {
     refetchInterval: (query) => {
       const data = query.state.data;
       if (data?.job?.status === "running") return SCAN_POLL_RUNNING;
-      return data?.artworkPending ? SCAN_POLL_ARTWORK : SCAN_POLL_IDLE;
+      return data?.artworkPending || readyActive(data?.ready) ? SCAN_POLL_ARTWORK : SCAN_POLL_IDLE;
     },
   }).data;
 }
@@ -61,8 +63,12 @@ function useRunningScan(refreshWhenDone = false): ScanJob | null {
 /** In the bar's actions while a scan runs: how far it's got. */
 export function ScanPill() {
   const job = useRunningScan();
-  const artworkPending = useLatestScan()?.artworkPending ?? 0;
-  if (!job) return artworkPending > 0 ? <ArtworkPill pending={artworkPending} /> : null;
+  const latest = useLatestScan();
+  const artworkPending = latest?.artworkPending ?? 0;
+  if (!job) {
+    if (artworkPending > 0) return <ArtworkPill pending={artworkPending} />;
+    return readyActive(latest?.ready) ? <ReadyPill ready={latest.ready} /> : null;
+  }
   const share = scanShare(job);
   const label =
     share === null
@@ -95,6 +101,37 @@ function ArtworkPill({ pending }: { pending: number }) {
       <span className="hidden tabular-nums lg:inline">{`Previews · ${pending.toLocaleString()} left`}</span>
       <span className="sr-only">{label}</span>
     </span>
+  );
+}
+
+/**
+ * While the server reads the videos themselves (lib/ready.ts), which can go
+ * on for hours: how far it's got, on every page, with the details a click
+ * away. Still there while it's paused, so it never looks finished early.
+ */
+function ReadyPill({ ready }: { ready: Ready }) {
+  const percent = readyPercent(ready);
+  const label = [
+    `Getting your library ready · ${percent}%`,
+    ready.paused ? `paused while ${ready.paused}` : readyStepLine(ready),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const Icon = ready.paused ? Pause : Loader2;
+  return (
+    <Link
+      to="/settings"
+      search={{ tab: "library" }}
+      title={label}
+      aria-label={label}
+      className="animate-fade-in flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <Icon className={cn("size-3.5", !ready.paused && "animate-spin")} />
+      <span className="tabular-nums">
+        <span className="hidden lg:inline">Getting ready · </span>
+        {percent}%
+      </span>
+    </Link>
   );
 }
 

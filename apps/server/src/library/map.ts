@@ -28,7 +28,7 @@ import { busyReason } from "../ai/busy.js";
  *
  * Laid out in full rarely — a map that moves under you is no map — and new
  * videos are placed beside their nearest neighbours in between. Built in the
- * background only when nothing is playing and the Mac is idle (ai/busy.ts).
+ * background, never while a video plays or Ask answers (ai/busy.ts).
  */
 
 const DETAIL_DIMS = 256;
@@ -191,7 +191,8 @@ export async function layOut(vectors: number[][], seed = 1): Promise<[number, nu
     const epochs = umap.initializeFit(vectors);
     for (let i = 0; i < epochs; i++) {
       umap.step();
-      if (i % 25 === 0) await breathe();
+      // Often: someone may be using the app while this runs.
+      if (i % 5 === 0) await breathe();
     }
     points = umap.getEmbedding();
   }

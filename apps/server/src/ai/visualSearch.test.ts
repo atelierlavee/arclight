@@ -34,7 +34,7 @@ vi.hoisted(() => {
   process.env.APP_DATA_DIR = `${process.env.TMPDIR ?? "/tmp"}/arclight-visual-test-${process.pid}`;
 });
 
-const fake = vi.hoisted(() => ({ imageCalls: 0 }));
+const fake = vi.hoisted(() => ({ imageCalls: 0, onImages: null as (() => void) | null }));
 
 vi.mock("./clip.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("./clip.js")>();
@@ -43,6 +43,7 @@ vi.mock("./clip.js", async (importOriginal) => {
     ...real,
     embedImages: async (sources: { buffer: Buffer; crop?: { left: number } }[]) => {
       fake.imageCalls++;
+      fake.onImages?.();
       return Promise.all(
         sources.map(async (s) => {
           if (s.crop) return axis([0, 0, 1][s.crop.left / 160]);
@@ -90,6 +91,7 @@ beforeEach(async () => {
   process.env.OLLAMA_URL = "http://127.0.0.1:1";
   resetBusyForTest();
   fake.imageCalls = 0;
+  fake.onImages = null;
   model.calls = 0;
 });
 afterEach(() => {
@@ -185,6 +187,23 @@ describe("the index", () => {
     notePlayback();
     expect(await runImagePass()).toEqual({ photos: 0, videos: 0, stoppedBecause: "a video is playing" });
     expect(await db.select().from(visualIndex)).toEqual([]);
+  });
+
+  it("stops partway through a video when one starts playing, and reads it again later", async () => {
+    const id = await videoWithSprite("Long");
+    // More frames than one batch holds; the fake goes by column, so the sheet needn't grow.
+    await writeFile(
+      path.join(SPRITES_DIR, cacheFilename(id, `h${id}`, "json")),
+      JSON.stringify({ interval: 2, count: 15, columns: 3, tileWidth: 160, tileHeight: 90 }),
+    );
+    fake.onImages = notePlayback;
+    expect(await runImagePass()).toEqual({ photos: 0, videos: 0, stoppedBecause: "a video is playing" });
+    expect(fake.imageCalls).toBe(1);
+    expect(await db.select().from(visualIndex)).toEqual([]);
+
+    fake.onImages = null;
+    resetBusyForTest();
+    expect(await runImagePass()).toEqual({ photos: 0, videos: 1, stoppedBecause: null });
   });
 
   it("leaves a video on an unplugged drive to try again later", async () => {

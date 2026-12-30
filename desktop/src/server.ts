@@ -47,6 +47,8 @@ export type ServerOptions = {
 export type RunningServer = {
   url: string;
   stop: () => Promise<void>;
+  /** Whether it is still reading the library, so quitting would interrupt it (server library/getReady.ts). */
+  gettingReady: () => boolean;
   /** Resolves when the process exits, with its exit code. */
   exited: Promise<number | null>;
 };
@@ -101,9 +103,16 @@ export function startServer({ settings, databaseUrl, port, devOrigin }: ServerOp
     // Electron's own Node runs the server; no separate Node install needed.
     child = spawn(process.execPath, [path.join(serverDir, "dist/app.js")], {
       cwd: serverDir,
-      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+      env: { ...env, ELECTRON_RUN_AS_NODE: "1", REPORT_READY: "1" },
+      // A channel beside the usual pipes, for "still reading the library".
+      stdio: ["pipe", "pipe", "pipe", "ipc"],
     });
   }
+  let gettingReady = false;
+  child.on("message", (message: unknown) => {
+    const { type, active } = (message ?? {}) as { type?: unknown; active?: unknown };
+    if (type === "ready") gettingReady = active === true;
+  });
 
   const sink = createWriteStream(path.join(logs, "server.log"), { flags: "a" });
   child.stdout?.on("data", (chunk: Buffer) => remember(chunk, sink));
@@ -118,6 +127,7 @@ export function startServer({ settings, databaseUrl, port, devOrigin }: ServerOp
 
   return {
     url: origin,
+    gettingReady: () => gettingReady && child.exitCode === null && child.signalCode === null,
     exited,
     stop: async () => {
       if (child.exitCode !== null || child.signalCode !== null) return;

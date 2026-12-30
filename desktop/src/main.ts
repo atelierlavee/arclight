@@ -890,10 +890,46 @@ app.whenReady().then(() => {
   // powerMonitor can only be used once the app is ready.
   powerMonitor.on("suspend", onSleep);
   powerMonitor.on("lock-screen", onSleep);
+  // Shutting the Mac down never waits on a question.
+  powerMonitor.on("shutdown", () => {
+    quitSettled = true;
+  });
 });
+
+/** Quitting needs no question: it was answered, or the Mac is shutting down. */
+let quitSettled = false;
+let askingToQuit = false;
+
+/**
+ * Asked when the server is still reading the library. Nothing finished is
+ * lost by quitting, but nothing more gets done until the app is open again.
+ */
+async function confirmQuit(): Promise<void> {
+  if (askingToQuit) return;
+  askingToQuit = true;
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    message: "Your library is still being prepared",
+    detail:
+      "Keep the app running to let it finish. You can close the window; it carries on from the menu bar.\n\n" +
+      "If you quit, what's done is kept, and the rest continues next time you open the app.",
+    buttons: ["Keep Running", "Quit Anyway"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  askingToQuit = false;
+  if (response !== 1) return;
+  quitSettled = true;
+  app.quit();
+}
 
 app.on("before-quit", (event) => {
   if (quitting) return;
+  if (!quitSettled && server?.gettingReady()) {
+    event.preventDefault();
+    void confirmQuit();
+    return;
+  }
   quitting = true;
   event.preventDefault();
   // Server first, so nothing is mid-write when Postgres goes down.

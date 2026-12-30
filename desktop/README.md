@@ -94,9 +94,12 @@ and studios without it. To use them:
 
 Visual search (photos and moments by what the picture shows) comes on with Local AI and
 needs no Ollama model: the app downloads a small image model (about 90 MB) the first
-time. It then indexes your photos and videos in the background, **only while the Mac is
-plugged in, idle, and not playing anything**, so the first run can take a few evenings on
-a large library. Results appear in ⌘K as the index fills.
+time. It then indexes your photos and videos in the background whenever the app is open, plugged
+in or not. While you use the Mac, or on battery, it works at about half pace; it pauses
+while a video plays, while Ask answers, and on battery below 20%, then carries on where it
+stopped. Results appear in ⌘K as the index fills. **Sync library** starts it straight away.
+The top bar shows how far it's got, and quitting before it's done asks first. Closing the
+window is fine: it carries on from the menu bar.
 
 Updating means building a new DMG and replacing the app. Your library is in Application
 Support, so it stays, and new database migrations run on the next launch.

@@ -64,7 +64,7 @@ import { profileRoutes } from "./api/profiles.js";
 import { registerAuthGuard } from "./auth/guard.js";
 import { decodedPath, isApiUrl } from "./auth/paths.js";
 import { scheduleEmbedCheck } from "./ai/embedQueue.js";
-import { scheduleImageCheck } from "./ai/imageQueue.js";
+import { scheduleGetReady } from "./library/getReady.js";
 import { registerLanGuard } from "./net/lan.js";
 import { isRestoring } from "./backup/restoreState.js";
 import { checkDbConnection } from "./db/client.js";
@@ -197,7 +197,7 @@ export async function buildApp({
     if (reply.statusCode >= 400 || !isApiUrl(request.url)) return;
     scheduleEmbedCheck();
     // An approval or a rescan may have brought new photos and videos to look at.
-    scheduleImageCheck();
+    scheduleGetReady();
   });
 
   app.addHook("preValidation", async (request, reply) => {

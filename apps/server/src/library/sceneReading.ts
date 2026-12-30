@@ -7,9 +7,9 @@ import { setPriority } from "node:os";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { profileChapterFavorites, videoReadings } from "../db/schema.js";
-import { busyReason } from "../ai/busy.js";
+import { busyReason, easeOff } from "../ai/busy.js";
 import { IMAGE_MODEL, visualSearchEnabled } from "../ai/clip.js";
-import { imageQueueRunning } from "../ai/imageQueue.js";
+import type { Progress } from "../ai/imageQueue.js";
 import { positionReader } from "./positionChapters.js";
 import { learnActionCentres, readAction } from "./actionStart.js";
 
@@ -31,8 +31,8 @@ import { learnActionCentres, readAction } from "./actionStart.js";
  *   until real replays take over.
  *
  * Chapters are plain arithmetic on stored vectors. The sound read is the only
- * real work, and like the visual index it runs only while nothing plays, Ask
- * is quiet, and (on a Mac) the machine is plugged in and idle.
+ * real work, and like the visual index it stops for a playing video, Ask or
+ * a low battery, and slows down while a Mac is in use (ai/busy.ts).
  */
 
 /** Heat is read in fiftieths of the video, like the replay heatmap. */
@@ -52,8 +52,6 @@ const SILENCE_DB = -90;
 const BUSY_POLL_MS = 10_000;
 /** Past this, one read is given up on. */
 const MAX_READ_MS = 10 * 60_000;
-const FIRST_CHECK_MS = 6 * 60_000;
-const CHECK_EVERY_MS = 20 * 60_000;
 
 export type Frame = { at: number; v: number[] };
 export type ReadChapter = { start: number; end: number; label: string | null };
@@ -399,12 +397,19 @@ export type ReadingOutcome = { chapters: number; actions: number; sounds: number
 
 let running: Promise<ReadingOutcome> | null = null;
 
-/** Whether a pass is working now (logo detection waits for it). */
-export function readingPassRunning(): boolean {
-  return running !== null;
+/** How many videos have had their sound read, of those that can be. */
+export async function soundProgress(): Promise<Progress> {
+  const { rows } = await db.execute<{ done: number; total: number }>(sql`
+    select count(*) filter (where r.loudness_done)::int as done, count(*)::int as total
+    from media_items mi
+    join media_item_types t on t.id = mi.item_type_id and t.name = 'video'
+    left join video_readings r on r.media_item_id = mi.id
+    where mi.in_scope and mi.missing_since is null and mi.duration_seconds > 0
+      and exists (select 1 from media_files mf where mf.media_item_id = mi.id)`);
+  return { done: Number(rows[0].done), total: Number(rows[0].total) };
 }
 
-/** One pass over whatever needs reading. Exported for tests. */
+/** One pass over whatever needs reading; library/getReady.ts says when. */
 export function runReadingPass(): Promise<ReadingOutcome> {
   running ??= readAll().finally(() => {
     running = null;
@@ -414,8 +419,6 @@ export function runReadingPass(): Promise<ReadingOutcome> {
 
 async function readAll(): Promise<ReadingOutcome> {
   const outcome: ReadingOutcome = { chapters: 0, actions: 0, sounds: 0, stoppedBecause: null };
-  // One background job at a time on a small machine.
-  if (imageQueueRunning()) return { ...outcome, stoppedBecause: "the visual index is working" };
   const first = await busyReason();
   if (first) return { ...outcome, stoppedBecause: first };
   // The position check runs here when it's due; it only reads stored data.
@@ -451,24 +454,14 @@ async function readAll(): Promise<ReadingOutcome> {
     if (reason) return { ...outcome, stoppedBecause: reason };
     // A drive that isn't plugged in is tried again next time.
     if (!(await access(c.path!).then(() => true, () => false))) continue;
+    const began = Date.now();
     const read = await readLoudness(c.path!, c.duration!);
     if ("busy" in read) return { ...outcome, stoppedBecause: read.busy };
     await save(c.id, { loudness: read.loudness, loudnessDone: true });
     outcome.sounds++;
+    await easeOff(Date.now() - began);
   }
   return outcome;
-}
-
-/** Reads in the background: a while after boot, then every twenty minutes. */
-export function enableSceneReading(): void {
-  const tick = () =>
-    void runReadingPass()
-      .then((o) => {
-        if (o.chapters || o.sounds) console.info(`Scene reading: ${o.chapters} videos chaptered, ${o.sounds} sounds read`);
-      })
-      .catch((error) => console.error("Scene reading:", error));
-  setTimeout(tick, FIRST_CHECK_MS).unref();
-  setInterval(tick, CHECK_EVERY_MS).unref();
 }
 
 /**

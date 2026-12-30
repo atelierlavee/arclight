@@ -8,6 +8,7 @@ import { settingsAnchor } from "@/lib/settingsAnchor";
 import { formatBytes, useLibraryStats } from "@/lib/statsApi";
 import { cn } from "@/lib/utils";
 import { RescanButton, SyncStatus } from "./RescanButton";
+import { ReadyStatus } from "./ReadyStatus";
 import { ScanSummary } from "./ScanSummary";
 import { settingsCardClass } from "./SettingsSection";
 
@@ -108,6 +109,7 @@ export function LibraryOverview({ onJump }: { onJump: (target: Jump) => void }) 
           <RescanButton />
         </div>
       </div>
+      <ReadyStatus />
 
       <div className="grid grid-cols-2 divide-border/70 sm:grid-cols-4 sm:divide-x [&>*:nth-child(-n+2)]:border-b [&>*:nth-child(-n+2)]:border-border/70 sm:[&>*:nth-child(-n+2)]:border-b-0">
         {tiles.map(({ label, value, icon: Icon, warn, jump, to }) => {

@@ -9,6 +9,7 @@ import { weekQuery, type Muse } from "@/lib/museApi";
 import { performerPortraitUrl } from "@/lib/performerApi";
 import type { HiddenProgress, Progress } from "@/lib/progressApi";
 import type { QuestWeek } from "@/lib/questsApi";
+import { readyActive, readyPercent, readyStepLine, type Ready } from "@/lib/ready";
 import { scanShare, type ScanJob } from "@/lib/scanApi";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
@@ -104,10 +105,11 @@ export function StatusStrip({ isOwner, discreet }: { isOwner: boolean; discreet:
   });
   const scan = useQuery({
     queryKey: qk.companion.scan,
-    queryFn: () => getJson<{ job: ScanJob | null; artworkPending?: number }>("/api/scan/latest"),
+    queryFn: () => getJson<{ job: ScanJob | null; artworkPending?: number; ready?: Ready }>("/api/scan/latest"),
     enabled: isOwner,
-    // Moves while a scan runs.
-    refetchInterval: (query) => (query.state.data?.job?.status === "running" ? 2000 : false),
+    // Moves while a scan runs, and slower while the videos are being read.
+    refetchInterval: (query) =>
+      query.state.data?.job?.status === "running" ? 2000 : readyActive(query.state.data?.ready) ? 5000 : false,
   });
 
   // Only a full answer: a hidden one (or anything unexpected) shows no rank.
@@ -118,6 +120,7 @@ export function StatusStrip({ isOwner, discreet }: { isOwner: boolean; discreet:
   const running = job?.status === "running";
   const share = job && running ? scanShare(job) : null;
   const artwork = scan.data?.artworkPending ?? 0;
+  const ready = scan.data?.ready;
 
   const line = "flex w-full items-center justify-between gap-3 px-5 py-1.5 text-left text-[12px] transition-colors hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.08] focus-visible:outline-none";
   return (
@@ -161,6 +164,10 @@ export function StatusStrip({ isOwner, discreet }: { isOwner: boolean; discreet:
               </span>
             ) : artwork > 0 ? (
               <span>{artwork} previews left</span>
+            ) : readyActive(ready) ? (
+              <span className="tabular-nums" title={readyStepLine(ready) ?? undefined}>
+                {ready.paused ? "Paused" : "Getting ready"} {readyPercent(ready)}%
+              </span>
             ) : null}
             {!running && (
               <button
