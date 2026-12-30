@@ -33,9 +33,10 @@ Hover or focus a video for its silent preview (not in discreet mode). Right-clic
 resume it, play it from the start, add it to the queue, save it for later or mark it
 watched. The arrow keys move through everything and Enter picks; Escape closes the panel.
 
-**Right-click** the icon for the settings menu: the panic and search shortcuts, the
-new-drops count beside the icon, notifications about new drops (both off by default), Open
-at Login, network access, the backup folder, and Quit.
+**Right-click** the icon for the settings menu: the panic and search shortcuts, the session
+timer's time left beside the icon (on by default), the new-drops count beside it and
+notifications about new drops (both off by default), Open at Login, network access, the
+backup folder, and Quit.
 
 **Panic** (⌃⌥⌘H by default, from any app, or from the panel or menu) pauses playback, locks
 Arc Light behind its cover (or signs out when no privacy password or Touch ID is set) and

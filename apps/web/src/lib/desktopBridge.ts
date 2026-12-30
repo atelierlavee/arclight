@@ -33,6 +33,8 @@ export type ShellState = {
   privateViewing: boolean;
   /** Pinned performers, for the panel's row of faces. */
   pins: { id: number; name: string }[];
+  /** The session timer's minutes left, for the menu bar; null when none is set. */
+  minutesLeft: number | null;
 };
 
 /** What's playing in the main window, for the panel's Now playing. */
@@ -79,6 +81,7 @@ export const CLOSED: ShellState = {
   isOwner: false,
   privateViewing: false,
   pins: [],
+  minutesLeft: null,
 };
 
 export type DesktopBridge = {

@@ -9,6 +9,11 @@
   [mood-picker-plan.md](mood-picker-plan.md).
 
 ## Built 2026-12-29 (to check on the Mac)
+- **Session timer** (built 2026-12-29). Asks "How long today?" on opening,
+  counts only while the app is in use, warns two minutes before the end, then
+  pauses with "Time's up". Stopping there earns 50 Sin, once a day. The time
+  left shows in the menu bar. A nudge on purpose: locking, daily limits and
+  quiet hours were left out.
 - **Ask remembers you** (built 2026-12-29). Say "remember that…" in Ask and,
   once you confirm, it keeps up to 10 short lines about you for every future
   chat; listed and editable in Settings › Personal, private to each profile.

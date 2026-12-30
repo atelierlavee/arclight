@@ -31,11 +31,11 @@ function PerformerFacts({ id }: { id: number }) {
   if (!data) return null;
   const looks = [data.country, data.heightCm ? `${data.heightCm} cm` : null, data.hairColor].filter(Boolean);
   return (
-    <span className="mt-1 block space-y-1 text-[11px] leading-snug text-white/60">
-      {looks.length > 0 && <span className="sensitive block">{looks.join(" · ")}</span>}
-      <span className="block font-mono uppercase tracking-[0.15em] text-primary">
+    <span className="mt-1.5 block text-[11px] font-medium leading-snug text-white/70 [:fullscreen_&]:mt-2 [:fullscreen_&]:text-sm">
+      <span className="block text-white">
         {data.videoCount} {data.videoCount === 1 ? "video" : "videos"}
       </span>
+      {looks.length > 0 && <span className="sensitive block">{looks.join(" · ")}</span>}
     </span>
   );
 }
@@ -51,20 +51,20 @@ export function XRayPanel({ performers, visible }: { performers: Performer[]; vi
     <div
       className={cn(
         // A strip down the left edge, clear of the toolbar at the top and the
-        // controls at the bottom, with only a light shade behind it so the
-        // picture still reads through.
+        // controls at the bottom. The shade is all that sits behind the
+        // names: no cards, so they read as credits on the picture itself.
         //
-        // The strip itself never takes a click — only the cards do — so the
+        // The strip itself never takes a click — only the people do — so the
         // video's own taps (pause, double-tap to skip) still work through it.
         //
         // Compact in the page's player; roomier once the player area is
         // fullscreen (`:fullscreen` is that area, an ancestor of this strip).
-        "pointer-events-none absolute inset-y-0 left-0 z-30 flex w-56 flex-col bg-gradient-to-r from-black/60 via-black/25 to-transparent pb-20 pl-4 pr-8 pt-20 transition-all duration-300 md:w-60 [:fullscreen_&]:w-72 [:fullscreen_&]:pl-6 [:fullscreen_&]:pt-28",
+        "pointer-events-none absolute inset-y-0 left-0 z-30 flex w-64 flex-col bg-gradient-to-r from-black/80 via-black/50 to-transparent pb-20 pl-4 pr-8 pt-20 transition-all duration-300 md:w-80 [:fullscreen_&]:w-[30rem] [:fullscreen_&]:max-w-full [:fullscreen_&]:pl-8 [:fullscreen_&]:pt-28",
         visible ? "translate-x-0 opacity-100" : "-translate-x-3 opacity-0",
       )}
     >
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] text-primary">In this scene</p>
-      <ul className="scrollbar-hide min-h-0 flex-1 space-y-2.5 overflow-y-auto [:fullscreen_&]:space-y-4">
+      <p className="mb-3 text-xs font-semibold text-white/60 [:fullscreen_&]:mb-5 [:fullscreen_&]:text-sm">In this scene</p>
+      <ul className="scrollbar-hide min-h-0 flex-1 space-y-3 overflow-y-auto [:fullscreen_&]:space-y-6">
         {performers.map((performer) => {
           const summary = byId.get(performer.id);
           const portrait = summary ? performerPortraitUrl(summary) : null;
@@ -80,12 +80,12 @@ export function XRayPanel({ performers, visible }: { performers: Performer[]; vi
                 }
                 tabIndex={visible ? 0 : -1}
                 className={cn(
-                  "group flex w-full items-start gap-2.5 rounded-xl bg-black/55 p-1.5 text-left ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 [:fullscreen_&]:gap-3 [:fullscreen_&]:p-2",
+                  "group flex w-full items-center gap-3 text-left outline-none [text-shadow:0_1px_12px_rgb(0_0_0/0.8)] [:fullscreen_&]:gap-5",
                   visible && "pointer-events-auto",
                 )}
               >
-                {/* Their whole portrait, not a circle cropped out of it. */}
-                <span className="block aspect-[2/3] w-12 shrink-0 overflow-hidden rounded-lg bg-secondary [:fullscreen_&]:w-20 ring-1 ring-white/20 transition-all group-hover:ring-2 group-hover:ring-primary">
+                {/* Their whole portrait, unframed: its foot fades into the video. */}
+                <span className="block aspect-[2/3] w-14 shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)] [:fullscreen_&]:w-28">
                   {portrait ? (
                     <img
                       src={portrait}
@@ -94,14 +94,14 @@ export function XRayPanel({ performers, visible }: { performers: Performer[]; vi
                       className="sensitive size-full object-cover"
                     />
                   ) : (
-                    <span className="flex size-full items-center justify-center text-2xl font-black text-muted-foreground">
+                    <span className="flex size-full items-center justify-center text-4xl font-black text-white/60">
                       {performer.name.trim()[0]?.toUpperCase() ?? "?"}
                     </span>
                   )}
                 </span>
                 {/* Name and details beside the portrait. */}
-                <span className="min-w-0 flex-1 pt-1">
-                  <span className="sensitive line-clamp-2 text-sm font-semibold leading-snug text-white transition-colors group-hover:text-primary">
+                <span className="min-w-0 flex-1">
+                  <span className="sensitive line-clamp-2 pb-0.5 text-xl font-black leading-none tracking-tight text-white transition-colors group-hover:text-primary group-focus-visible:text-primary group-focus-visible:underline md:text-2xl [:fullscreen_&]:text-4xl">
                     {performer.name}
                   </span>
                   <PerformerFacts id={performer.id} />

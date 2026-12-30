@@ -11,7 +11,8 @@ import { getAchievements } from "../api/achievements.js";
 /**
  * Sin: the points behind ranks and seasons.
  *
- * Nothing awards sin as it happens. Every source is history the app already
+ * Nothing awards sin as it happens, but for stopping on time (stoppedOnTime
+ * below), which leaves no other trace. Every source is history the app already
  * keeps — the watch log, finish times, follows, trophies, quests, fire marks —
  * and `syncSin` turns it into ledger rows (profile_sin_events), one per award,
  * unique on (profile, kind, ref). Running it again changes nothing, so it can
@@ -43,6 +44,7 @@ export const SIN = {
   fire: 2,
   fireDailyCap: 40,
   challenge: 500,
+  stopOnTime: 50,
 } as const;
 
 export const RANKS = [
@@ -359,6 +361,20 @@ export function questAwards(value: unknown): Award[] {
 /** Credits a quest week, called by the quests route before it starts a new one. */
 export async function creditQuests(profile: number, value: unknown): Promise<void> {
   await insertOnce(profile, questAwards(value));
+}
+
+/**
+ * Pays for stopping when the session timer ran out, once a day (UTC, like
+ * the other daily amounts), so ranks don't only reward watching more.
+ * Returns the points, or 0 when today's was already paid.
+ */
+export async function stoppedOnTime(profile: number, now = new Date()): Promise<number> {
+  const paid = await db
+    .insert(profileSinEvents)
+    .values({ profileId: profile, kind: "restraint", ref: now.toISOString().slice(0, 10), points: SIN.stopOnTime, at: now })
+    .onConflictDoNothing()
+    .returning({ points: profileSinEvents.points });
+  return paid[0]?.points ?? 0;
 }
 
 async function fireAwards(profile: number): Promise<Award[]> {

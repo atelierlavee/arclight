@@ -21,6 +21,7 @@ import { SyncReviewHost } from "./SyncReview";
 import { PrivacyUnlockPrompt } from "./PrivacyUnlockPrompt";
 import { SpotlightSearch, openSpotlight } from "./SpotlightSearch";
 import { AppFooter } from "./AppFooter";
+import { SessionTimer, SessionTimerButton } from "./SessionTimer";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { PageActionsRow } from "./PageActionsRow";
@@ -363,6 +364,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               {/* Only while it's on, so you can see it is; it's switched on
                   from the account menu or the shortcut. */}
               <DiscreetToggle onlyWhenOn />
+              <SessionTimerButton />
               <button
                 type="button"
                 onClick={openSpotlight}
@@ -492,6 +494,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           />
         )}
 
+        <SessionTimer />
         <Screensaver />
         <DiscreetUnlockDialog />
         <PrivacyUnlockPrompt />

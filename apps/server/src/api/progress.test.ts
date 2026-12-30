@@ -218,3 +218,14 @@ describe("POST /api/progress/finish", () => {
     expect((await post("/api/progress/finish", { finish: 5 })).statusCode).toBe(400);
   });
 });
+
+describe("stopping on time", () => {
+  it("pays once a day, and each profile its own", async () => {
+    const before = (await get("/api/progress")).json().sin;
+    expect((await post("/api/progress/stopped-on-time")).json()).toEqual({ points: 50 });
+    expect((await post("/api/progress/stopped-on-time")).json()).toEqual({ points: 0 });
+    expect((await get("/api/progress")).json().sin).toBe(before + 50);
+    const { cookie: other } = await signInOtherProfile();
+    expect((await post("/api/progress/stopped-on-time", undefined, other)).json()).toEqual({ points: 50 });
+  });
+});

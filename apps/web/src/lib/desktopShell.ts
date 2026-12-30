@@ -25,6 +25,7 @@ import { setPrivateViewing } from "./privateViewing";
 import { useIsOwner } from "./profile";
 import { useQueue } from "./queue";
 import { qk } from "./queryKeys";
+import { useMinutesLeft } from "./sessionTimer";
 
 /** Pinned performers, as the panel shows them; re-read when pins change. */
 function subscribePins(onChange: () => void): () => void {
@@ -85,6 +86,7 @@ export function useDesktopShell(): void {
   const { data: auth } = useQuery({ queryKey: qk.authStatus, queryFn: fetchAuthStatus, enabled });
   const privateViewing = auth?.privateViewing === true;
   const pins = useSyncExternalStore(subscribePins, readPerformerPins, () => []);
+  const minutesLeft = useMinutesLeft();
 
   const current = useRef<ShellState>(CLOSED);
   current.current = {
@@ -97,11 +99,12 @@ export function useDesktopShell(): void {
     isOwner,
     privateViewing,
     pins,
+    minutesLeft,
   };
   useEffect(() => {
     if (!enabled) return;
     reportShellState(current.current);
-  }, [enabled, discreet, discreetText, discreetBlurPercent, newDrops, newestDropAt, isOwner, privateViewing, pins]);
+  }, [enabled, discreet, discreetText, discreetBlurPercent, newDrops, newestDropAt, isOwner, privateViewing, pins, minutesLeft]);
 
   // The panel's buttons that act on the whole app. The player's own
   // (play, skip, fire, next, volume) are MediaPlayer's: lib/desktopNowPlaying.ts.

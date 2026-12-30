@@ -1,13 +1,14 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { profileCuts } from "../db/schema.js";
 
 /**
  * Your cut, for everything on the server that picks moments out of a video:
- * a part a profile cut isn't a best bit, a moment or a hover preview either.
+ * a part a profile cut isn't a best bit, a moment, a match for a picture or a
+ * hover preview either.
  */
 
 export type Span = { startSeconds: number; endSeconds: number };
@@ -45,6 +46,15 @@ export function uncutPart(start: number, end: number, cuts: Span[]): [number, nu
   }
   offer(end);
   return best;
+}
+
+/** For a query over moments: true where the second starting at `at` touches none of the profile's cuts. */
+export function outsideCuts(profileId: number, mediaItemId: SQLWrapper, at: SQLWrapper): SQL {
+  return sql`not exists (
+    select 1 from ${profileCuts}
+    where ${profileCuts.profileId} = ${profileId} and ${profileCuts.mediaItemId} = ${mediaItemId}
+      and ${profileCuts.startSeconds} < ${at} + 1 and ${profileCuts.endSeconds} > ${at}
+  )`;
 }
 
 /** A profile's cuts by video: every video's, or only those asked for. */

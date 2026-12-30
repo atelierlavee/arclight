@@ -8,7 +8,7 @@ import { and, eq } from "drizzle-orm";
 import pLimit from "p-limit";
 import { db } from "../db/client.js";
 import { fireMarks, mediaItems, playbackHeatmap, profileChapterFavorites } from "../db/schema.js";
-import { cutsByVideo, touchesCut, type Span } from "../library/cuts.js";
+import { cutsByVideo, touchesCut, uncutPart, type Span } from "../library/cuts.js";
 import { PREVIEWS_DIR } from "./cache.js";
 import { encodePreviewMontage, previewSegmentOffsets, SEGMENT_COUNT, SEGMENT_SECONDS } from "./preview.js";
 
@@ -102,7 +102,9 @@ function withoutCuts(signals: HeatSignals, duration: number): HeatSignals {
  * ordinary montage.
  *
  * With parts cut, the ordinary montage may itself show one. Then the cold
- * case is that montage without those segments, rather than null.
+ * case is that montage without those segments, rather than null. A cut
+ * opening goes too: the clip then fades in over a poster of another moment,
+ * which beats showing what was cut.
  */
 export function hotOffsets(signals: HeatSignals, duration: number | null): number[] | null {
   if (!duration || duration < SEGMENT_SECONDS * 4) return null;
@@ -110,16 +112,22 @@ export function hotOffsets(signals: HeatSignals, duration: number | null): numbe
   const first = ordinary[0];
   const cuts = signals.cuts ?? [];
   const uncut = (start: number) => !touchesCut(start, start + SEGMENT_SECONDS, cuts);
+  const opening = uncut(first) ? [first] : [];
   const starts = hotMoments(withoutCuts(signals, duration), duration)
     .map((at) => Math.min(Math.max(0, at - LEAD_IN_SECONDS), duration - SEGMENT_SECONDS))
     // A moment inside the opening segment is already shown by it.
-    .filter((start) => Math.abs(start - first) >= SEGMENT_SECONDS && uncut(start))
+    .filter((start) => uncut(start) && (!opening.length || Math.abs(start - first) >= SEGMENT_SECONDS))
     .sort((a, b) => a - b)
     .map((start) => Number(start.toFixed(2)));
-  if (starts.length >= MIN_MOMENTS) return [first, ...starts];
-  const rest = ordinary.slice(1);
-  const kept = rest.filter(uncut);
-  return kept.length < rest.length ? [first, ...kept] : null;
+  if (starts.length >= MIN_MOMENTS) return [...opening, ...starts];
+  const kept = ordinary.filter(uncut);
+  if (kept.length === ordinary.length) return null;
+  if (kept.length) return kept;
+  // Every segment was cut: the middle of the longest part that wasn't.
+  const part = uncutPart(0, duration, cuts);
+  if (!part) return null;
+  const middle = (part[0] + part[1] - SEGMENT_SECONDS) / 2;
+  return [Number(Math.min(Math.max(part[0], middle), duration - SEGMENT_SECONDS).toFixed(2))];
 }
 
 function signature(offsets: number[]): string {

@@ -108,8 +108,9 @@ export function useCutMutations(itemId: number) {
   const queryClient = useQueryClient();
   const onSuccess = (cuts: Cut[]) => {
     queryClient.setQueryData(qk.cuts(itemId), cuts);
-    // Best bits leave out what was cut.
+    // Best bits and picture matches leave out what was cut.
     void queryClient.invalidateQueries({ queryKey: qk.bestBits });
+    void queryClient.invalidateQueries({ queryKey: qk.searchVisual.all });
   };
   return {
     add: useMutation({ mutationFn: (span: Span) => send(`/api/media-items/${itemId}/cuts`, "POST", span), onSuccess }),

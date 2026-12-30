@@ -137,6 +137,7 @@ export const PROFILE_ROUTES: Readonly<Record<string, string>> = {
   "PATCH /api/taste/moods/:id": "per profile: edits or moves one of this profile's own moods",
   "DELETE /api/taste/moods/:id": "per profile: deletes one of this profile's own moods",
   "POST /api/progress/ack": "per profile: marks this profile's rank and season moments as seen",
+  "POST /api/progress/stopped-on-time": "per profile: this profile's daily Sin for stopping when its session timer ran out",
   "POST /api/progress/finish": "per profile: chooses one of this profile's unlocked accent finishes",
   "POST /api/auth/setup": "public: first-run setup, before any profile exists",
   "POST /api/auth/login": "public: signing in comes before picking a profile",

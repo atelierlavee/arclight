@@ -34,6 +34,7 @@ vi.mock("./Screensaver", async () => {
 vi.mock("./Sidebar", () => ({ Sidebar: () => null }));
 vi.mock("./AppFooter", () => ({ AppFooter: () => null }));
 vi.mock("./UserMenu", () => ({ UserMenu: () => null }));
+vi.mock("./SessionTimer", () => ({ SessionTimer: () => null, SessionTimerButton: () => null }));
 vi.mock("./NotificationCenter", () => ({ NotificationCenter: () => null }));
 vi.mock("./DiscreetUnlockDialog", () => ({ DiscreetUnlockDialog: () => null }));
 vi.mock("./PrivacyUnlockPrompt", () => ({ PrivacyUnlockPrompt: () => null }));

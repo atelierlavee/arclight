@@ -28,6 +28,8 @@ export type Settings = {
    * Works from any app: locks Arc Light and hides it.
    */
   panicShortcut: string;
+  /** Show the session timer's time left beside the menu bar icon, while one runs. */
+  showTimeLeft: boolean;
   /** Show the count of new drops beside the menu bar icon. */
   showDropCount: boolean;
   /** A macOS notification when someone you follow gets a new video. */
@@ -71,6 +73,7 @@ export function loadSettings(): Settings {
     dbPassword: secret(),
     desktopKey: secret(),
     panicShortcut: DEFAULT_PANIC_SHORTCUT,
+    showTimeLeft: true,
     showDropCount: false,
     notifyNewDrops: false,
     searchShortcut: DEFAULT_SEARCH_SHORTCUT,

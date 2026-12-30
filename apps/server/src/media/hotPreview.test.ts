@@ -55,6 +55,18 @@ describe("with parts cut", () => {
     expect(offsets.slice(1)).toEqual([499.25, 699.25]);
   });
 
+  it("drops the opening too when it was cut, with heat or without", () => {
+    const ordinary = previewSegmentOffsets(1200);
+    const cuts = [{ startSeconds: 0, endSeconds: ordinary[0] + 1 }];
+    expect(hotOffsets({ ...none, cuts }, 1200)).toEqual(ordinary.slice(1));
+    expect(hotOffsets({ ...none, fire: [300, 500], cuts }, 1200)).toEqual([299.25, 499.25]);
+  });
+
+  it("shows what's left when every ordinary segment was cut", () => {
+    const cuts = [{ startSeconds: 100, endSeconds: 1200 }];
+    expect(hotOffsets({ ...none, cuts }, 1200)).toEqual([48.75]);
+  });
+
   it("drops the ordinary montage's cut segments when there's no heat", () => {
     const ordinary = hotOffsets({ ...none, cuts: [{ startSeconds: 1190, endSeconds: 1200 }] }, 1200);
     expect(ordinary).toBeNull();

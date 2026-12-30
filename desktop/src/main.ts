@@ -39,6 +39,7 @@ import {
   readLook,
   readNowPlaying,
   readShellState,
+  trayTitle,
   type Look,
   type NowPlaying,
   type ShellState,
@@ -466,11 +467,16 @@ function maybeNotify(previous: ShellState, next: ShellState): void {
   notification.show();
 }
 
-/** The new-drops count beside the icon: opt-in, and never when it's locked or discreet. */
+/** The time left and the new-drops count beside the icon (companion.ts). */
 function updateTrayTitle(): void {
   if (!tray) return;
-  const show = settings.showDropCount && shellState.open && !shellState.discreet && !look.disguised;
-  tray.setTitle(show && shellState.newDrops > 0 ? String(shellState.newDrops) : "");
+  tray.setTitle(
+    trayTitle(shellState, {
+      timeLeft: settings.showTimeLeft,
+      dropCount: settings.showDropCount,
+      disguised: look.disguised,
+    }),
+  );
 }
 
 ipcMain.on("shell:report", (event, raw: unknown) => {
@@ -769,6 +775,16 @@ function buildTray(): void {
         checked: choice.accelerator === settings.searchShortcut,
         click: () => void chooseShortcut("search", choice.accelerator),
       })),
+    },
+    {
+      label: "Show Time Left",
+      type: "checkbox",
+      checked: settings.showTimeLeft,
+      click: (item) => {
+        settings.showTimeLeft = item.checked;
+        saveSettings(settings);
+        updateTrayTitle();
+      },
     },
     {
       label: "Show New Drops Count",

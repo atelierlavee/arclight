@@ -13,7 +13,7 @@ import sharp from "sharp";
 import { resetDatabase, sessionCookie, signIn, testAccount, testApp } from "../test/harness.js";
 import { attachFile, linkPerformer, makeItem, makeLibrary, makePerformer, makePhoto } from "../test/fixtures.js";
 import { db } from "../db/client.js";
-import { albums, mediaItemMarkers, mediaItems, photoEmbeddings, profiles, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
+import { albums, mediaItemMarkers, mediaItems, photoEmbeddings, profileCuts, profiles, videoFrameEmbeddings, visualIndex } from "../db/schema.js";
 import { APP_DATA_ROOT, cacheFilename, SPRITES_DIR } from "../media/cache.js";
 import { notePlayback, resetBusyForTest } from "./busy.js";
 import { IMAGE_MODEL } from "./clip.js";
@@ -387,6 +387,24 @@ describe("more like this moment", () => {
     expect((await get(`/api/media-items/${source}/similar-moments?t=50`)).json().moments[0]).toMatchObject({ id: pool, similarity: 1 });
   });
 
+  it("passes over a part this profile cut, for the video's next best, and nobody else's cuts", async () => {
+    const source = await makeItem(libraryId, { title: "Source" });
+    const other = await makeItem(libraryId, { title: "Other" });
+    await frameAt(source, 10, 0);
+    await frameAt(other, 30, 0);
+    await frameAt(other, 90, 1);
+    const [owner] = await db.select({ id: profiles.id, userId: profiles.userId }).from(profiles);
+    const [guest] = await db.insert(profiles).values({ name: "Guest", userId: owner.userId }).returning();
+    const at = async () =>
+      (await get(`/api/media-items/${source}/similar-moments?t=10`)).json().moments.map((m: { atSeconds: number }) => m.atSeconds);
+    await db.insert(profileCuts).values({ profileId: guest.id, mediaItemId: other, startSeconds: 20, endSeconds: 40 });
+    expect(await at()).toEqual([30]);
+    await db.insert(profileCuts).values({ profileId: owner.id, mediaItemId: other, startSeconds: 20, endSeconds: 40 });
+    expect(await at()).toEqual([90]);
+    await db.insert(profileCuts).values({ profileId: owner.id, mediaItemId: other, startSeconds: 85, endSeconds: 95 });
+    expect(await at()).toEqual([]);
+  });
+
   it("neither starts from nor finds a video this profile can't see", async () => {
     const hidden = await makeItem(libraryId, { title: "Inbox", triagedAt: null });
     const source = await makeItem(libraryId, { title: "Source" });
@@ -436,6 +454,20 @@ describe("photo to moment", () => {
     expect(moment.id).toBe(video);
     expect(moment.atSeconds).toBeGreaterThanOrEqual(10);
     expect(moment.same).toBe(true);
+  });
+
+  it("never lands in a part this profile cut", async () => {
+    const album = await makeAlbum("Set");
+    const video = await redThenBlue("Cut shoot");
+    const photo = await photoOf("Pool photo", 1);
+    await inAlbum(album, video, photo);
+    await frameAt(video, 9, 0);
+    await frameAt(video, 15, 1);
+    const [owner] = await db.select({ id: profiles.id }).from(profiles);
+    await db.insert(profileCuts).values({ profileId: owner.id, mediaItemId: video, startSeconds: 10, endSeconds: 20 });
+    expect((await get(`/api/photos/${photo}/moment`)).json().moment).toEqual({ id: video, atSeconds: 9, same: false });
+    await db.insert(profileCuts).values({ profileId: owner.id, mediaItemId: video, startSeconds: 0, endSeconds: 10 });
+    expect((await get(`/api/photos/${photo}/moment`)).json()).toEqual({ available: true, moment: null, reason: "nothing" });
   });
 
   it("says why there is nothing", async () => {

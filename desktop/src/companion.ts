@@ -23,6 +23,8 @@ export type ShellState = {
   privateViewing: boolean;
   /** Pinned performers, for the panel's row of faces. */
   pins: { id: number; name: string }[];
+  /** The session timer's minutes left; null when none is set. */
+  minutesLeft: number | null;
 };
 
 export const CLOSED: ShellState = {
@@ -35,6 +37,7 @@ export const CLOSED: ShellState = {
   isOwner: false,
   privateViewing: false,
   pins: [],
+  minutesLeft: null,
 };
 
 const isId = (value: unknown): value is number =>
@@ -76,7 +79,24 @@ export function readShellState(raw: unknown): ShellState {
     isOwner: value.isOwner === true,
     privateViewing: value.privateViewing === true,
     pins,
+    minutesLeft: typeof value.minutesLeft === "number" ? count(value.minutesLeft) : null,
   };
+}
+
+/**
+ * What stands beside the menu bar icon: the session timer's time left, then
+ * the count of new drops. Nothing while locked or disguised. Discreet mode
+ * hides the count but not the time, which says nothing about what it's for.
+ */
+export function trayTitle(
+  state: ShellState,
+  show: { timeLeft: boolean; dropCount: boolean; disguised: boolean },
+): string {
+  if (!state.open || show.disguised) return "";
+  const parts: string[] = [];
+  if (show.timeLeft && state.minutesLeft !== null) parts.push(`${state.minutesLeft}m`);
+  if (show.dropCount && !state.discreet && state.newDrops > 0) parts.push(String(state.newDrops));
+  return parts.join(" · ");
 }
 
 /** What's playing in the main window. Mirrors NowPlaying in desktopBridge.ts. */

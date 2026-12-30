@@ -4,7 +4,7 @@
 import type { FastifyInstance } from "fastify";
 import { serialized } from "../auth/serialize.js";
 import { isDecoy, profileId } from "../auth/profileContext.js";
-import { acknowledge, chooseFinish, progressFor } from "../library/sin.js";
+import { acknowledge, chooseFinish, progressFor, stoppedOnTime } from "../library/sin.js";
 
 /**
  * Ranks and seasons (library/sin.ts), per profile.
@@ -33,6 +33,16 @@ export async function progressRoutes(app: FastifyInstance): Promise<void> {
     const profile = profileId(request);
     await serialized(`sin:${profile}`, () => acknowledge(profile));
     return { ok: true };
+  });
+
+  // The session timer ran out and they stopped there (web: SessionTimer.tsx).
+  app.post("/api/progress/stopped-on-time", async (request, reply) => {
+    if (isDecoy(request)) {
+      reply.code(404);
+      return { error: "Not found" };
+    }
+    const profile = profileId(request);
+    return { points: await serialized(`sin:${profile}`, () => stoppedOnTime(profile)) };
   });
 
   app.post<{ Body: { finish?: unknown } }>("/api/progress/finish", async (request, reply) => {

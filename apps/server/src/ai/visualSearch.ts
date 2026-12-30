@@ -13,6 +13,7 @@ import {
   photoEmbeddings,
   videoFrameEmbeddings,
 } from "../db/schema.js";
+import { cutsByVideo, outsideCuts, touchesCut } from "../library/cuts.js";
 import { visibleItems, visibleItemsSql } from "../library/visibility.js";
 import { ensureChapterFrame } from "../media/chapterFrame.js";
 import { ensureScrubSprite, spriteLayout } from "../media/scrubSprite.js";
@@ -160,7 +161,8 @@ type FrameHit = Omit<MomentHit, "frame">;
 
 /**
  * The closest frame of each video to a vector, closest first. The best
- * moment per video: five videos beat five shots of one scene.
+ * moment per video: five videos beat five shots of one scene. Never a part
+ * the profile cut: the player would skip it and show another shot.
  */
 async function bestFramePerVideo(
   vector: number[],
@@ -180,6 +182,7 @@ async function bestFramePerVideo(
         and(
           eq(videoFrameEmbeddings.model, IMAGE_MODEL),
           visibleItems(profile),
+          outsideCuts(profile, videoFrameEmbeddings.mediaItemId, videoFrameEmbeddings.atSeconds),
           exceptVideo === undefined ? undefined : ne(mediaItems.id, exceptVideo),
           performerIds.length
             ? inArray(
@@ -430,7 +433,7 @@ export type PhotoMoment = {
 /**
  * The second of the photo's own video that looks most like it: the closest
  * indexed frame first, then a few frames around it, as those are too far
- * apart to land exactly.
+ * apart to land exactly. Parts the profile cut are left out.
  */
 export async function momentForPhoto(photoId: number, profile: number): Promise<PhotoMoment> {
   const videoIds = await videosOfPhoto(photoId, profile);
@@ -442,6 +445,7 @@ export async function momentForPhoto(photoId: number, profile: number): Promise<
   if (!photo) return { moment: null, reason: "notIndexed" };
 
   const target = sql`${JSON.stringify(photo.embedding)}::vector`;
+  const indexed = and(eq(videoFrameEmbeddings.model, IMAGE_MODEL), inArray(videoFrameEmbeddings.mediaItemId, videoIds));
   const [near] = await db
     .select({
       id: videoFrameEmbeddings.mediaItemId,
@@ -449,19 +453,24 @@ export async function momentForPhoto(photoId: number, profile: number): Promise<
       similarity: sql<number>`(1 - (${videoFrameEmbeddings.embedding} <=> ${target}))::float8`,
     })
     .from(videoFrameEmbeddings)
-    .where(and(eq(videoFrameEmbeddings.model, IMAGE_MODEL), inArray(videoFrameEmbeddings.mediaItemId, videoIds)))
+    .where(and(indexed, outsideCuts(profile, videoFrameEmbeddings.mediaItemId, videoFrameEmbeddings.atSeconds)))
     // Every frame of these few videos, as for photosForMoment above.
     .orderBy(sql`(${videoFrameEmbeddings.embedding} <=> ${target}) + 0`, asc(videoFrameEmbeddings.atSeconds))
     .limit(1);
-  if (!near) return { moment: null, reason: "notIndexed" };
+  if (!near) {
+    // Read, but all of it cut, isn't the same as not read yet.
+    const [any] = await db.select({ at: videoFrameEmbeddings.atSeconds }).from(videoFrameEmbeddings).where(indexed).limit(1);
+    return { moment: null, reason: any ? "nothing" : "notIndexed" };
+  }
 
   let best = { atSeconds: near.atSeconds, similarity: near.similarity };
   const video = await videoSource(near.id, profile);
   if (video?.durationSeconds) {
     const { interval } = spriteLayout(video.durationSeconds);
+    const cuts = (await cutsByVideo(profile, [near.id])).get(near.id) ?? [];
     const around = [-0.5, -0.25, 0.25, 0.5]
       .map((share) => Math.round(near.atSeconds + share * interval))
-      .filter((at) => at >= 0 && at < video.durationSeconds! && at !== near.atSeconds);
+      .filter((at) => at >= 0 && at < video.durationSeconds! && at !== near.atSeconds && !touchesCut(at, at + 1, cuts));
     const vectors = await embedSeconds(video, around).catch(() => []);
     vectors.forEach((vector, i) => {
       if (!vector) return;
@@ -477,7 +486,7 @@ export async function momentForPhoto(photoId: number, profile: number): Promise<
 
 /**
  * Photos and moments by id, for a reopened Ask answer: only what this
- * profile can still see, in the order given.
+ * profile can still see and hasn't cut since, in the order given.
  */
 export async function visualByIds(
   photoIds: number[],
@@ -500,7 +509,8 @@ export async function visualByIds(
     : [];
   const photoById = new Map(photoRows.map((p) => [p.id, p]));
   const titleOf = new Map(videoRows.map((v) => [v.id, v.title]));
-  const visible = momentRefs.filter((m) => titleOf.has(m.id));
+  const cuts = await cutsByVideo(profile, [...titleOf.keys()]);
+  const visible = momentRefs.filter((m) => titleOf.has(m.id) && !touchesCut(m.at, m.at + 1, cuts.get(m.id) ?? []));
   const tiles = await frameTiles(visible);
   return {
     photos: photoIds.flatMap((id) => (photoById.has(id) ? [{ ...photoById.get(id)!, similarity: 0 }] : [])),

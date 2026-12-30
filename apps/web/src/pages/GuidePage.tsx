@@ -280,6 +280,7 @@ const SECTIONS: Section[] = [
           items={[
             ["Sins", <>Your rank and this season's level, the season's trials and rewards, then your viewing in numbers and charts: time watched, favourite muses and studios, when you watch, and trophies to unlock. See <To to="/sins">Sins</To>.</>],
             ["Activity", <>A day-by-day record of what you watched. See <To to="/diary">Activity</To>, the second tab of You.</>],
+            ["Session timer", "Opening the app asks how long you mean to stay: 15, 30 or 60 minutes, or no limit. The clock in the top bar shows the time left, sets any other length, and says how long you've been here today. It counts only while a video plays or you're at the controls. Two minutes before the end it says so; at the end the video pauses. Stop there for 50 Sin, once a day, or take five more minutes. Nothing locks. Away for half an hour, it asks again; the switch in its panel turns the question off."],
             ["Quests", <>Three small goals each week, drawn for you on Monday: a studio you've never watched, five videos to rate, a couple of chapters to favourite. Finish all three to clear the week. They're near the top of <To to="/sins">Sins</To>.</>],
           ]}
         />
