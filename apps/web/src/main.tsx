@@ -14,7 +14,6 @@ import { QueueProvider } from "@/lib/queue";
 import { ToastProvider } from "@/lib/toast";
 import "./index.css";
 import { router } from "./router";
-import { installTabDisguise } from "./lib/disguise";
 import { CompanionPage } from "./pages/CompanionPage";
 import { installDesktopLook } from "./lib/desktopShell";
 
@@ -49,8 +48,6 @@ function startApp() {
   // Copies pins, searches and recents to the server as they change, so they
   // are backed up — see lib/browserState.ts.
   installBrowserStateSync();
-  // Another tab changing the disguise changes this one's too.
-  installTabDisguise();
   // The Mac app's menu bar icon wears the disguise too (lib/desktopShell.ts).
   installDesktopLook();
 

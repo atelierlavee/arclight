@@ -10,12 +10,6 @@ import { Screensaver } from "./Screensaver";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 
-const disguise = { id: "none" as string };
-vi.mock("@/lib/disguise", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/disguise")>()),
-  useDisguise: () => ({ id: disguise.id, name: "Focus", icon: "" }),
-}));
-
 const poster = {
   id: 42,
   itemType: "video",
@@ -38,7 +32,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   navigate.mockReset();
-  disguise.id = "none";
   localStorage.clear();
 });
 
@@ -75,8 +68,7 @@ describe("screensaver", () => {
     expect(screen.queryByText("Golden Hour")).not.toBeInTheDocument();
   });
 
-  it("shows posters with the Focus disguise on, as it always is now", async () => {
-    disguise.id = "focus";
+  it("shows posters", async () => {
     await startAndSettle();
     expect(await screen.findByText("Golden Hour")).toBeInTheDocument();
   });

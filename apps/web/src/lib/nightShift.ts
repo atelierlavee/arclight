@@ -3,7 +3,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { pkey } from "./profileStorage";
-import { useDisguise } from "./disguise";
 import { useLightTheme } from "./appearance";
 
 /**
@@ -79,14 +78,13 @@ export function nightShiftActive(mode: NightShiftMode, now: Date): boolean {
  * window opening at midnight and closing at five takes effect without a
  * reload.
  *
- * Never under a disguise: the point of one is that the app looks like
- * something else, and a red-black page at 2 a.m. is not that. Never in the
- * light theme either — its colours are tuned for white, and a red night
- * palette over it would fight every one of them.
+ * Never under the disguise: the Focus timer is drawn instead of the app, so
+ * nothing that asks this is on screen. Never in the light theme either — its
+ * colours are tuned for white, and a red night palette over it would fight
+ * every one of them.
  */
 export function useNightShift(): boolean {
   const mode = useNightShiftMode();
-  const disguise = useDisguise();
   const light = useLightTheme();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -94,7 +92,7 @@ export function useNightShift(): boolean {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
   }, [mode]);
-  return disguise.id === "none" && !light && nightShiftActive(mode, now);
+  return !light && nightShiftActive(mode, now);
 }
 
 // How many mounted app shells want the attribute. Pages each render their

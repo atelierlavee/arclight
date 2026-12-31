@@ -18,7 +18,7 @@ import {
   reportShellState,
   type ShellState,
 } from "./desktopBridge";
-import { onDisguiseChange, readDisguise, REAL } from "./disguise";
+import { FOCUS, REAL } from "./disguise";
 import { onScreenModeChange, readScreenMode } from "./screenMode";
 import { pinsChangedEvent, readPins } from "./pinned";
 import { setPrivateViewing } from "./privateViewing";
@@ -178,11 +178,9 @@ export function installDesktopLook(): void {
   // menu bar show Arc Light, even at its lock screen. In Focus mode they
   // wear the disguise.
   const send = () => {
-    const disguise = readDisguise();
     if (readScreenMode() === "arclight") bridge.reportLook?.({ disguised: false, name: REAL.name });
-    else bridge.reportLook?.({ disguised: disguise.id !== "none", name: disguise.name });
+    else bridge.reportLook?.({ disguised: true, name: FOCUS.name });
   };
   send();
-  onDisguiseChange(send);
   onScreenModeChange(send);
 }

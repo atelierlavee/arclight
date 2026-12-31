@@ -15,12 +15,16 @@ import {
   type AuthStatus,
 } from "@/lib/authApi";
 import { loginWithPasskey } from "@/lib/webauthnApi";
-import { AppOpenGate, clearAppOpenUnlock } from "./AppOpenGate";
+import { AppOpenGate, clearAppOpenUnlock, useCover } from "./AppOpenGate";
+import { CinemaArt } from "./AuthBackdrop";
+import { BrandLogo } from "./BrandLogo";
 import { ProfilePicker } from "./ProfilePicker";
 import { ProfileProvider } from "./ProfileProvider";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { DEFAULT_COVER, fromTabLook, syncDisguise, useDisguise } from "@/lib/disguise";
+import { usePanicKey } from "@/lib/autoLock";
+import { onDesktopPanic } from "@/lib/desktopBridge";
+import { useRealTab } from "@/lib/disguise";
 import { CoverApp } from "./cover/CoverApp";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -33,7 +37,6 @@ const MIN_PASSWORD_LENGTH = 8;
  */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const disguise = useDisguise();
   const { data: status, isLoading, error } = useQuery({
     queryKey: qk.authStatus,
     queryFn: fetchAuthStatus,
@@ -43,14 +46,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     // Retrying a refusal just delays the explanation by a few seconds.
     retry: (count, cause) => !(cause instanceof LanBlockedError) && count < 3,
   });
-
-  // The server's disguise is this browser's, from the first answer on.
-  const tab = status?.tab;
-  useEffect(() => {
-    if (status) syncDisguise(fromTabLook(tab));
-    // Compared by value: the status object is new on every refetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(status), tab?.kind]);
 
   useEffect(() => {
     if (status && !status.user) clearAppOpenUnlock();
@@ -78,9 +73,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (status.cover) {
       return (
         <CoverApp
-          // The timer with the disguise off too: an empty Arc Light would say
-          // what this is.
-          disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
           // Escape twice signs out, back to the login screen, where only the
           // real password opens the library.
           onExit={() => {
@@ -92,11 +84,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 // never saw the sign-out and the cover stayed up.
                 await queryClient.cancelQueries();
                 queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== qk.authStatus[0] });
-                queryClient.setQueryData<AuthStatus>(qk.authStatus, (current) => ({
-                  needsSetup: false,
-                  user: null,
-                  ...(current?.tab ? { tab: current.tab } : {}),
-                }));
+                queryClient.setQueryData<AuthStatus>(qk.authStatus, { needsSetup: false, user: null });
               })
               .catch(() => void queryClient.invalidateQueries({ queryKey: qk.authStatus }));
           }}
@@ -145,16 +133,34 @@ type AuthFieldsProps = {
 };
 
 /**
- * Signed out: straight to the form, on a plain page with the disguise's name and icon,
- * and nothing that says what this really is (lib/disguise.ts).
+ * Signed out: the sign-in form, or the cover app (the focus timer) while it
+ * is up. The panic key and the Mac app's panic shortcut put it up here just
+ * as they do once signed in; Escape twice again brings the form back.
  */
 function AuthForm(props: AuthFieldsProps) {
-  const disguise = useDisguise();
+  const { covered, cover } = useCover();
+
+  useEffect(() => onDesktopPanic(() => cover(true)), [cover]);
+  // Under the cover, Escape twice is the cover's own way out (CoverApp.tsx).
+  usePanicKey(!covered, () => cover(true));
+
+  if (covered) {
+    return <CoverApp onExit={() => cover(false)} />;
+  }
+  return <AuthScreen {...props} />;
+}
+
+/**
+ * The form's page, as Arc Light, its tab too: it is only seen while the
+ * disguise is down (AuthForm shows the timer while it is up).
+ */
+function AuthScreen(props: AuthFieldsProps) {
+  useRealTab();
   return (
-    <div className="grid min-h-dvh bg-background lg:grid-cols-[1.25fr_1fr]">
-      <div className="flex items-end gap-4 bg-secondary/30 px-6 pb-10 pt-24 sm:px-10 lg:items-center lg:px-16 lg:pb-0 lg:pt-0">
-        <img src={disguise.icon} alt="" className="size-14 lg:size-20" />
-        <span className="text-4xl font-semibold tracking-tight lg:text-6xl">{disguise.name}</span>
+    <div className="keep-dark grid min-h-dvh bg-background text-foreground lg:grid-cols-[1.25fr_1fr]">
+      <div className="relative flex items-center justify-center px-6 py-16 sm:px-10 lg:justify-start lg:px-16 lg:py-0">
+        <CinemaArt className="absolute inset-0" />
+        <BrandLogo size="lg" className="relative items-center lg:items-start" />
       </div>
 
       <main className="flex flex-col justify-center px-6 py-12 sm:px-10 lg:px-16">

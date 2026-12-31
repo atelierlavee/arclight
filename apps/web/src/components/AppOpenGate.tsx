@@ -15,12 +15,12 @@ import {
   SCREENSAVER_LOCKING_EVENT,
   pauseEverything,
   useLockTriggers,
-  useNeutralTab,
+  usePanicKey,
 } from "@/lib/autoLock";
 import { PrivacyUnlockForm } from "./PrivacyUnlockForm";
 import { qk } from "@/lib/queryKeys";
 import { onDesktopPanic } from "@/lib/desktopBridge";
-import { DEFAULT_COVER, REAL, useDisguise } from "@/lib/disguise";
+import { REAL, useRealTab } from "@/lib/disguise";
 import { inMacApp, readScreenMode, setScreenMode } from "@/lib/screenMode";
 import { CoverApp } from "./cover/CoverApp";
 
@@ -28,13 +28,14 @@ const UNLOCK_KEY = "media-server:app-open-unlocked";
 /**
  * Set by the panic key in a browser: the cover app is up for this tab's
  * session, until Escape twice. The Mac app keeps it across quitting instead
- * (lib/screenMode.ts).
+ * (lib/screenMode.ts). A bare key, not a per-profile one: it has to hold
+ * from signed in to signed out, where there is no profile.
  */
 const COVERED_KEY = "media-server:app-covered";
 
 function readCovered(): boolean {
   try {
-    return window.sessionStorage.getItem(pkey(COVERED_KEY)) === "true";
+    return window.sessionStorage.getItem(COVERED_KEY) === "true";
   } catch {
     return false;
   }
@@ -42,8 +43,8 @@ function readCovered(): boolean {
 
 function writeCovered(on: boolean): void {
   try {
-    if (on) window.sessionStorage.setItem(pkey(COVERED_KEY), "true");
-    else window.sessionStorage.removeItem(pkey(COVERED_KEY));
+    if (on) window.sessionStorage.setItem(COVERED_KEY, "true");
+    else window.sessionStorage.removeItem(COVERED_KEY);
   } catch {
     // Without storage the cover still holds until the tab reloads.
   }
@@ -65,11 +66,15 @@ export function clearAppOpenUnlock(): void {
   }
 }
 
-export function AppOpenGate({ children }: { children: React.ReactNode }) {
-  // The Mac app remembers Focus or Arc Light across quitting (lib/screenMode.ts);
-  // a browser keeps the cover for the tab's session only.
+/**
+ * Whether the cover app is up, and the switch for it. Shared with the
+ * sign-in screen (AuthGate.tsx), so the panic key works there too.
+ *
+ * The Mac app remembers Focus or Arc Light across quitting (lib/screenMode.ts);
+ * a browser keeps the cover for the tab's session only.
+ */
+export function useCover(): { mac: boolean; covered: boolean; cover: (on: boolean) => void } {
   const mac = inMacApp();
-  const [unlocked, setUnlocked] = useState(readUnlocked);
   const [covered, setCovered] = useState(() => (mac ? readScreenMode() === "focus" : readCovered()));
   const cover = useCallback(
     (on: boolean) => {
@@ -79,12 +84,12 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     },
     [mac],
   );
-  // In a browser the lock screen wears the disguise: its name and icon, no
-  // logo. In the Mac app it's only ever seen in Arc Light mode (Focus mode
-  // shows the timer instead), so it's Arc Light's.
-  const disguise = useDisguise();
-  const disguised = !mac && disguise.id !== "none";
-  const lockLook = disguised ? disguise : { name: REAL.name, icon: REAL.icon };
+  return { mac, covered, cover };
+}
+
+export function AppOpenGate({ children }: { children: React.ReactNode }) {
+  const { covered, cover } = useCover();
+  const [unlocked, setUnlocked] = useState(readUnlocked);
   const privacy = useQuery({ queryKey: qk.privacy, queryFn: fetchPrivacyStatus });
   const passkeys = useOwnPasskeys();
   const guarded = Boolean(privacy.data?.hasPassword) || (passkeys.data?.length ?? 0) > 0;
@@ -100,6 +105,8 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
       if (!guarded) {
         if (panic) {
           void logout()
+            // Signed out, the sign-in screen opens under the cover.
+            .then(() => cover(true))
             .catch(() => {})
             .finally(() => window.location.assign("/"));
         }
@@ -127,9 +134,14 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
     if (!settled) return;
     return onDesktopPanic(() => {
       if (showing) lockNow(true);
-      else pauseEverything();
+      else {
+        pauseEverything();
+        cover(true);
+      }
     });
-  }, [settled, showing, lockNow]);
+  }, [settled, showing, lockNow, cover]);
+  // At the lock screen too, the panic key puts the cover up.
+  usePanicKey(settled && !showing && !covered, () => cover(true));
   // The screensaver, set to lock (lib/autoLock.ts): drop the unlock as it
   // starts, so a reload or the server already counts as locked, then put
   // the lock screen up when it is woken. Nothing to do without a password.
@@ -151,10 +163,8 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
       window.removeEventListener(LOCK_NOW_EVENT, onLockNow);
     };
   }, [guarded]);
-  // The tab says nothing about what is behind the lock screen.
-  // In the Mac app, the window's title follows the mode: Focus under the
-  // timer, Arc Light at Arc Light's lock screen.
-  useNeutralTab(guarded && !unlocked, mac && !covered ? REAL : undefined);
+  // The tab is Arc Light's, lock screen included, unless the cover is up.
+  useRealTab(settled && (showing || !covered));
 
   if (privacy.isPending || passkeys.isPending) {
     return (
@@ -192,7 +202,6 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
   if (covered) {
     return (
       <CoverApp
-        disguise={disguise.id === "none" ? DEFAULT_COVER : disguise}
         // Escape twice again: the password lock, never the library.
         onExit={() => cover(false)}
       />
@@ -202,25 +211,21 @@ export function AppOpenGate({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={
-        // Over the cinema backdrop it is a dark screen in either theme; a
-        // disguised one has no backdrop and follows the theme.
-        (disguised ? "" : "keep-dark text-foreground ") +
-        "relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6"
+        // Over the cinema backdrop it is a dark screen in either theme.
+        "keep-dark text-foreground relative flex min-h-dvh items-center justify-center bg-background px-4 md:px-6"
       }
     >
-      {!disguised && <AuthBackdrop />}
+      <AuthBackdrop />
       <div className="relative w-full max-w-sm animate-fade-in space-y-6 rounded-2xl border border-foreground/10 bg-foreground/[0.035] p-7 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)] backdrop-blur-xl sm:p-8">
-        {!disguised && (
-          <span
-            aria-hidden
-            className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ff2d95]/70 to-transparent"
-          />
-        )}
-        {disguised ? <img src={lockLook.icon} alt="" className="size-12" /> : <BrandLogo size="md" />}
+        <span
+          aria-hidden
+          className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#ff2d95]/70 to-transparent"
+        />
+        <BrandLogo size="md" />
         <div className="space-y-1">
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <Lock className={disguised ? "size-5 text-muted-foreground" : "size-5 text-[#ff2d95]"} />
-            Unlock {lockLook.name}
+            <Lock className="size-5 text-[#ff2d95]" />
+            Unlock {REAL.name}
           </h1>
           <p className="text-sm text-muted-foreground">
             Use your fingerprint or password to open the app.

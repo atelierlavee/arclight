@@ -47,7 +47,7 @@ describe("app-open privacy gate", () => {
     vi.mocked(fetchPasskeys).mockResolvedValue([]);
 
     const first = renderGate();
-    await screen.findByRole("heading", { name: "Unlock Focus" });
+    await screen.findByRole("heading", { name: "Unlock Arc Light" });
     expect(screen.queryByText("Private library")).not.toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Unlock" }));
@@ -56,7 +56,7 @@ describe("app-open privacy gate", () => {
 
     const second = renderGate();
     expect(await screen.findByText("Private library")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Unlock Focus" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Unlock Arc Light" })).not.toBeInTheDocument();
     second.client.clear();
   });
 
@@ -73,7 +73,7 @@ describe("app-open privacy gate", () => {
     vi.mocked(fetchPasskeys).mockResolvedValue([]);
 
     renderGate();
-    await screen.findByRole("heading", { name: "Unlock Focus" });
+    await screen.findByRole("heading", { name: "Unlock Arc Light" });
   });
 });
 
@@ -109,11 +109,24 @@ describe("panic key and auto-lock", () => {
     expect(screen.queryByRole("heading", { name: /unlock/i })).not.toBeInTheDocument();
     esc();
     vi.useRealTimers();
-    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
     await screen.findByText("Private library");
-    expect(document.title).toBe("Focus");
+    expect(document.title).toBe("Arc Light");
     vi.unstubAllGlobals();
+  });
+
+  it("covers the lock screen too on Escape twice", async () => {
+    vi.mocked(fetchPrivacyStatus).mockResolvedValue({ hasPassword: true });
+    vi.mocked(fetchPasskeys).mockResolvedValue([]);
+    renderGate();
+    await screen.findByRole("heading", { name: "Unlock Arc Light" });
+    esc();
+    esc();
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
+    esc();
+    esc();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
   });
 
   it("signs out on the panic key when there is nothing to lock behind", async () => {
@@ -125,6 +138,8 @@ describe("panic key and auto-lock", () => {
     esc();
     esc();
     await waitFor(() => expect(logout).toHaveBeenCalled());
+    // The sign-in screen it lands on opens under the cover.
+    await waitFor(() => expect(sessionStorage.getItem("media-server:app-covered")).toBe("true"));
   });
 
   it("locks after the chosen time without activity", async () => {
@@ -138,7 +153,7 @@ describe("panic key and auto-lock", () => {
     await act(async () => {
       vi.advanceTimersByTime(40_000);
     });
-    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
   });
 
   it("drops the unlock when a locking screensaver starts, and locks when it is woken", async () => {
@@ -149,7 +164,7 @@ describe("panic key and auto-lock", () => {
     expect(sessionStorage.length).toBe(0);
     expect(lockPrivacy).toHaveBeenCalled();
     act(() => requestLockNow());
-    expect(await screen.findByRole("heading", { name: "Unlock Focus" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Unlock Arc Light" })).toBeInTheDocument();
   });
 
   it("ignores the screensaver's lock when there is nothing to lock behind", async () => {

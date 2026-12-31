@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { proofBody, type CurrentProfile, type Proof } from "./profilesApi";
-import type { TabLook } from "./disguise";
 
 export type AuthUser = { id: number; username: string };
 /**
@@ -20,8 +19,6 @@ export type AuthStatus = {
   privateViewing?: boolean;
   /** Show the cover app instead of the library (a decoy session). */
   cover?: boolean;
-  /** The account's disguise (lib/disguise.ts); absent when there is none. */
-  tab?: TabLook;
 };
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {

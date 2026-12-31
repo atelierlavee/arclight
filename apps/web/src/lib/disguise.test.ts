@@ -1,58 +1,42 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
-import { disguiseFor, fromTabLook, readDisguise, syncDisguise } from "./disguise";
-import { useNeutralTab } from "./autoLock";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, renderHook } from "@testing-library/react";
+import script from "../../public/disguise.js?raw";
+import { useCoverTab, useRealTab } from "./disguise";
 
-const icon = () => document.querySelector<HTMLLinkElement>("link[rel='icon']")!;
-const setVisibility = (state: "visible" | "hidden") => {
-  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
-  document.dispatchEvent(new Event("visibilitychange"));
+const icon = () => document.querySelector("link[rel='icon']")!.getAttribute("href");
+/** What public/disguise.js does as a page loads. */
+const loadPage = () => {
+  document.head.innerHTML = '<title>Arc Light</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" />';
+  new Function(script)();
 };
 
-beforeEach(() => {
-  document.head.innerHTML = '<link rel="icon" type="image/svg+xml" href="/favicon.svg" />';
-  document.title = "Arc Light";
-  setVisibility("visible");
-});
+beforeEach(loadPage);
 afterEach(() => {
+  cleanup();
   localStorage.clear();
-  vi.unstubAllGlobals();
 });
 
-describe("disguise", () => {
-  it("is always Focus, even before the server has answered", () => {
-    expect(readDisguise()).toMatchObject({ id: "focus", name: "Focus" });
-  });
-
-  it("takes the server's disguise: names the tab, swaps its icon, remembers it for the next load", () => {
-    syncDisguise(fromTabLook({ kind: "focus" }));
-    expect(document.title).toBe("Focus");
-    expect(icon().getAttribute("href")).toMatch(/^data:image\/svg\+xml,/);
-    // Stored as the finished title and icon, for public/disguise.js to read.
-    expect(JSON.parse(localStorage.getItem("arclight:disguise")!)).toMatchObject({ id: "focus", name: "Focus" });
-  });
-
-  it("stays Focus when an older server or browser says it's off", () => {
-    syncDisguise(fromTabLook(undefined));
-    expect(document.title).toBe("Focus");
-    expect(disguiseFor("none").id).toBe("focus");
-    expect(readDisguise().id).toBe("focus");
-  });
-
-  it("reads any disguise an older build kept as Focus", () => {
-    localStorage.setItem("arclight:disguise", JSON.stringify({ id: "calculator", name: "Calculator", icon: "x" }));
-    syncDisguise(fromTabLook({ kind: "weather" }));
-    expect(readDisguise()).toMatchObject({ id: "focus", name: "Focus" });
-  });
-
-  it("keeps the disguise on the tab while locked", () => {
-    syncDisguise(fromTabLook({ kind: "focus" }));
-    const { unmount } = renderHook(() => useNeutralTab(true));
-    expect(document.title).toBe("Focus");
+describe("the tab", () => {
+  it("is Arc Light, and Focus only while the timer is up", () => {
+    expect([document.title, icon()]).toEqual(["Arc Light", "/favicon.svg"]);
+    const { unmount } = renderHook(() => useCoverTab());
+    expect([document.title, icon()]).toEqual(["Focus", "/focus.svg"]);
     unmount();
+    expect([document.title, icon()]).toEqual(["Arc Light", "/favicon.svg"]);
+    loadPage();
+    expect(document.title).toBe("Arc Light");
+  });
+
+  it("opens as Focus on a reload with the timer up, until the app knows better", () => {
+    renderHook(() => useCoverTab());
+    loadPage();
+    expect([document.title, icon()]).toEqual(["Focus", "/focus.svg"]);
+    const { rerender } = renderHook(({ on }) => useRealTab(on), { initialProps: { on: false } });
     expect(document.title).toBe("Focus");
+    rerender({ on: true });
+    expect([document.title, icon()]).toEqual(["Arc Light", "/favicon.svg"]);
   });
 });

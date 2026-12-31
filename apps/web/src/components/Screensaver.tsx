@@ -24,8 +24,7 @@ import { backdropSize, thumbnailUrl } from "@/lib/mediaItemApi";
  *
  * It lives inside the library, so it only ever runs while Arc Light itself
  * is on screen: the Focus cover (components/cover) replaces the library
- * entirely, screensaver and all. The disguise being always on says nothing
- * about which screen is showing, so it isn't consulted here.
+ * entirely, screensaver and all.
  *
  * Set to lock (App lock settings), it drops the unlock as it starts and puts
  * the lock screen up when woken — see lib/autoLock.ts.

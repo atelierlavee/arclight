@@ -1,20 +1,16 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
-// Puts the app's disguise (src/lib/disguise.ts) on the tab before anything
-// else loads, so the real name never shows in the tab bar or history even for
-// a moment. Plain script, no imports: it runs before the app does.
+// With the Focus timer up (src/lib/disguise.ts), a reload has to open as Focus
+// before anything else loads, so the real name never shows in the tab bar or
+// history even for a moment. Plain script, no imports: it runs before the app.
 (function () {
   try {
-    var saved = JSON.parse(window.localStorage.getItem("arclight:disguise") || "null");
-    if (!saved || typeof saved.name !== "string" || typeof saved.icon !== "string") return;
-    document.title = saved.name;
+    if (window.localStorage.getItem("arclight:tab-covered") !== "1") return;
+    document.title = "Focus";
     var icon = document.querySelector("link[rel='icon']");
-    if (icon) {
-      icon.setAttribute("href", saved.icon);
-      icon.setAttribute("type", "image/svg+xml");
-    }
+    if (icon) icon.setAttribute("href", "/focus.svg");
   } catch {
-    // No storage, or something odd stored: the real name it is.
+    // No storage: the real name it is.
   }
 })();

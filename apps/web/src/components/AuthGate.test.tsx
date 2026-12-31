@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loginWithPasskey } from "@/lib/webauthnApi";
@@ -18,9 +18,12 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
+  localStorage.clear();
+  delete window.arcDesktop;
 });
 
-/** The signed-out gate: always disguised, so straight on the form. */
+/** The signed-out gate: straight on the form. */
 function renderGate(needsSetup = false, recovery = { authenticator: false }) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -37,12 +40,52 @@ function renderGate(needsSetup = false, recovery = { authenticator: false }) {
 }
 
 describe("signed-out screen", () => {
-  it("goes straight to the disguised sign-in form, never naming Arc Light", () => {
+  it("goes straight to the sign-in form, as Arc Light while the disguise is down", () => {
     const client = renderGate();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
-    expect(screen.getByText("Focus")).toBeInTheDocument();
-    expect(screen.queryByText(/arc ?light/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: "Arc Light" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Arc Light" })).toBeInTheDocument();
+    expect(screen.queryByText("Focus")).not.toBeInTheDocument();
+    client.clear();
+  });
+
+  const esc = () => fireEvent.keyDown(window, { key: "Escape" });
+
+  it("opens the focus timer on Escape twice, and the form again on Escape twice", () => {
+    const client = renderGate();
+    esc();
+    expect(screen.getByLabelText("Username")).toBeInTheDocument();
+    esc();
+    expect(screen.getByRole("timer")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+    esc();
+    esc();
+    expect(screen.getByLabelText("Username")).toBeInTheDocument();
+    client.clear();
+  });
+
+  it("is Arc Light's in the Mac app, until its panic shortcut puts Focus up", async () => {
+    let panic = () => {};
+    window.arcDesktop = {
+      onPanic: (callback: () => void) => {
+        panic = callback;
+        return () => {};
+      },
+    } as unknown as typeof window.arcDesktop;
+    const client = renderGate();
+    expect(screen.getByRole("img", { name: "Arc Light" })).toBeInTheDocument();
+    expect(screen.queryByText("Focus")).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Arc Light"));
+    act(() => panic());
+    expect(screen.getByRole("timer")).toBeInTheDocument();
+    expect(document.title).toBe("Focus");
+    client.clear();
+  });
+
+  it("opens under the timer in the Mac app when it was left in Focus", () => {
+    window.arcDesktop = {} as typeof window.arcDesktop;
+    localStorage.setItem("arclight:mac-screen", "focus");
+    const client = renderGate();
+    expect(screen.getByRole("timer")).toBeInTheDocument();
     client.clear();
   });
 

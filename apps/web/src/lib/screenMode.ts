@@ -1,6 +1,7 @@
 // Copyright 2026 atelierlavee
 // SPDX-License-Identifier: Apache-2.0
 
+import { useSyncExternalStore } from "react";
 import { desktop } from "./desktopBridge";
 
 /**
@@ -13,8 +14,8 @@ import { desktop } from "./desktopBridge";
  *   Light"), and the Dock and menu bar icons are too (desktop/src/main.ts).
  * - In Focus mode the app opens straight into the timer.
  *
- * Only in the Mac app. A browser keeps the cover for the tab's session and
- * dresses its lock screen as Focus, as before (components/AppOpenGate.tsx).
+ * Only in the Mac app. A browser keeps the cover for the tab's session
+ * (components/AppOpenGate.tsx).
  *
  * A bare key, not a per-profile one: it describes the screen, like the
  * window layout, and is needed before anyone is signed in.
@@ -47,6 +48,19 @@ export function setScreenMode(mode: ScreenMode): void {
 }
 
 export function onScreenModeChange(callback: () => void): () => void {
+  // "storage" is the other window changing it: the menu bar panel hears of
+  // the main window's mode this way.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) callback();
+  };
   window.addEventListener(CHANGE_EVENT, callback);
-  return () => window.removeEventListener(CHANGE_EVENT, callback);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function useScreenMode(): ScreenMode {
+  return useSyncExternalStore(onScreenModeChange, readScreenMode, () => "arclight" as ScreenMode);
 }

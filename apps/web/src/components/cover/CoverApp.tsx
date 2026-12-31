@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useRef } from "react";
-import type { Disguise } from "@/lib/disguise";
-import { PANIC_WINDOW_MS, useNeutralTab } from "@/lib/autoLock";
+import { FOCUS, useCoverTab } from "@/lib/disguise";
+import { PANIC_WINDOW_MS } from "@/lib/autoLock";
 import { FocusCover } from "./FocusCover";
 
 /**
@@ -16,10 +16,8 @@ import { FocusCover } from "./FocusCover";
  * film. What it keeps (today's tally, the task) stays in this browser.
  */
 export function CoverApp({
-  disguise,
   onExit,
 }: {
-  disguise: Disguise;
   /**
    * The way out, with nothing on screen to say so: Escape twice (as quickly
    * as the panic key itself takes it), or a double-tap on the timer's clock
@@ -29,7 +27,7 @@ export function CoverApp({
   onExit: () => void;
 }) {
   // The tab says the disguise for as long as the cover is up.
-  useNeutralTab(true);
+  useCoverTab();
   const exit = useRef(onExit);
   useEffect(() => {
     exit.current = onExit;
@@ -63,8 +61,8 @@ export function CoverApp({
     <div className="relative flex min-h-dvh flex-col bg-[#0b0b0c] font-['Manrope_Variable',system-ui,sans-serif] text-zinc-100">
       {/* Floats over the timer, so its colour runs edge to edge. */}
       <header className="absolute inset-x-0 top-0 z-10 flex items-center gap-3 px-6 py-5 sm:px-10">
-        <img src={disguise.icon} alt="" draggable={false} className="size-7 select-none" />
-        <span className="text-sm font-medium tracking-tight text-zinc-400">{disguise.name}</span>
+        <img src={FOCUS.icon} alt="" draggable={false} className="size-7 select-none" />
+        <span className="text-sm font-medium tracking-tight text-zinc-400">{FOCUS.name}</span>
       </header>
       <main className="flex min-h-dvh flex-1 flex-col">
         <FocusCover onDoubleTapClock={onExit} />

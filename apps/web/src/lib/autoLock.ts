@@ -4,7 +4,6 @@
 import { useEffect, useRef } from "react";
 import { pkey } from "./profileStorage";
 import { onDesktopSleep } from "./desktopBridge";
-import { FOCUS, applyToTab, readDisguise } from "./disguise";
 
 /**
  * Locking the app without being asked: the panic key and auto-lock.
@@ -92,6 +91,34 @@ export function pauseEverything(): void {
 }
 
 /**
+ * Calls `onPanic` on the panic key while `active`. In the capture phase, so a
+ * dialog that swallows Escape (they close on it) can't stop the second press
+ * from counting.
+ */
+export function usePanicKey(active: boolean, onPanic: () => void): void {
+  const handler = useRef(onPanic);
+  useEffect(() => {
+    handler.current = onPanic;
+  });
+  useEffect(() => {
+    if (!active) return;
+    let last = 0;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.repeat) return;
+      const now = Date.now();
+      if (now - last <= PANIC_WINDOW_MS) {
+        last = 0;
+        handler.current();
+      } else {
+        last = now;
+      }
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [active]);
+}
+
+/**
  * Calls `onPanic` on the panic key, and `onIdle` when the auto-lock settings
  * say the app has been left alone. Only while `active` (unlocked).
  */
@@ -104,29 +131,12 @@ export function useLockTriggers({
   onPanic: () => void;
   onIdle: () => void;
 }): void {
-  const handlers = useRef({ onPanic, onIdle });
+  const handlers = useRef({ onIdle });
   useEffect(() => {
-    handlers.current = { onPanic, onIdle };
+    handlers.current = { onIdle };
   });
 
-  // The panic key. In the capture phase, so a dialog that swallows Escape
-  // (they close on it) can't stop the second press from counting.
-  useEffect(() => {
-    if (!active) return;
-    let last = 0;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.repeat) return;
-      const now = Date.now();
-      if (now - last <= PANIC_WINDOW_MS) {
-        last = 0;
-        handlers.current.onPanic();
-      } else {
-        last = now;
-      }
-    }
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [active]);
+  usePanicKey(active, onPanic);
 
   // Auto-lock: after a while untouched, and optionally when the tab is hidden.
   useEffect(() => {
@@ -175,42 +185,4 @@ export function useLockTriggers({
       }),
     [active],
   );
-}
-
-// The disguise's own name and icon: a locked tab, or the decoy, says the
-// timer app it opens, whether or not the disguise is switched on.
-const NEUTRAL_TITLE = FOCUS.name;
-const NEUTRAL_ICON = FOCUS.icon;
-
-/**
- * While `on`, the tab wears the disguise: "Focus", with its timer icon
- * (lib/disguise.ts). What it was comes back after.
- */
-export function useNeutralTab(on: boolean, look?: { name: string; icon: string }): void {
-  const lookName = look?.name;
-  const lookIcon = look?.icon;
-  useEffect(() => {
-    if (!on) return;
-    const disguise = readDisguise();
-    // A look given by the caller wins: the Mac app's Arc Light mode.
-    const neutralTitle = lookName ?? (disguise.id === "none" ? NEUTRAL_TITLE : disguise.name);
-    const neutralIcon = lookIcon ?? (disguise.id === "none" ? NEUTRAL_ICON : disguise.icon);
-    const icon = document.querySelector<HTMLLinkElement>("link[rel='icon']");
-    document.title = neutralTitle;
-    if (icon) {
-      icon.setAttribute("href", neutralIcon);
-      icon.setAttribute("type", "image/svg+xml");
-    }
-    // Pages set their own titles as they render; hold this one while locked.
-    const observer = new MutationObserver(() => {
-      if (document.title !== neutralTitle) document.title = neutralTitle;
-    });
-    const titleEl = document.querySelector("title");
-    if (titleEl) observer.observe(titleEl, { childList: true, characterData: true, subtree: true });
-    return () => {
-      observer.disconnect();
-      // Back to whatever the disguise says now.
-      applyToTab();
-    };
-  }, [on, lookName, lookIcon]);
 }

@@ -7,7 +7,8 @@ import { Eye, EyeOff, Ghost, Lock, Search, ShieldAlert } from "lucide-react";
 import { BrandMark } from "@/components/BrandLogo";
 import { fetchSuggestions, type ItemHit, type PerformerHit } from "@/components/searchRows";
 import { CLOSED, desktop, type NowPlaying, type ShellState } from "@/lib/desktopBridge";
-import { useDisguise } from "@/lib/disguise";
+import { FOCUS, REAL } from "@/lib/disguise";
+import { useScreenMode } from "@/lib/screenMode";
 import { circleStyle, performerPortraitUrl } from "@/lib/performerApi";
 import { qk } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
@@ -100,23 +101,23 @@ function Frame({ children, onKeyDown }: { children: React.ReactNode; onKeyDown?:
 
 /** Locked, signed out, the decoy, or not loaded yet: nothing but the way in. */
 function ClosedPanel() {
-  const disguise = useDisguise();
-  const disguised = disguise.id !== "none";
+  const disguised = useScreenMode() === "focus";
+  const name = disguised ? FOCUS.name : REAL.name;
   return (
     <Frame>
       <div className="m-auto flex flex-col items-center gap-5 px-8 text-center">
         {disguised ? (
-          <img src={disguise.icon} alt="" className="size-12" />
+          <img src={FOCUS.icon} alt="" className="size-12" />
         ) : (
           <Lock className="size-7 text-muted-foreground" />
         )}
-        <p className="text-sm text-muted-foreground">Open {disguise.name} to unlock.</p>
+        <p className="text-sm text-muted-foreground">Open {name} to unlock.</p>
         <button
           type="button"
           onClick={showMain}
           className="rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90"
         >
-          Open {disguise.name}
+          Open {name}
         </button>
       </div>
     </Frame>
@@ -126,7 +127,6 @@ function ClosedPanel() {
 type DropItem = PanelVideo & { createdAt: string };
 
 function OpenPanel({ state, playing }: { state: ShellState; playing: NowPlaying | null }) {
-  const disguise = useDisguise();
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<RowMenuTarget | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -259,13 +259,9 @@ function OpenPanel({ state, playing }: { state: ShellState; playing: NowPlaying 
           onClick={showMain}
           className="flex min-w-0 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none"
         >
-          {disguise.id === "none" ? (
-            // The mark sets its own (large) type size; this one is a footer's.
-            <BrandMark className="text-[17px]" />
-          ) : (
-            <img src={disguise.icon} alt="" className="size-4" />
-          )}
-          <span className="truncate">Open {disguise.name}</span>
+          {/* The mark sets its own (large) type size; this one is a footer's. */}
+          <BrandMark className="text-[17px]" />
+          <span className="truncate">Open {REAL.name}</span>
         </button>
         <div className="flex shrink-0 items-center gap-1">
           <Toggle

@@ -579,7 +579,7 @@ function Chapter({
       {id === "disguise" && (
         <SettingsGroup>
           {/* How to hide it in a hurry, then what to give someone who makes
-              you open it. The disguise itself is always on. */}
+              you open it. */}
           <AppLockSettingsSection />
           {isOwner && <DecoyPasswordSettingsSection />}
         </SettingsGroup>

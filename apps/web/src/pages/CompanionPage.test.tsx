@@ -125,10 +125,17 @@ describe("CompanionPage", () => {
 
   it("shows only a way in, and fetches nothing, until the main window reports open", async () => {
     const { bridge, fetchMock } = setup(CLOSED);
-    expect(await screen.findByText("Open Focus to unlock.")).toBeInTheDocument();
+    expect(await screen.findByText("Open Arc Light to unlock.")).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open Focus" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open Arc Light" }));
     expect(bridge.showMain).toHaveBeenCalled();
+  });
+
+  it("says Focus instead while the main window is disguised", async () => {
+    localStorage.setItem("arclight:mac-screen", "focus");
+    setup(CLOSED);
+    expect(await screen.findByText("Open Focus to unlock.")).toBeInTheDocument();
+    localStorage.removeItem("arclight:mac-screen");
   });
 
   it("lists what to resume and this week's drops once each, and resumes in the main window", async () => {
@@ -152,7 +159,7 @@ describe("CompanionPage", () => {
     push(CLOSED);
     expect(screen.queryByText("Halfway There")).not.toBeInTheDocument();
     expect(screen.queryByText("Now playing")).not.toBeInTheDocument();
-    expect(screen.getByText("Open Focus to unlock.")).toBeInTheDocument();
+    expect(screen.getByText("Open Arc Light to unlock.")).toBeInTheDocument();
   });
 
   it("searches as you type and runs the search in the main window on Enter", async () => {
